@@ -3,6 +3,8 @@ import { on, once } from 'node:events';
 import test from 'node:test';
 import { WebSocket } from 'ws';
 import { createArena, type Peer } from '../src/server/arena.ts';
+import { GAME_LIST } from '../src/game/engines/meta.ts';
+import { chooseBotAction } from '../src/game/bots.ts';
 
 interface Response {
   type: string;
@@ -24,34 +26,64 @@ async function request(client: WebSocket, command: object, type = 'room:state', 
   throw new Error('Missing response for ' + JSON.stringify(command));
 }
 
-for (const guestReady of [false, true]) {
-  test(`A timed-out host rejoins on start with a ${guestReady ? 'ready' : 'waiting'} guest`, t => {
+for (const { id } of GAME_LIST) for (const guestReady of [false, true]) {
+  test(`${id}: a timed-out host can play again with a ${guestReady ? 'ready' : 'waiting'} guest`, t => {
     const arena = createArena(true);
     t.after(() => arena.dispose());
-    const peer = (): Peer => ({ readyState: 1, send() {}, close() {} });
+    const peer = (): Peer => ({
+      readyState: 1, close() {},
+      send(data) {
+        const message = JSON.parse(data);
+        if (message.type === 'error') assert.fail(message.error);
+      },
+    });
     const host = peer(), guest = peer();
     const owner = arena.connect(host);
     const other = arena.connect(guest);
-    arena.receive(host, { type: 'room:create', gameId: 'cao' });
+    arena.receive(host, { type: 'room:create', gameId: id });
     const room = arena.rooms.get(owner.roomCode!)!;
     arena.receive(guest, { type: 'room:join', code: room.code });
     arena.receive(guest, { type: 'room:seat', position: 1 });
     for (const position of [2, 3]) arena.receive(host, { type: 'room:add_bot', position });
     const bots = room.players.filter(p => p.isBot).map(p => p.id);
+    // Both deals must give the host a turn, without an instant win.
+    let seed = 20261222;
+    t.mock.method(Math, 'random', () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
     arena.receive(host, { type: 'room:start' });
-    assert.deepEqual(room.gameState?.players.map(p => p.id), [owner.playerId, ...bots]);
-    room.gameState!.turnEndsAt = Date.now() - 1;
-    arena.sweep(Date.now());
-    assert.equal(room.gameState?.phase, 'gameover');
+    const first = room.gameState!;
+    assert.notEqual(first.phase, 'gameover');
+    assert.deepEqual(first.players.map(p => p.id), [owner.playerId, ...bots]);
+    for (let i = 0; first.phase !== 'gameover' && i < 400; i++) {
+      first.turnEndsAt = Date.now() - 1;
+      arena.sweep(Date.now());
+    }
+    assert.equal(first.phase, 'gameover');
     assert.equal(room.players[0].afk, true);
     arena.receive(host, { type: 'room:reviewed', deal: room.deal });
     if (guestReady) arena.receive(guest, { type: 'room:ready', ready: true, autoReady: false });
     arena.receive(host, { type: 'room:start' });
     const expected = guestReady ? [owner.playerId, other.playerId, ...bots] : [owner.playerId, ...bots];
-    assert.deepEqual(room.gameState?.players.map(p => p.id), expected);
+    const next = room.gameState!;
+    assert.notEqual(next.phase, 'gameover');
+    assert.deepEqual(next.players.map(p => p.id), expected);
     assert.equal(room.players[0].afk, false);
-    arena.receive(host, { type: 'game:action', action: { type: 'reveal_all' } });
-    assert.equal(room.gameState?.players[0].done, true);
+    assert.ok(next.players[0].hand.length);
+    for (let i = 0; i < 50 && next.phase !== 'gameover'; i++) {
+      const actor = id === 'cao' || id === 'binh' ? next.players[0] : next.players[next.currentTurn];
+      if (actor.isBot) {
+        assert.ok(room.botDue);
+        arena.sweep(room.botDue);
+        continue;
+      }
+      const action = chooseBotAction(next, actor.id);
+      assert.ok(action);
+      const before = structuredClone(next);
+      const client = actor.id === owner.playerId ? host : guest;
+      arena.receive(client, { type: 'game:action', action, turnEndsAt: next.turnEndsAt });
+      assert.notDeepEqual(next, before);
+      if (client === host) return;
+    }
+    assert.fail('The host did not act in the next round');
   });
 }
 
