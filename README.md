@@ -1,4 +1,4 @@
-# Vietcard Arena — Sòng Bài 52
+# Tết Tụ Tập
 
 11 trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online. Xem [luật từng trò](LUAT_CHOI.md), gồm [Phỏm](LUAT_CHOI.md#phom), [Tá Lả](LUAT_CHOI.md#tala), [Cát Tê](LUAT_CHOI.md#cate), [Sâm Lốc](LUAT_CHOI.md#sam) và [Poker Texas Hold’em](LUAT_CHOI.md#poker).
 
@@ -15,19 +15,26 @@ npm run build
 npm run preview
 ```
 
-Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, bàn chơi, phòng online, thanh điều hướng, luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
+Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, bàn chơi, phòng chờ, các hộp thoại luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
 
 `src/state/arena.ts` định nghĩa màn hình, chế độ chơi, hồ sơ và lịch sử. `TableSession` quản lý dữ liệu ván đang chơi. `RealtimeClient` kết nối máy chủ. Các component trong `src/components/table/` dùng `useHandControls` để quản lý chọn bài, đổi bài, lật bài và mức tố. Khi đổi ván hoặc đổi người chơi cùng máy, React khởi tạo lại các thao tác này. Các engine trong `src/game/engines/` dùng chung bộ bài TypeScript với máy chủ.
 
 Hồ sơ và lịch sử dùng các khóa `localStorage` hiện có. Tailwind CSS được build cùng CSS giao diện của bàn chơi.
 
-## Chơi Online
+## Sảnh Xuân
+
+- Chạm sơ đồ bàn hoặc tên một người đang ở bàn để đứng xem. Nếu có mã, nhập mã rồi bấm **Vào xem**. Mục **Đang online** hiển thị tên công khai của những người đang kết nối và bàn hiện tại của họ.
+- **Tạo bàn** đưa chủ bàn vào ghế 1 của bàn Tiến Lên. Bấm ⚙ **Cài đặt bàn** để đổi trò, mức lộc và luật. Người ngồi khác chỉ xem cài đặt. Trạng thái sẵn sàng nằm trên avatar. Chủ bàn chạm ghế trống để gọi bot vào đúng chỗ hoặc bấm **×** cạnh avatar để cho bot nghỉ trước ván.
+- Muốn chơi riêng, tích **Chỉ chơi tại máy** rồi bấm **Tạo bàn tại máy**. Khi mất kết nối, nút này có sẵn. Có thể chọn **2 người cùng máy** để chuyền máy, mỗi người xem bài riêng.
+- Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Trong bàn chung, bấm **Chat nhanh** để chọn câu có sẵn hoặc tự nhập tin. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** để xem lại 25 tin gần nhất.
+
+## Kết nối bàn chung
 
 Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy chủ phục vụ bản build trong `dist/` và WebSocket ở `/ws`. Khi phát triển bằng `npm run dev`, Astro chuyển tiếp `/ws` và `/api` đến máy chủ này.
 
-Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` trong tab **Online**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
+Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` bằng cách chạm trạng thái kết nối cạnh **Tên của bạn**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
-Người tạo và người vào phòng đều đứng xem trước. Chạm ghế trống rồi chọn **Sẵn sàng** hoặc **Tự động sẵn sàng**. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
+Chủ bàn tự ngồi khi tạo bàn. Người vào sau đứng xem và có thể chạm ghế trống để ngồi. Mỗi người chọn **Sẵn sàng** hoặc **Tự động sẵn sàng** để được chia bài. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
 
 Khi mất mạng, giữ nguyên tab để tự nối lại. Máy chủ giữ thời hạn lượt và kiểm tra mã khôi phục riêng của từng thành viên. Khi cập nhật phiên bản, khởi động lại máy chủ WebSocket cùng với giao diện để cả hai dùng chung giao thức.
 
@@ -55,4 +62,4 @@ Mỗi ghế dùng một browser context riêng. Playwright thao tác qua giao di
 
 ## ChatGPT Sites
 
-Site **Sòng Bài 52** (`vietcard-arena`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.
+Site **Tết Tụ Tập** (`vietcard-arena`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.

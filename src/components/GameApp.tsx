@@ -5,13 +5,10 @@ import { useArenaSelector } from '../state/hooks';
 import { Effects } from './Effects';
 import { RoundResult } from './RoundResult';
 import type { TableFrame, OnlineSession, RoundSummary } from '../game/table/TableSession';
-import { OnlineLobby } from './online/OnlineLobby';
 import { GameTable } from './table/GameTable';
 import { Header } from './Header';
 import { MotionProvider } from './MotionSettings';
-import { History } from './History';
 import { Lobby } from './Lobby';
-import { Rules } from './Rules';
 
 type GameController = ReturnType<typeof mountGame>;
 
@@ -44,17 +41,13 @@ export function GameApp() {
 
   return (
     <MotionProvider>
-      <Header
+      <Header key={view}
         muted={muted}
         onToggleMute={() => controller.current?.toggleMute()}
-        onNavigate={next => controller.current?.navigate(next)}
       />
       <main className={`app-main mx-auto w-full${inTable ? ' is-table-mode' : ''}`}>
-        {view === ArenaView.Lobby && <Lobby onLaunch={id => controller.current?.launchGame(id)} />}
-        {view === ArenaView.Rules && <Rules />}
-        {view === ArenaView.History && <History />}
         <div id="app-root" className="contents">
-          {view === ArenaView.Online && online && <OnlineLobby {...online} />}
+          {!inTable && <Lobby session={online} onLaunch={(id, players) => controller.current?.launchGame(id, players)} />}
           {inTable && frame && <GameTable key={frame.round} frame={frame} muted={muted} />}
         </div>
       </main>

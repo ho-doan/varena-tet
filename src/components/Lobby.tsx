@@ -1,138 +1,152 @@
-import { useState } from 'react';
-import { GAME_LIST, type GameId } from '../game/engines/meta';
-import { GAME_BADGE_MARK, GAME_SHORT_TAG } from '../game/components/constants.ts';
-import { HoaMaiBranch } from './icons/Decorations';
-import { playSound } from '../game/components/fx.ts';
-import { PlayMode } from '../state/arena';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { arenaActions, arenaStore } from '../state/arenaStore';
-import { useArenaSelector } from '../state/hooks';
-import { TienLenSettings } from './TienLenSettings';
-import { PhomSettings } from './PhomSettings';
-import { SamSettings } from './SamSettings';
+import type { OnlineSession } from '../game/table/TableSession';
+import { formatChips } from '../game/components/utils';
+import type { RoomSummary } from '../game/network';
+import { GAME_META } from '../game/engines/meta';
+import { FestivalDialog } from './FestivalDialog';
+import { WaitingRoom } from './online/WaitingRoom';
+import { LocalRoom, type LocalLaunch } from './online/LocalRoom';
+import { HoaMaiBranch } from './icons/Decorations';
 
-const modes = [
-  { id: PlayMode.Bot, label: 'Bot' },
-  { id: PlayMode.LocalPair, label: '2 người' },
-  { id: PlayMode.Online, label: 'Online' },
-];
-
-interface LobbyProps {
-  onLaunch: (gameId: GameId) => void;
+function TablePreview({ room }: { room: RoomSummary }) {
+  const count = room.maxPlayers;
+  return <span className="spring-preview" aria-hidden="true">
+    <span className="spring-felt">
+      <span className="spring-mark">{room.playerCount} / {count}</span>
+      {Array.from({ length: count }, (_, i) => {
+        const player = room.seats.find(p => p.position === i);
+        const angle = i * 2 * Math.PI / count;
+        return <span key={i} className="preview-seat" data-position-number={i + 1}
+          data-state={!player ? 'empty' : !player.connected ? 'afk' : player.isBot ? 'bot' : player.ready ? 'ready' : 'taken'}
+          title={player ? `Ghế ${i + 1} · ${player.name}` : `Ghế ${i + 1} trống`}
+          style={{ left: (50 - 50 * Math.sin(angle)).toFixed(3) + '%', top: (50 + 50 * Math.cos(angle)).toFixed(3) + '%' }}>
+          <b>{i + 1}</b><span>{player?.name ?? 'Trống'}</span>
+        </span>;
+      })}
+    </span>
+  </span>;
 }
 
-export function Lobby({ onLaunch }: LobbyProps) {
-  const mode = useArenaSelector(state => state.mode);
-  const botCount = useArenaSelector(state => state.botCount);
-  const betAmount = useArenaSelector(state => state.betAmount);
-  const rules = useArenaSelector(state => state.tienLenRules);
-  const samInstantWin = useArenaSelector(state => state.samInstantWin);
-  const phomFish = useArenaSelector(state => state.phomFish);
-  const phomProgressive = useArenaSelector(state => state.phomProgressive);
-  const playerName = useArenaSelector(state => state.profile.name);
-  const [draftName, setDraftName] = useState<string | null>(null);
+interface Props { session: OnlineSession | null; onLaunch: LocalLaunch }
 
-  function renamePlayer() {
-    if (draftName !== null) {
-      arenaStore.dispatch(arenaActions.playerRenamed(draftName));
-      setDraftName(null);
-    }
+export function Lobby({ session, onLaunch }: Props) {
+  const [local, setLocal] = useState(false);
+  const [localOnly, setLocalOnly] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const realtime = session?.realtime;
+  const room = session?.appState.currentRoom;
+  const setup = session?.appState.localSetup;
+  const connected = realtime?.status === 'connected';
+  const rooms = connected && session ? session.appState.rooms : [];
+  const name = draft ?? session?.appState.profile.name ?? 'Bạn';
+  useEffect(() => { window.scrollTo(0, 0); }, [room?.code, local]);
+  if (room && session) return <WaitingRoom room={room} realtime={session.realtime} game={session.appState.watching} />;
+  if (local || setup) return <LocalRoom onLaunch={onLaunch} setup={setup} onLeave={() => {
+    setLocal(false);
+    session?.closeLocal();
+  }} />;
+
+  function saveName() {
+    if (draft === null) return;
+    arenaStore.dispatch(arenaActions.playerRenamed(draft));
+    realtime?.announce(arenaStore.getState().profile.name);
+    setDraft(null);
   }
 
-  function selectMode(next: PlayMode) {
-    arenaStore.dispatch(arenaActions.modeChanged(next));
-    playSound('select', true);
+  function openRoom() {
+    if (!connected || localOnly) return setLocal(true);
+    const { tienLenRules, phomFish, phomProgressive, samInstantWin, betAmount } = arenaStore.getState();
+    realtime.createRoom({ gameId: 'tienlen', name: name.trim() || 'Bạn', betAmount,
+      tienLenRules, phomFish, phomProgressive, samInstantWin });
   }
 
-  return (
-    <div id="lobby-view">
-      <section className="tet-banner">
-        <span className="tet-branch-decor" aria-hidden="true"><HoaMaiBranch /></span>
-        <div className="tet-banner-copy">
-          <h1 className="tet-banner-title">Chúc Mừng Năm Mới 2026</h1>
-          <p className="tet-banner-sub">An khang thịnh vượng · Chọn bàn khai xuân</p>
-        </div>
-        <div className="tet-banner-thumb" aria-hidden="true">
-          <img src="/images/hero-table.jpg?v=tet" alt="" referrerPolicy="no-referrer" />
-        </div>
-      </section>
+  function join(code: string) {
+    if (connected && code) realtime.joinRoom({ code, name: name.trim() || 'Bạn' });
+  }
 
-      <section className="lobby-toolbar" aria-label="Cấu hình bàn chơi">
-        <div className="segmented" role="group" aria-label="Chọn chế độ chơi">
-          {modes.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={mode === id ? 'seg-btn is-active' : 'seg-btn'}
-              data-mode={id}
-              aria-pressed={mode === id}
-              onClick={() => selectMode(id)}
-            >{label}</button>
-          ))}
-        </div>
-        <TienLenSettings rules={rules} onSave={value => arenaStore.dispatch(arenaActions.tienLenRulesChanged(value))} />
-        <SamSettings enabled={samInstantWin} onChange={value => arenaStore.dispatch(arenaActions.samInstantWinChanged(value))} />
-        <PhomSettings fish={phomFish} progressive={phomProgressive}
-          onFish={value => arenaStore.dispatch(arenaActions.phomFishChanged(value))}
-          onProgressive={value => arenaStore.dispatch(arenaActions.phomProgressiveChanged(value))} />
-        <div className="setup-fields">
-          <label className="inline-field">
-            <span>Tên</span>
-            <input
-              type="text" id="input-player-name" maxLength={20} placeholder="Tên bạn"
-              value={draftName ?? playerName}
-              onChange={event => setDraftName(event.target.value)}
-              onBlur={renamePlayer}
-              onKeyDown={event => {
-                if (event.key === 'Enter') event.currentTarget.blur();
-              }}
-            />
-          </label>
-          {mode === PlayMode.Bot && (
-            <label className="inline-field" id="bot-count-field">
-              <span>Bot</span>
-              <select
-                id="select-bot-count" value={botCount}
-                onChange={event => arenaStore.dispatch(arenaActions.botCountChanged(Number(event.target.value)))}
-              >
-                {[1, 2, 3, 4, 5, 6, 7, 8].map(count => <option key={count} value={count}>{count}</option>)}
-              </select>
-            </label>
-          )}
-          <label className="inline-field">
-            <span>Cược</span>
-            <select
-              id="select-bet" value={betAmount}
-              onChange={event => arenaStore.dispatch(arenaActions.betChanged(Number(event.target.value)))}
-            >
-              {[50, 100, 250, 500].map(bet => <option key={bet} value={bet}>{bet}</option>)}
-            </select>
-          </label>
-        </div>
-      </section>
+  function saveUrl(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!realtime) return;
+    realtime.saveCustomUrl(String(new FormData(event.currentTarget).get('url') ?? '').trim());
+    realtime.disconnect();
+    realtime.connect();
+    setSettings(false);
+  }
 
-      <section className="games-grid" aria-label={`Danh sách ${GAME_LIST.length} game bài`}>
-        {GAME_LIST.map(({ id, name }) => {
-          const badge = GAME_BADGE_MARK[id];
-          return (
-            <button
-              key={id} type="button" className="game-tile" data-launch-game={id}
-              onClick={() => {
-                renamePlayer();
-                onLaunch(id);
-              }}
-            >
-              <span className={badge.crimson ? 'game-tile-seal is-crimson' : 'game-tile-seal'} aria-hidden="true">
-                {badge.sym}
-              </span>
-              <span className="game-tile-text">
-                <span className="game-tile-name">{name}</span>
-                <span className="game-tile-sub">{GAME_SHORT_TAG[id]}</span>
-              </span>
-              <span className="game-tile-go" aria-hidden="true">Chơi</span>
-            </button>
-          );
-        })}
-      </section>
+  const people = connected ? realtime.people : [];
+  const status = connected ? 'Đã kết nối' : realtime?.status === 'disconnected' ? 'Mất kết nối' : 'Đang kết nối…';
+  return <div id="lobby-view">
+    <div className="spring-heading">
+      <h1>Sảnh Xuân</h1>
+      <form id="form-join-room" onSubmit={e => {
+        e.preventDefault();
+        join(String(new FormData(e.currentTarget).get('code') ?? '').trim().toUpperCase());
+      }}>
+        <input className="form-input" id="ws-join-code" name="code" aria-label="Mã bàn" placeholder="Mã bàn" maxLength={6} required />
+        <button type="submit" className="btn-ghost btn-sm" disabled={!connected}>Vào xem</button>
+      </form>
+      <button className="btn-gold" type="button" id="open-table" onClick={openRoom}>
+        <span aria-hidden="true">＋</span>{connected && !localOnly ? 'Tạo bàn' : 'Tạo bàn tại máy'}
+      </button>
     </div>
-  );
+    <div className="spring-layout">
+      <section className="spring-tables" aria-label="Danh sách bàn">
+        {!rooms.length && <div className="spring-empty">
+          <span className="spring-corner" aria-hidden="true"><HoaMaiBranch /></span>
+          <h2>{connected ? 'Chưa có bàn nào' : status}</h2>
+          <p>{connected ? 'Tạo bàn khai xuân, rủ bạn bè hoặc gọi bot chơi cùng.' : 'Bạn vẫn có thể tạo bàn tại máy.'}</p>
+        </div>}
+        {rooms.map(r => <button type="button" key={r.code} className="spring-table" data-join-code={r.code}
+          onClick={() => join(r.code)} aria-label={`Vào xem ${r.gameName}, bàn ${r.code}, ${r.playerCount}/${r.maxPlayers} ghế. ${r.seats.map(p => `Ghế ${p.position + 1} ${p.name}`).join(', ')}`}>
+          <span className="spring-card-top">
+            <span className="room-code">{r.code}</span>
+            <span className="spring-state" data-playing={r.status === 'playing'}>{r.status === 'playing' ? 'Đang chơi' : 'Đang chờ'}</span>
+          </span>
+          <TablePreview room={r} />
+          <strong>{r.gameName}</strong>
+          <span className="spring-host">{r.hostName} · {formatChips(r.betAmount)} lộc</span>
+          <span className="spring-occupants">{r.seats.map(p => `${p.position + 1}. ${p.name}${p.connected ? '' : ' (AFK)'}`).join(' · ') || 'Chưa ai ngồi'}</span>
+          <span className="spring-card-base"><span>{r.watchers} đứng xem</span><b>Ghé xem →</b></span>
+        </button>)}
+      </section>
+      <aside className="spring-people">
+        <div className="spring-people-top">
+          <label htmlFor="ws-name">Tên của bạn</label>
+          <button type="button" className="spring-status" onClick={() => setSettings(true)}
+            aria-label="Cài đặt kết nối" title={status}>
+            <span className={`ws-dot${connected ? ' is-online' : ''}`} />{status}
+          </button>
+        </div>
+        <input type="text" id="ws-name" className="form-input" value={name} maxLength={20}
+          onChange={event => setDraft(event.currentTarget.value)} onBlur={saveName}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        {connected && <label className="spring-local"><input type="checkbox" id="open-local" checked={localOnly}
+          onChange={e => setLocalOnly(e.target.checked)} /> Chỉ chơi tại máy</label>}
+        <h2>Đang online <span>{people.length}</span></h2>
+        <div className="spring-roster">
+          {people.map(person => {
+            const table = rooms.find(r => r.code === person.code);
+            const self = person.id === realtime?.playerId;
+            return <button type="button" key={person.id} disabled={!table} data-person={person.id}
+              onClick={() => table && join(table.code)} className="spring-person">
+              <span className="spring-avatar" aria-hidden="true">{person.name.trim().slice(0, 1).toUpperCase()}</span>
+              <span><strong>{person.name}{self && person.name !== 'Bạn' && ' (bạn)'}</strong>
+                <small>{table ? `${GAME_META[table.gameId]?.name ?? table.gameName} · ${table.code}` : 'Ở sảnh'}</small></span>
+              {table && <b aria-hidden="true">→</b>}
+            </button>;
+          })}
+        </div>
+      </aside>
+    </div>
+    {settings && <FestivalDialog title="Kết nối bàn chung" onClose={() => setSettings(false)}>
+      <form id="form-ws-url" className="form-stack" onSubmit={saveUrl}>
+        <label className="form-label">Máy chủ WebSocket
+          <input className="form-input" name="url" type="url" pattern="wss?://.+" defaultValue={realtime?.getSavedUrl()} placeholder="Để trống để dùng mặc định" />
+        </label>
+        <button type="submit" className="btn-gold">Lưu và kết nối lại</button>
+      </form>
+    </FestivalDialog>}
+  </div>;
 }

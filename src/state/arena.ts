@@ -1,12 +1,8 @@
-import type { GameId } from '../game/engines/meta';
 import type { TienLenRules } from '../game/engines/tienlenRules';
 
 export enum ArenaView {
   Lobby = 'lobby',
   Table = 'table',
-  Online = 'online',
-  Rules = 'rules',
-  History = 'history',
 }
 
 export enum PlayMode {
@@ -38,9 +34,7 @@ export interface ArenaState {
   tienLenRules: TienLenRules;
   view: ArenaView;
   mode: PlayMode;
-  botCount: number;
   betAmount: number;
-  onlineCreateGameId: GameId;
   profile: PlayerProfile;
   history: MatchResult[];
 }

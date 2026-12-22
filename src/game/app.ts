@@ -7,7 +7,7 @@ import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
 import { chooseBotAction, interruptingBot } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
-import { RealtimeClient } from './network';
+import { RealtimeClient, type Room } from './network';
 import { TableSession, type TableFrame, type RoundSummary, type OnlineSession } from './table/TableSession';
 import { emitEffect, playSound, emitResultEffect, toast } from './components/fx.ts';
 import { REACTION_MAP } from './components/constants.ts';
@@ -27,6 +27,7 @@ export function mountGame(events: GameEvents) {
   const { onOnline, onTable, onMutedChange, onResult } = events;
   const appState = new TableSession();
   let localOpeningOrder: string[] = [];
+  let localPlayers: Room['players'] = [];
   const closeModal = () => onResult(null);
   let turnTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,15 +44,16 @@ export function mountGame(events: GameEvents) {
       if (listeners.signal.aborted) return;
       appState.wsStatus = status;
       appState.wsEffectiveUrl = url;
-      if (appState.view === ArenaView.Online || appState.isOnlineGame) render();
+      if (appState.view === ArenaView.Lobby || appState.isOnlineGame) render();
     },
     onWelcome: (msg) => {
       appState.rooms = msg.rooms || [];
-      if (appState.view === ArenaView.Online) render();
+      realtime.announce(appState.profile.name);
+      if (appState.view === ArenaView.Lobby) render();
     },
     onRoomList: (rooms) => {
       appState.rooms = rooms || [];
-      if (appState.view === ArenaView.Online && !appState.currentRoom) render();
+      if (appState.view === ArenaView.Lobby && !appState.currentRoom) render();
     },
     onRoomState: (room, gameState) => {
       const previous = appState.currentRoom;
@@ -85,6 +87,7 @@ export function mountGame(events: GameEvents) {
       }
     },
     onRoomLeft: () => {
+      realtime.announce(appState.profile.name);
       appState.currentRoom = null;
       appState.watching = null;
       if (appState.isOnlineGame) returnToRoom();
@@ -112,7 +115,7 @@ export function mountGame(events: GameEvents) {
     if (!gs) return null;
     const viewer = appState.isOnlineGame
       ? gs.players.find((p) => p.id === realtime.playerId)
-      : gs.players[appState.mode === PlayMode.LocalPair ? appState.activeLocalSeat : 0];
+      : gs.players[appState.activeLocalSeat];
     return viewer && isViewer(viewer) ? viewer : null;
   }
 
@@ -175,7 +178,7 @@ export function mountGame(events: GameEvents) {
       match: {
         ts: Date.now(),
         gameName: meta ? meta.name : gs.gameId,
-        mode: isOnline ? 'Online WS' : isLocal2 ? '2 người cùng máy' : 'Đấu Bot',
+        mode: isOnline ? 'Bàn chung' : isLocal2 ? '2 người cùng máy' : 'Đấu Bot',
         winner: gs.results?.[0]?.name || '—',
         summary: myRow ? myRow.handLabel : gs.log,
         delta: isLocal2 ? 0 : (myRow?.delta || 0),
@@ -197,7 +200,7 @@ export function mountGame(events: GameEvents) {
 
     if (appState.profile.chips < appState.betAmount * 2) {
       arenaStore.dispatch(arenaActions.chipsRefilled());
-      toast('Đã cấp lại 2,000 chip miễn phí để tiếp tục chơi.');
+      toast('Lì xì thêm 2.000 lộc, chơi tiếp thôi!');
     }
 
     let players: Player[] = [];
@@ -210,13 +213,9 @@ export function mountGame(events: GameEvents) {
       ];
       dealerIndex = 1;
     } else {
-      const total = Math.max(meta.minPlayers, Math.min(meta.maxPlayers, 1 + appState.botCount));
-      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh', 'Gia Hân', 'Anh Tú', 'Ngọc Lan'];
-      players.push({ id: 'human', name: appState.profile.name, chips: appState.profile.chips, isBot: false });
-      for (let i = 0; i < total - 1; i++) {
-        players.push({ id: `bot_${i}`, name: `Bot ${botNames[i % botNames.length]}`, chips: 2000, isBot: true });
-      }
-      dealerIndex = gameId === 'xidach' ? (appState.xidachAsDealer ? 0 : players.length - 1) : players.length - 1;
+      players = localPlayers.map(p => ({ ...p, chips: p.isBot ? 2000 : appState.profile.chips }));
+      const human = players.findIndex(p => !p.isBot);
+      dealerIndex = gameId === 'xidach' ? (appState.xidachAsDealer ? human : (human + players.length - 1) % players.length) : players.length - 1;
     }
 
     if (gameId !== 'tienlen') localOpeningOrder = [];
@@ -240,7 +239,7 @@ export function mountGame(events: GameEvents) {
       appState.activeLocalSeat = (gameId === 'binh' || gameId === 'cao') ? 0 : state.currentTurn;
       appState.privacyLocked = true;
     } else {
-      appState.activeLocalSeat = 0;
+      appState.activeLocalSeat = players.findIndex(p => !p.isBot);
     }
 
     playSound('deal');
@@ -384,7 +383,7 @@ export function mountGame(events: GameEvents) {
     appState.isOnlineGame = false;
     appState.gameState = null;
     closeModal();
-    arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
+    arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
     render();
   }
 
@@ -394,7 +393,7 @@ export function mountGame(events: GameEvents) {
     const online = appState.isOnlineGame;
     onResult({
       game, online, onClose: closeModal,
-      onReplay: online ? returnToRoom : () => startLocalGame(game.gameId, appState.mode),
+      onReplay: appCtx.replay,
     });
   }
 
@@ -415,7 +414,7 @@ export function mountGame(events: GameEvents) {
         if (!expireLocal()) render();
       }, Math.max(0, game.turnEndsAt - Date.now()));
     }
-    onOnline(appState.view === ArenaView.Online ? { appState, realtime } : null);
+    onOnline(inTable ? null : { appState, realtime, closeLocal });
     onTable(game && viewer ? {
       ctx: appCtx, game, viewer, isMyTurn: computeIsMyTurn(game, viewer),
       round: appState.round, deal: appState.round !== lastDealtRound,
@@ -425,19 +424,32 @@ export function mountGame(events: GameEvents) {
 
   let lastDealtRound = 0;
   const appCtx = {
-    appState, realtime, getViewerPlayer, dispatchPlayerAction, preselect, showEndModal, sendReaction, toggleMute,
+    appState, realtime, closeLocal, getViewerPlayer, dispatchPlayerAction, preselect, showEndModal, sendReaction, toggleMute,
     leave() {
       clearBotTimer();
       closeModal();
       if (appState.isOnlineGame) realtime.leaveRoom();
       else {
         appState.gameState = null;
-        navigate(ArenaView.Lobby);
+        arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
+        render();
       }
     },
     replay() {
-      if (appState.isOnlineGame) returnToRoom();
-      else if (appState.gameState) startLocalGame(appState.gameState.gameId, appState.mode);
+      if (appState.isOnlineGame) return returnToRoom();
+      const game = appState.gameState;
+      if (!game) return;
+      if (game.phase === 'gameover' && appState.mode === PlayMode.Bot && localPlayers.some(p => !p.autoReady)) {
+        appState.localSetup = {
+          gameId: game.gameId,
+          players: localPlayers.map(p => ({ ...p, ready: p.autoReady, chips: p.isBot ? 2000 : appState.profile.chips })),
+        };
+        closeModal();
+        arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
+        render();
+        return;
+      }
+      startLocalGame(game.gameId, appState.mode);
     },
     toggleDealer() {
       appState.xidachAsDealer = !appState.xidachAsDealer;
@@ -450,22 +462,16 @@ export function mountGame(events: GameEvents) {
     },
   };
 
-  function navigate(view: ArenaView) {
-    clearBotTimer();
-    closeModal();
-    arenaStore.dispatch(arenaActions.viewChanged(view));
-    if (view === ArenaView.Online) realtime.connect();
+  function closeLocal() {
+    appState.localSetup = null;
+    appState.gameState = null;
     render();
   }
 
-  function launchGame(gameId: GameId) {
-    if (appState.mode === PlayMode.Online) {
-      arenaStore.dispatch(arenaActions.onlineGameSelected(gameId));
-      realtime.connect();
-      render();
-    } else {
-      startLocalGame(gameId, appState.mode);
-    }
+  function launchGame(gameId: GameId, players?: Room['players']) {
+    appState.localSetup = null;
+    localPlayers = players ?? [];
+    startLocalGame(gameId, players ? PlayMode.Bot : PlayMode.LocalPair);
   }
 
   function dispose() {
@@ -477,6 +483,7 @@ export function mountGame(events: GameEvents) {
   }
 
   onMutedChange(audio.muted);
+  realtime.connect();
   render();
-  return { navigate, launchGame, toggleMute, dispose };
+  return { launchGame, toggleMute, dispose };
 }

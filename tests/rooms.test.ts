@@ -42,8 +42,11 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   }
   const [host] = clients;
   const { room: { code, players: [owner] } } = await request(host, { type: 'room:create', gameId: 'lieng' });
-  assert.equal(owner.position, null);
+  assert.equal(owner.position, 0);
   assert.equal(owner.ready, false);
+  await request(host, { type: 'room:seat', position: null });
+  const unseated = await request(host, { type: 'room:change_game', gameId: 'cao' }, 'error');
+  assert.match(unseated.error!, /chọn ghế/);
   const ready = { type: 'room:ready', ready: true, autoReady: true };
   await request(host, ready, 'error');
   await request(host, { type: 'room:start' }, 'error');

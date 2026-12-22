@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Sòng Bài 52 — Royal Tết Vermilion & Gold Lacquer Design System
+   Tết Tụ Tập — Royal Tết Vermilion & Gold Lacquer Design System
    ========================================================================== */
 
 :root {
@@ -151,34 +151,6 @@ select:focus-visible {
   100% { transform: rotate(360deg); }
 }
 
-.topnav {
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 2.2vw, 28px);
-}
-
-.nav-link {
-  border: 0;
-  background: transparent;
-  padding: 6px 2px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-  border-bottom: 2px solid transparent;
-  transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
-}
-
-.nav-link:hover {
-  color: var(--ink-primary);
-}
-
-.nav-link.is-active {
-  color: var(--brass-bright);
-  border-bottom-color: var(--brass);
-}
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -301,159 +273,6 @@ button:disabled {
   padding: 12px clamp(10px, 2vw, 24px) 20px;
 }
 
-/* ==========================================================================
-   Lobby View (Decluttered Tết Banner + Compact Setup + 7 Lì Xì Game Tiles)
-   ========================================================================== */
-
-.tet-banner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 122px;
-  padding: 20px 28px;
-  margin-bottom: 18px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  border: 1.5px solid rgba(253, 224, 71, 0.52);
-  background:
-    radial-gradient(circle at 18% 20%, rgba(253, 224, 71, 0.24) 0%, transparent 48%),
-    linear-gradient(115deg, #8b131b 0%, #a51822 54%, #6a0d14 100%);
-  box-shadow:
-    0 14px 36px rgba(24, 2, 4, 0.42),
-    inset 0 1px 0 rgba(254, 240, 138, 0.35);
-}
-
-.tet-branch-decor {
-  position: absolute;
-  left: -10px;
-  top: -10px;
-  width: 195px;
-  height: auto;
-  opacity: 0.78;
-  pointer-events: none;
-  z-index: 0;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.32));
-}
-
-.tet-branch-decor svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.tet-banner-copy {
-  position: relative;
-  z-index: 1;
-  padding-left: 52px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.tet-banner-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.5rem, 2.8vw, 2.2rem);
-  line-height: 1.15;
-  font-weight: 700;
-  color: #fef08a;
-  text-shadow: 0 2px 12px rgba(60, 0, 4, 0.55);
-}
-
-.tet-banner-sub {
-  margin: 0;
-  font-size: 14px;
-  color: #ffeed2;
-  letter-spacing: 0.01em;
-}
-
-.tet-banner-thumb {
-  position: relative;
-  z-index: 1;
-  width: 184px;
-  height: 92px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1.5px solid rgba(253, 224, 71, 0.58);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
-}
-
-.tet-banner-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* Mode & Setup Bar */
-.lobby-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 18px;
-  border-radius: var(--radius-md);
-  background: rgba(58, 7, 11, 0.72);
-  border: 1px solid rgba(253, 224, 71, 0.28);
-  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.1);
-}
-
-.segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px;
-  background: rgba(36, 4, 7, 0.78);
-  border: 1px solid rgba(253, 224, 71, 0.24);
-  border-radius: var(--radius-sm);
-}
-
-.seg-btn {
-  border: 0;
-  background: transparent;
-  padding: 7px 14px;
-  border-radius: 6px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
-}
-
-.seg-btn:hover {
-  color: #fff;
-}
-
-.seg-btn.is-active {
-  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
-  color: #2a0c04;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
-}
-
-.setup-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.inline-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #fae3c6;
-}
-
-.inline-field input,
-.inline-field select,
 .form-input,
 .form-select {
   height: 36px;
@@ -463,111 +282,6 @@ button:disabled {
   background: rgba(42, 6, 9, 0.9);
   color: var(--ink-primary);
   font-size: 13.5px;
-}
-
-.inline-field input {
-  width: 132px;
-}
-
-/* Lì Xì Game Tiles Grid */
-.games-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-}
-
-.game-tile {
-  position: relative;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 16px;
-  text-align: left;
-  border-radius: 14px;
-  border: 1.5px solid rgba(253, 224, 71, 0.42);
-  background:
-    radial-gradient(circle at 90% 18%, rgba(253, 224, 71, 0.16) 0%, transparent 55%),
-    linear-gradient(155deg, #981820 0%, #6d0e15 62%, #52090e 100%);
-  box-shadow:
-    0 8px 20px rgba(24, 2, 4, 0.38),
-    inset 0 1px 0 rgba(254, 240, 138, 0.28);
-  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
-}
-
-.game-tile:hover {
-  transform: translateY(-3px);
-  border-color: #fde047;
-  box-shadow:
-    0 14px 28px rgba(20, 0, 2, 0.46),
-    0 0 18px rgba(253, 224, 71, 0.24),
-    inset 0 1px 0 rgba(254, 249, 195, 0.45);
-}
-
-.game-tile:active {
-  transform: translateY(-1px) scale(0.99);
-}
-
-.game-tile-seal {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 700;
-  color: #360c04;
-  background: radial-gradient(circle at 35% 30%, #fef08a 0%, #eab308 70%, #b45309 100%);
-  border: 2px solid #fef9c3;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
-}
-
-.game-tile-seal.is-crimson {
-  color: #fef08a;
-  background: radial-gradient(circle at 35% 30%, #ef4444 0%, #b91c1c 72%, #7f1d1d 100%);
-  border: 2px solid #fde047;
-}
-
-.game-tile-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.game-tile-name {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #fff8ea;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.game-tile-sub {
-  font-size: 12.5px;
-  color: #fde68a;
-  opacity: 0.92;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.game-tile-go {
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #2a0c04;
-  background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
-  border: 1px solid #fef9c3;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
-  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -2784,13 +2498,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
    Online Multiplayer Lobby & Room Panel
    ========================================================================== */
 
-.online-layout {
-  display: grid;
-  grid-template-columns: 360px 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
 .panel {
   padding: 24px;
   border-radius: var(--radius-md);
@@ -2832,20 +2539,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   height: 40px;
 }
 
-.divider-line {
-  height: 1px;
-  background: var(--border-subtle);
-  margin: 18px 0;
-}
-
-.ws-status-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--ink-secondary);
-}
-
 .ws-dot {
   width: 8px;
   height: 8px;
@@ -2855,27 +2548,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 .ws-dot.is-online {
   background: var(--emerald-win);
-}
-
-.ws-dot.is-connecting {
-  background: var(--brass);
-}
-
-.rooms-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.room-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: rgba(58, 9, 13, 0.72);
 }
 
 .room-code {
@@ -2946,7 +2618,21 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   background: rgba(234, 185, 100, .14);
   font-size: 12px;
 }
-.seat-ready[data-ready=true] { color: var(--emerald-win); }
+.seat-grid .room-member { flex-direction: column; justify-content: center; gap: 6px; text-align: center; }
+.room-avatar { display: grid; justify-items: center; gap: 5px; }
+.room-avatar img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); }
+.seat-ready {
+  display: block;
+  border-radius: 20px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: #772f20;
+  color: #ffe3ae;
+}
+.seat-ready[data-ready=true] { color: #b4f7cc; background: #135139; }
+.seat-grid .seat-kick { padding: 5px 14px; }
 .seat-kick {
   flex: none;
   cursor: pointer;
@@ -2974,42 +2660,38 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .room-waiting-grid > .panel { padding: 16px; }
   .seat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .seat-grid > * { min-height: 86px; padding: 9px; gap: 6px; }
-  .seat-grid .room-member { align-items: stretch; flex-direction: column; }
+  .seat-grid .room-member { align-items: stretch; }
+  .seat-ready { font-size: 11px; padding-inline: 6px; }
+  .room-avatar img { width: 42px; height: 42px; }
   .seat-grid .member-details { font-size: 12px; }
   .seat-grid .member-details strong { font-size: 14px; }
   .seat-grid .seat-kick { padding: 6px; }
   .seat-open { font-size: 13px; }
 }
 
-.chat-box {
-  display: flex;
-  flex-direction: column;
-  height: 240px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: rgba(46, 6, 10, 0.78);
-  overflow: hidden;
-}
-
 .chat-messages {
-  flex: 1;
+  max-height: 58dvh;
   overflow-y: auto;
-  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
 }
+.chat-messages strong { color: var(--brass-bright); }
+.chat-messages time { font-size: 11px; color: var(--ink-secondary); }
 
 .chat-form {
   display: flex;
   gap: 6px;
-  padding: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .chat-form input {
   flex: 1;
+  min-width: 0;
   height: 34px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
@@ -3022,22 +2704,11 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 .mini-chat-strip {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 14px;
-  border-radius: var(--radius-md);
-  background: rgba(56, 8, 12, 0.86);
-  border: 1px solid var(--border-subtle);
-  font-size: 13px;
-}
-
-.mini-chat-strip input {
-  flex: 1;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-lounge-elev);
+  padding: 4px 0;
+  text-align: left;
   font-size: 13px;
 }
 
@@ -3139,7 +2810,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   color: var(--ink-secondary);
 }
 
-.tl-settings,
 .modal-panel:has(.round-settlements) {
   max-height: 90dvh;
   overflow-y: auto;
@@ -3147,17 +2817,12 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 }
 
 .tl-settings {
-  width: min(500px, 100% - 24px);
-  padding: clamp(14px, 3vw, 24px);
+  width: 100%;
+  min-width: 0;
   color: var(--ink-primary);
   text-align: left;
   white-space: normal;
   color-scheme: dark;
-}
-
-.tl-settings[open] {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
 .tl-settings .panel-sub {
@@ -3167,10 +2832,17 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 .tl-settings fieldset {
   border: none;
   margin: 0;
-  padding: 0 5px 4px;
-  overflow-y: auto;
-  min-height: 0;
+  padding: 0 0 4px;
   min-width: 0;
+}
+
+@media (min-width: 800px) {
+  .tl-settings fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .tl-settings .form-label, .tl-settings fieldset > small { grid-column: 1 / -1; }
 }
 
 .tl-settings .form-label {
@@ -3220,7 +2892,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   text-overflow: ellipsis;
 }
 
-.tl-settings::backdrop,
 .motion-dialog::backdrop {
   background: rgba(28, 3, 5, 0.78);
   backdrop-filter: blur(6px);
@@ -3323,76 +2994,8 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 }
 
 @media (max-width: 960px) {
-  .online-layout,
   .room-waiting-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 680px) {
-  .tet-banner {
-    min-height: 92px;
-    padding: 16px 18px;
-    gap: 12px;
-  }
-
-  .tet-branch-decor {
-    width: 120px;
-    opacity: 0.45;
-  }
-
-  .tet-banner-copy {
-    padding-left: 0;
-  }
-
-  .tet-banner-thumb {
-    display: none;
-  }
-
-  .lobby-toolbar {
-    padding: 10px;
-    gap: 10px;
-  }
-
-  .segmented {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .seg-btn {
-    padding: 7px 6px;
-    text-align: center;
-  }
-
-  .setup-fields {
-    width: 100%;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .inline-field input {
-    width: 104px;
-  }
-
-  .games-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .game-tile {
-    padding: 12px 14px;
-    gap: 12px;
-  }
-
-  .game-tile-seal {
-    width: 40px;
-    height: 40px;
-    font-size: 18px;
-  }
-
-  .game-tile-name {
-    font-size: 16.5px;
   }
 }
 
@@ -3814,9 +3417,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     font-size: 11px;
   }
 
-  .mini-chat-strip input {
-    height: 24px;
-  }
 }
 
 @media (max-width: 680px) {
@@ -3914,14 +3514,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     padding: 8px 12px;
     gap: 10px;
     flex-wrap: wrap;
-  }
-
-  .topnav {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-    gap: 8px;
-    overflow-x: auto;
   }
 
   /* Compact card dimensions tuned for 375–430px iPhone widths */
@@ -4533,14 +4125,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     font-size: 11.5px;
   }
 
-  .mini-chat-strip input {
-    height: 28px;
-    font-size: 12px;
-  }
-
-  .mini-chat-strip #table-chat-last {
-    display: none;
-  }
 }
 
 @media (max-width: 680px) and (min-width: 405px) {

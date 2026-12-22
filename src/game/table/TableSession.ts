@@ -12,6 +12,7 @@ export interface RoundSummary {
 export interface OnlineSession {
   appState: TableSession;
   realtime: RealtimeClient;
+  closeLocal(): void;
 }
 
 export interface TableFrame {
@@ -40,10 +41,8 @@ interface TableContext extends OnlineSession {
 export class TableSession {
   get view() { return arenaStore.getState().view; }
   get mode() { return arenaStore.getState().mode; }
-  get botCount() { return arenaStore.getState().botCount; }
   get betAmount() { return arenaStore.getState().betAmount; }
   get profile() { return arenaStore.getState().profile; }
-  get onlineCreateGameId() { return arenaStore.getState().onlineCreateGameId; }
 
   xidachAsDealer = false;
   isOnlineGame = false;
@@ -61,5 +60,6 @@ export class TableSession {
   wsEffectiveUrl = '';
   rooms: RoomSummary[] = [];
   currentRoom: Room | null = null;
+  localSetup: Pick<Room, 'gameId' | 'players'> | null = null;
   watching: OnlineState | null = null;
 }

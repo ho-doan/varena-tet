@@ -88,7 +88,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
             {discard
               ? <CardFace card={discard.card} id="center-eat-card" selected={canEat}
                   onClick={canEat ? () => dispatch?.({ type: 'eat' }) : undefined}
-                  extraClass={canEat ? 'is-eatable-pulse' : ''} badge={canEat ? 'Ăn được' : ''} />
+                  extraClass={canEat ? 'is-eatable-pulse' : ''} badge={canEat ? 'Lụm nè!' : ''} />
               : <div className="card card-md" style={{ opacity: 0.28, background: 'rgba(0,0,0,0.2)', border: '1px dashed var(--brass)' }} />}
           </div>
           <span id="phom-discard-label">{discard ? `Rác của ${game.players[discard.fromIndex].name}` : 'Lá vừa đánh'}</span>

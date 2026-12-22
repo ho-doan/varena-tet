@@ -5,34 +5,6 @@
 export const STORAGE_PROFILE_KEY = 'songbai52_profile_v1';
 export const STORAGE_HISTORY_KEY = 'songbai52_history_v1';
 
-export const GAME_BADGE_MARK = {
-  tienlen: { sym: '2♥', crimson: true },
-  sam: { sym: '10♣', crimson: false },
-  phom: { sym: '♣', crimson: false },
-  tala: { sym: '3♥', crimson: true },
-  cate: { sym: '6♠', crimson: false },
-  binh: { sym: '♠', crimson: false },
-  lieng: { sym: '♦', crimson: true },
-  cao: { sym: '9', crimson: true },
-  to: { sym: 'A♠', crimson: false },
-  poker: { sym: 'A♥', crimson: true },
-  xidach: { sym: '21', crimson: false },
-};
-
-export const GAME_SHORT_TAG = {
-  tienlen: 'Chặt heo',
-  sam: '10 lá · Báo Sâm',
-  phom: 'Hạ phỏm · Ù',
-  tala: 'Tái vòng · Gửi bài',
-  cate: '6 lá · Chưng bài',
-  binh: 'Xếp 3 chi',
-  lieng: '3 lá tố',
-  cao: 'Nặn so nút',
-  to: '5 lá tố',
-  poker: 'Texas Hold’em · No-Limit',
-  xidach: '21 điểm',
-};
-
 export const AVATAR_FILES = [
   '/images/avatars/player.jpg',
   '/images/avatars/bot1.jpg',
@@ -67,7 +39,7 @@ export const RULES_TEXT = [
     id: 'sam',
     title: 'Sâm Lốc',
     body: '2–5 người, mỗi người 10 lá. Đánh lẻ, đôi, sám, tứ quý hoặc sảnh từ 3 lá. So hạng, không xét chất. A–2–3 nhỏ nhất, Q–K–A lớn nhất trong sảnh 3 lá. Tứ quý chặt 1 heo. Bỏ lượt thì đợi đến lượt mới.',
-    extra: 'Báo Sâm thành công ăn 20 cược mỗi nhà. Nếu bị chặn, người báo đền người bắt 20 cược nhân số đối thủ. Ván thường tính 1 cược mỗi lá, cóng 15, thúi heo hoặc bị chặt 5 mỗi lá. Để nhà sau về 1 lá khi có thể chặn thì đền thay cả bàn. Có thể tắt Tới trắng ở sảnh.',
+    extra: 'Báo Sâm thành công ăn 20 cược mỗi nhà. Nếu bị chặn, người báo đền người bắt 20 cược nhân số đối thủ. Ván thường tính 1 cược mỗi lá, cóng 15, thúi heo hoặc bị chặt 5 mỗi lá. Để nhà sau về 1 lá khi có thể chặn thì đền thay cả bàn. Có thể tắt Tới trắng trong phòng chờ.',
   },
   {
     id: 'phom',

@@ -69,7 +69,7 @@ export function ActionBar({ frame, controls, replay }: {
         <span className="lbl-full">{catching ? 'Bắt Sâm' : 'Đánh bài'} ({selected.length})</span>
         <span className="lbl-short">{catching ? 'Bắt Sâm' : 'Đánh'} ({selected.length})</span>
       </button>
-      <button type="button" className="btn-ghost" id="btn-tl-pass" onClick={() => dispatch({ type: 'pass' })} disabled={!isMyTurn || !gs.lastCombo}>Bỏ lượt</button>
+      <button type="button" className="btn-ghost" id="btn-tl-pass" title="Bỏ lượt" onClick={() => dispatch({ type: 'pass' })} disabled={!isMyTurn || !gs.lastCombo}>Nhường nha</button>
       <button type="button" className="btn-emerald" id="btn-tl-hint" onClick={controls.hint} disabled={!isMyTurn}>Gợi ý</button>
       <button type="button" className="btn-ghost" id="btn-tl-sort" onClick={controls.sort}>
         <span className="lbl-full">{bySuit ? 'Xếp theo số' : 'Xếp theo chất'}</span>
@@ -113,9 +113,9 @@ export function ActionBar({ frame, controls, replay }: {
     const lay = gs.gameId === 'tala' && viewer.discardCount === 3;
     return <>
       <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })} disabled={!canEat}>
-        {chot ? 'Ăn chốt' : 'Ăn bài'}{gs.phomProgressive && canEat ? ` ×${(viewer.eaten?.length ?? 0) + 1}` : ''}
+        {chot ? 'Lụm chốt' : 'Lụm'}{gs.phomProgressive && canEat ? ` ×${(viewer.eaten?.length ?? 0) + 1}` : ''}
       </button>
-      <button type="button" className="btn-ghost" id="btn-phom-draw" onClick={() => dispatch({ type: 'draw' })} disabled={!canDraw}>Bốc nọc</button>
+      <button type="button" className="btn-ghost" id="btn-phom-draw" title="Bốc nọc" onClick={() => dispatch({ type: 'draw' })} disabled={!canDraw}>Bốc hên</button>
       <button type="button" className="btn-gold" id="btn-phom-discard" onClick={() => dispatch({ type: 'discard', cardId: selected[0] })} disabled={!canDiscard}>
         <span className="lbl-full">{lay ? 'Đánh chốt và hạ' : 'Đánh lá đã chọn'}</span>
         <span className="lbl-short">{lay ? 'Đánh chốt' : 'Đánh bài'}</span>
@@ -138,7 +138,7 @@ export function ActionBar({ frame, controls, replay }: {
   if (gs.gameId === 'cao') {
     return <>
       <span className="action-hint-mobile-hide" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Chạm từng lá úp để nặn bài</span>
-      <button type="button" className="btn-gold" id="btn-cao-reveal" onClick={controls.revealAll} disabled={viewer.done || controls.revealing}>Lật hết</button>
+      <button type="button" className="btn-gold" id="btn-cao-reveal" title="Lật hết" onClick={controls.revealAll} disabled={viewer.done || controls.revealing}>Lật hết, chơi luôn!</button>
     </>;
   }
 

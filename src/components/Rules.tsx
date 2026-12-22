@@ -4,8 +4,7 @@ export function Rules() {
   return (
     <>
       <div className="mb-5">
-        <h1 className="m-0 mb-1.5 text-3xl [font-family:var(--font-display)]">Luật chơi {RULES_TEXT.length} game bài 52 lá</h1>
-        <p className="m-0 text-(--ink-secondary)">Tóm tắt nhanh luật cơ bản để nhập cuộc ngay trên mọi bàn chơi.</p>
+        <p className="m-0 text-(--ink-secondary)">Chủ bàn tự ngồi ghế 1. Người vào sau chạm ghế trống để ngồi. Bấm Sẵn sàng để được chia bài. Mỗi lượt có 15 giây.</p>
       </div>
       <div className="rules-grid">
         {RULES_TEXT.map(rule => (

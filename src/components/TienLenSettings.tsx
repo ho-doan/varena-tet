@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 const options = [
@@ -12,56 +12,49 @@ const options = [
 
 interface Props {
   rules: TienLenRules;
+  onClose: () => void;
   onSave?: (rules: TienLenRules) => void;
 }
 
-export function TienLenSettings({ rules, onSave }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function TienLenSettings({ rules, onSave, onClose }: Props) {
   const [draft, setDraft] = useState(rules);
   const current = onSave ? draft : rules;
-  return <>
-    <button type="button" className="btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => {
-      setDraft(rules);
-      dialog.current?.showModal();
-    }}>{onSave ? 'Cài đặt Tiến Lên' : 'Xem luật Tiến Lên'}</button>
-    <dialog ref={dialog} className="modal-panel tl-settings" aria-labelledby="tl-settings-title">
-      <h2 id="tl-settings-title">Luật Tiến Lên</h2>
-      <p className="panel-sub">4 đôi thông được chặt ngoài lượt. Người thắng mở ván sau. Cóng ×3, đền hai nhà cóng ×5.</p>
-      <fieldset disabled={!onSave}>
-        <label className="form-label">Cách tính tiền
-          <select className="form-select" value={current.payout}
-            onChange={e => setDraft({ ...draft, payout: e.target.value as TienLenRules['payout'] })}>
-            <option value="rank">Theo thứ hạng</option>
-            <option value="winner">Nhất ăn tất · mỗi người trả 1 cược</option>
-            <option value="cards">Tính lá · 1 lá = 1 điểm = 1 cược</option>
-          </select>
+  return <section className="tl-settings" aria-label="Luật Tiến Lên">
+    <p className="panel-sub">4 đôi thông được chặt ngoài lượt. Người thắng mở ván sau. Cóng ×3, đền hai nhà cóng ×5.</p>
+    <fieldset disabled={!onSave}>
+      <label className="form-label">Cách tính tiền
+        <select className="form-select" value={current.payout}
+          onChange={e => setDraft({ ...draft, payout: e.target.value as TienLenRules['payout'] })}>
+          <option value="rank">Theo thứ hạng</option>
+          <option value="winner">Nhất ăn tất · mỗi người trả 1 cược</option>
+          <option value="cards">Tính lá · 1 lá = 1 điểm = 1 cược</option>
+        </select>
+      </label>
+      {options.map(([key, title, hint]) => (
+        <label className="tl-option" key={key}>
+          <input type="checkbox" checked={current[key]} aria-label={title}
+            onChange={e => setDraft({ ...draft, [key]: e.target.checked })} />
+          <span><strong>{title}</strong><small>{hint}</small></span>
         </label>
-        {options.map(([key, title, hint]) => (
-          <label className="tl-option" key={key}>
-            <input type="checkbox" checked={current[key]} aria-label={title}
-              onChange={e => setDraft({ ...draft, [key]: e.target.checked })} />
-            <span><strong>{title}</strong><small>{hint}</small></span>
-          </label>
-        ))}
-        <label className="form-label">Giá heo thúi
-          <select className="form-select" value={current.pigScoring}
-            onChange={e => setDraft({ ...draft, pigScoring: e.target.value === 'suit' ? 'suit' : 'color' })}>
-            <option value="color">Theo màu · đen 1, đỏ 2 cược</option>
-            <option value="suit">Theo chất · ♠ 1, ♣ 2, ♦ 3, ♥ 4 cược</option>
-          </select>
-        </label>
-        <small>{!current.declarePigs && !current.catchPigs
-          ? 'Game tự tính thúi heo khi tắt cả tự khai và bắt.'
-          : 'Kiểm tra trước khi lật bài. Heo chưa khai và không bị bắt sẽ không bị phạt.'}</small>
-      </fieldset>
-      <div className="modal-actions">
-        {onSave && <button type="button" className="btn-ghost btn-sm" onClick={() => setDraft(normalizeTienLenRules())}>Mặc định</button>}
-        <button type="button" className="btn-ghost btn-sm" onClick={() => dialog.current?.close()}>{onSave ? 'Hủy' : 'Đóng'}</button>
-        {onSave && <button type="button" className="btn-gold btn-sm" onClick={() => {
-          onSave(draft);
-          dialog.current?.close();
-        }}>Lưu luật</button>}
-      </div>
-    </dialog>
-  </>;
+      ))}
+      <label className="form-label">Giá heo thúi
+        <select className="form-select" value={current.pigScoring}
+          onChange={e => setDraft({ ...draft, pigScoring: e.target.value === 'suit' ? 'suit' : 'color' })}>
+          <option value="color">Theo màu · đen 1, đỏ 2 cược</option>
+          <option value="suit">Theo chất · ♠ 1, ♣ 2, ♦ 3, ♥ 4 cược</option>
+        </select>
+      </label>
+      <small>{!current.declarePigs && !current.catchPigs
+        ? 'Game tự tính thúi heo khi tắt cả tự khai và bắt.'
+        : 'Kiểm tra trước khi lật bài. Heo chưa khai và không bị bắt sẽ không bị phạt.'}</small>
+    </fieldset>
+    <div className="modal-actions">
+      {onSave && <button type="button" className="btn-ghost btn-sm" onClick={() => setDraft(normalizeTienLenRules())}>Mặc định</button>}
+      <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{onSave ? 'Hủy' : 'Xong'}</button>
+      {onSave && <button type="button" className="btn-gold btn-sm" onClick={() => {
+        onSave(draft);
+        onClose();
+      }}>Lưu luật</button>}
+    </div>
+  </section>;
 }

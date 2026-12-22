@@ -24,7 +24,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   // Keep the static page still until we know both the system and game settings.
   const [systemReduced, setSystemReduced] = useState(true);
   const [preference, setPreference] = useState<Preference>('system');
-  const [panel, setPanel] = useState<'prompt' | 'settings' | null>(null);
+  const [panel, setPanel] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const reduced = preference === 'system' ? systemReduced : preference === 'reduce';
 
@@ -32,7 +32,6 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const saved = readPreference();
     if (saved) setPreference(saved);
-    else if (media.matches) setPanel('prompt');
     const sync = () => setSystemReduced(media.matches);
     sync();
     media.addEventListener('change', sync);
@@ -52,35 +51,24 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const asking = panel === 'prompt';
   return (
-    <Motion.Provider value={{ reduced, openSettings: () => setPanel('settings') }}>
+    <Motion.Provider value={{ reduced, openSettings: () => setPanel(true) }}>
       <div className="contents" data-motion={reduced ? 'reduce' : 'full'}>
         {children}
         {panel && (
           <dialog ref={dialog} className="modal-panel motion-dialog" aria-labelledby="motion-title"
-            aria-describedby="motion-description" onClose={() => setPanel(null)}
-            onCancel={() => { if (asking) choose('system'); }}>
-            <h2 id="motion-title">{asking ? 'Bật hiệu ứng chuyển động?' : 'Hiệu ứng chuyển động'}</h2>
-            <p id="motion-description">
-              {asking
-                ? 'Thiết bị đang giảm chuyển động. Bạn có muốn bật hoa rơi, logo xoay và hiệu ứng chia bài riêng cho trò chơi này không?'
-                : 'Lựa chọn này chỉ áp dụng cho trò chơi trên trình duyệt này.'}
-            </p>
+            aria-describedby="motion-description" onClose={() => setPanel(false)}>
+            <h2 id="motion-title">Hiệu ứng chuyển động</h2>
+            <p id="motion-description">Lựa chọn này chỉ áp dụng cho trò chơi trên trình duyệt này.</p>
             <form method="dialog">
-              {!asking && (
-                <select className="form-select" aria-label="Chế độ chuyển động" value={preference}
-                  onChange={event => choose(event.target.value as Preference)}>
-                  <option value="system">Theo hệ thống ({systemReduced ? 'đang giảm' : 'đang bật'})</option>
-                  <option value="full">Luôn bật hiệu ứng</option>
-                  <option value="reduce">Giảm chuyển động</option>
-                </select>
-              )}
+              <select className="form-select" aria-label="Chế độ chuyển động" value={preference}
+                onChange={event => choose(event.target.value as Preference)}>
+                <option value="system">Theo hệ thống ({systemReduced ? 'đang giảm' : 'đang bật'})</option>
+                <option value="full">Luôn bật hiệu ứng</option>
+                <option value="reduce">Giảm chuyển động</option>
+              </select>
               <div className="modal-actions">
-                {asking && <button className="btn-ghost" onClick={() => choose('system')}>Giữ nguyên</button>}
-                <button className="btn-gold" onClick={() => { if (asking) choose('full'); }}>
-                  {asking ? 'Bật hiệu ứng' : 'Xong'}
-                </button>
+                <button className="btn-gold">Xong</button>
               </div>
             </form>
           </dialog>

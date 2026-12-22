@@ -1,5 +1,4 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { GameId } from '../game/engines/meta';
 import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, type MatchResult } from './arena';
 import {
   loadHistory, loadProfile, saveHistory, saveProfile, loadTienLenRules, saveTienLenRules, loadPhomFish, savePhomFish,
@@ -14,10 +13,8 @@ export const initialState: ArenaState = {
   phomProgressive: false,
   tienLenRules: normalizeTienLenRules(),
   mode: PlayMode.Bot,
-  botCount: 3,
   betAmount: 100,
   view: ArenaView.Lobby,
-  onlineCreateGameId: 'tienlen',
   profile: DEFAULT_PROFILE,
   history: [],
 };
@@ -44,15 +41,8 @@ const arenaSlice = createSlice({
     modeChanged(state, { payload }: PayloadAction<PlayMode>) {
       state.mode = payload;
     },
-    botCountChanged(state, { payload }: PayloadAction<number>) {
-      state.botCount = payload;
-    },
     betChanged(state, { payload }: PayloadAction<number>) {
       state.betAmount = payload;
-    },
-    onlineGameSelected(state, { payload }: PayloadAction<GameId>) {
-      state.onlineCreateGameId = payload;
-      state.view = ArenaView.Online;
     },
     playerRenamed(state, { payload }: PayloadAction<string>) {
       state.profile.name = payload.trim().slice(0, 20) || 'Bạn';

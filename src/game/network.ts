@@ -1,5 +1,5 @@
 /**
- * Real-time WebSocket multiplayer client for Sòng Bài 52.
+ * Real-time WebSocket multiplayer client for Tết Tụ Tập.
  * Auto-detects same-origin /ws, supports custom server URL for static deployments (e.g. ChatGPT Sites).
  */
 
@@ -23,6 +23,8 @@ interface RoomInfo {
 }
 
 export interface RoomSummary extends RoomInfo {
+  seats: { position: number; name: string; isBot: boolean; ready: boolean; connected: boolean }[];
+  watchers: number;
   gameName: string;
   hostName: string;
   playerCount: number;
@@ -37,7 +39,13 @@ export interface Room extends RoomInfo {
   tienLenRules: TienLenRules;
   hostId: string;
   players: (Player & { position: number | null; ready: boolean; autoReady: boolean; connected: boolean })[];
-  chat: { id: string; sender: string; text: string; ts: number }[];
+  chat: { id: string; senderId?: string; sender: string; text: string; ts: number }[];
+}
+
+export interface OnlinePerson {
+  id: string;
+  name: string;
+  code: string | null;
 }
 
 interface WelcomeMessage {
@@ -56,7 +64,7 @@ interface ReactionMessage {
 type ServerMessage =
   | WelcomeMessage
   | ReactionMessage
-  | { type: 'room:list'; rooms: RoomSummary[] }
+  | { type: 'room:list'; rooms: RoomSummary[]; people: OnlinePerson[] }
   | { type: 'room:state'; room: Room; gameState: OnlineState | null; resumeKey: string; serverTime: number }
   | { type: 'room:left'; playerId?: string; kicked?: boolean }
   | { type: 'pong' }
@@ -86,6 +94,7 @@ export class RealtimeClient {
   playerId: string | null = null;
   status = ConnectionStatus.Disconnected;
   rooms: RoomSummary[] = [];
+  people: OnlinePerson[] = [];
 
   constructor(handlers: RealtimeHandlers = {}) {
     this.handlers = handlers;
@@ -183,17 +192,22 @@ export class RealtimeClient {
         return;
       }
       if (msg.type === 'room:list') {
+        this.people = msg.people ?? [];
         this.rooms = msg.rooms || [];
         this.handlers.onRoomList?.(this.rooms);
         return;
       }
       if (msg.type === 'room:state') {
+        const entering = this.resume?.code !== msg.room.code;
         if (this.playerId && msg.resumeKey) {
           this.resume = { playerId: this.playerId, code: msg.room.code, resumeKey: msg.resumeKey, url: socket.url };
         }
         this.turnEndsAt = msg.gameState?.turnEndsAt;
         this.clockOffset = msg.serverTime ? msg.serverTime - Date.now() : 0;
         if (this.status !== ConnectionStatus.Connected) this.setStatus(ConnectionStatus.Connected);
+        // Older servers initially leave the creator standing. Only claim a seat on first entry.
+        if (entering && msg.room.hostId === this.playerId && msg.room.players.length === 1 &&
+            msg.room.players[0].position === null && !msg.room.deal && this.chooseSeat(0)) return;
         this.handlers.onRoomState?.(msg.room, msg.gameState);
         return;
       }
@@ -203,6 +217,7 @@ export class RealtimeClient {
         this.turnEndsAt = undefined;
         if (this.status !== ConnectionStatus.Connected) this.setStatus(ConnectionStatus.Connected);
         this.handlers.onRoomLeft?.();
+        this.refreshRooms();
         if (msg.kicked) this.handlers.onError?.('Bạn đã bị chủ bàn đưa ra sảnh. Bạn có thể vào lại để xem.');
         return;
       }
@@ -263,6 +278,10 @@ export class RealtimeClient {
     return true;
   }
 
+  announce(name: string) {
+    if (this.status === ConnectionStatus.Connected) this.send({ type: 'lobby:hello', name });
+  }
+
   refreshRooms() {
     this.send({ type: 'room:list' });
   }
@@ -312,8 +331,8 @@ export class RealtimeClient {
     return this.send({ type: 'room:kick', playerId });
   }
 
-  addBot() {
-    return this.send({ type: 'room:add_bot' });
+  addBot(position?: number) {
+    return this.send({ type: 'room:add_bot', position });
   }
 
   removeBot() {

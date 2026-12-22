@@ -83,7 +83,7 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
   function hint() {
     const play = game.gameId === 'sam' ? suggestSam(game, viewer)
       : findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId)[0];
-    if (!play) return toast('Không có bộ bài chặn được — hãy nhấn Bỏ lượt.', true);
+    if (!play) return toast('Không chặn được rồi, bấm “Nhường nha” để bỏ lượt.', true);
     setSelection(play.cards.map(card => card.id));
     playSound('select', true);
     if (game.gameId === 'tienlen') toast(`Gợi ý: ${play.label}`);

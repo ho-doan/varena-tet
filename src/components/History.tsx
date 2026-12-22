@@ -9,23 +9,22 @@ export function History() {
 
   function refillChips() {
     arenaStore.dispatch(arenaActions.chipsRefilled());
-    toast('Đã đặt lại số dư về 2,000 chip.');
+    toast('Đã nhận lại 2.000 lộc.');
   }
 
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="m-0 mb-1 text-3xl [font-family:var(--font-display)]">Lịch sử &amp; Thành tích</h1>
           <p className="m-0 text-(--ink-secondary)">
-            Tài khoản: <strong className="text-(--ink-primary)">{profile.name}</strong> ·{' '}
-            <span className="tabular-nums">{formatChips(profile.chips)} chip</span> ·{' '}
+            <strong className="text-(--ink-primary)">{profile.name}</strong> ·{' '}
+            <span className="tabular-nums">{formatChips(profile.chips)} lộc</span> ·{' '}
             {profile.wins} thắng / {profile.losses} thua
           </p>
         </div>
         <div className="flex gap-2.5">
           <button type="button" className="btn-ghost btn-sm" id="btn-refill-chips" onClick={refillChips}>
-            Nạp lại 2,000 chip
+            Nhận lại 2.000 lộc
           </button>
           <button type="button" className="btn-danger btn-sm" id="btn-clear-history"
             onClick={() => arenaStore.dispatch(arenaActions.historyCleared())}>

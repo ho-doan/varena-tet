@@ -15,6 +15,7 @@ import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 import { ConnectionStatus } from '../../game/network';
 import { TURN_MS } from '../../game/turns';
+import { QuickChat } from '../online/QuickChat';
 
 export function TurnClock({ deadline, mine }: { deadline: number; mine: boolean }) {
   const [now, setNow] = useState(Date.now);
@@ -55,11 +56,10 @@ function TableLayout({ frame, muted }: GameTableProps) {
   const disconnected = !!room && realtime.status !== ConnectionStatus.Connected;
   const present = (id: string) => room?.players.find(p => p.id === id)?.connected;
   const name = GAME_META[game.gameId].name;
-  const mode = room ? `Phòng ${room.code}` : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Đấu Bot thông minh';
+  const mode = room ? `Bàn ${room.code}` : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Chơi cùng bot';
   const controls = useHandControls(frame, disconnected);
   const [menu, setMenu] = useState<Menu>(null);
   const opponents = mapOpponentSeats(game.players, viewer.seat, game.gameId === 'tala' || game.gameId === 'poker');
-  const last = room?.chat?.at(-1);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
   const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
 
@@ -84,7 +84,7 @@ function TableLayout({ frame, muted }: GameTableProps) {
         <div className="hud-left">
           <button type="button" className="btn-ghost btn-sm" id="btn-back-lobby" onClick={ctx.leave}>← Rời bàn</button>
           <span className="hud-title">{name}</span>
-          <span className="hud-meta" id="hud-meta-text">{mode} · Cược {formatChips(game.betAmount)} chip</span>
+          <span className="hud-meta" id="hud-meta-text">{mode} · {formatChips(game.betAmount)} lộc</span>
         </div>
         {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
@@ -111,7 +111,7 @@ function TableLayout({ frame, muted }: GameTableProps) {
         <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
         <div className="table-watermark" aria-hidden="true">
           <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
-          <span className="table-wm-brand">SÒNG BÀI 52</span>
+          <span className="table-wm-brand">TẾT TỤ TẬP</span>
           <span className="table-wm-sub">{name}</span>
           <span className="table-wm-dir">↺</span>
         </div>
@@ -150,19 +150,7 @@ function TableLayout({ frame, muted }: GameTableProps) {
         {disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
           : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />}
       </div>
-      {room && <form className="mini-chat-strip" id="table-chat-form" onSubmit={e => {
-        e.preventDefault();
-        const text = String(new FormData(e.currentTarget).get('text') ?? '').trim();
-        if (text) realtime.sendChat(text);
-        e.currentTarget.reset();
-      }}>
-        <span style={{ color: 'var(--brass-bright)', whiteSpace: 'nowrap' }}>Chat:</span>
-        <span id="table-chat-last" style={{ color: 'var(--ink-secondary)', maxWidth: '46%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {last ? `${last.sender}: ${last.text}` : 'Gửi tin nhắn cho bàn chơi…'}
-        </span>
-        <input name="text" type="text" id="table-chat-input" placeholder="Nhắn nhanh…" maxLength={140} />
-        <button type="submit" className="btn-emerald btn-sm">Gửi</button>
-      </form>}
+      {room && <QuickChat room={room} clockOffset={realtime.clockOffset} send={text => realtime.sendChat(text)} />}
       {menu?.type === 'seat' && <SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />}
     </div>
   );

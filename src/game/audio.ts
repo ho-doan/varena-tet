@@ -1,5 +1,5 @@
 /**
- * Synthesized Web Audio API sound effects for Sòng Bài 52.
+ * Synthesized Web Audio API sound effects for Tết Tụ Tập.
  * Gentle, tactile sounds with mute persistence in localStorage.
  */
 

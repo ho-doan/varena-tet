@@ -120,3 +120,4 @@ export function isGameId(value: unknown): value is GameId {
 }
 
 export const GAME_LIST = Object.values(GAME_META);
+export const BOT_NAMES = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh', 'Gia Hân', 'Anh Tú', 'Ngọc Lan', 'Tuấn Kiệt'];

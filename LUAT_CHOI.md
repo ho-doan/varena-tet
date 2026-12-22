@@ -30,7 +30,7 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê, Sâm Lốc và Poker mô t�
 ## Quy tắc chung
 
 - Dùng một bộ 52 lá, không Joker, xáo mới khi tạo ván. Khi cần so chất, Tiến Lên và Xì Tố dùng **♠ < ♣ < ♦ < ♥**. Liêng và Cào dùng **♠ < ♣ < ♥ < ♦**. Mậu Binh không xét chất để phá hòa.
-- Sảnh chơi với 1–8 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
+- Bàn tại máy chơi với 1–8 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
 - Chơi cùng máy, mỗi người có 2.000 chip khi bắt đầu ván và kết quả không đổi hồ sơ. Chơi với bot, người chơi dùng số dư hồ sơ, bot có 2.000. Trong phòng online, mỗi ghế mới có 2.000 và giữ số dư qua các ván đã kết thúc trong phòng.
 - Trước ván, nếu số dư dưới 2B thì game đặt lại thành 2.000. Khi ghi kết quả vào hồ sơ, số dư thấp nhất là 0. Một số trò vẫn trừ đủ tiền phạt trên bàn dù người thua không đủ chip. Ví dụ Mậu Binh lủng trước một đối thủ với B = 500 phải trả 3.000 chip.
 - Chủ phòng online bắt đầu ván, đổi trò, thêm hoặc bỏ bot khi bàn đang chờ. Nếu chủ phòng rời, người thật đầu tiên còn lại tiếp quản.
@@ -40,13 +40,17 @@ Nguồn chung gồm [bộ bài](src/game/cards.ts), [giới hạn bàn](src/game
 
 ### Ghế và chia bài online
 
-- Người tạo và người vào phòng đều **đứng xem** lúc đầu. Có thể vào xem khi đang chơi hoặc đã kín ghế. Chạm ghế trống để ngồi. **Đứng lên** hoặc đổi ghế sẽ xóa cả hai lựa chọn sẵn sàng.
+Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn để vào xem. Bấm **Tạo bàn** để ngồi ngay ghế 1 của bàn mới. Chủ bàn mở ⚙ **Cài đặt bàn** để đổi trò, mức lộc và luật. Một lộc tương ứng một chip. Bấm **Chat nhanh** để chọn một câu hoặc tự viết. Tin nhắn hiện trên avatar người gửi trong 5 giây. Bấm **Lịch sử chat** để đọc lại.
+
+- Chủ bàn tự ngồi và bắt đầu ở trạng thái **Chưa sẵn sàng**. Người vào sau **đứng xem** và có thể chạm ghế trống để ngồi. Có thể vào xem khi đang chơi hoặc đã kín ghế. Khi đã ngồi, chủ bàn chạm ghế trống khác để gọi bot vào đúng vị trí trước ván. Bấm **×** cạnh avatar để bỏ bot. **Đứng lên** hoặc đổi ghế sẽ xóa cả hai lựa chọn sẵn sàng.
 - **Sẵn sàng** có hiệu lực cho một lần chia. **Tự động sẵn sàng** áp dụng từ ván tới và giữ qua các ván sau. Bỏ dấu chọn tự động vẫn giữ lần sẵn sàng hiện tại. **Hủy sẵn sàng** tắt cả hai. Bot luôn sẵn sàng.
 - Khi có ít nhất hai ghế online sẵn sàng, chủ bàn bấm **Bắt đầu**. Chủ bàn có thể đứng xem. Chỉ các ghế đủ điều kiện nhận bài, theo thứ tự ghế. Ghế chưa sẵn sàng vẫn được giữ chỗ, chỉ thấy bài công khai và không chịu tiền cược. Người ngồi giữa ván có thể sẵn sàng cho ván kế.
 - Khi chưa chia hoặc đã hết ván, chủ bàn có thể đuổi bất kỳ thành viên nào khác. Người bị đuổi về sảnh và được vào lại ngay, bắt đầu ở trạng thái đứng xem.
 - Người xem rời phòng không ảnh hưởng đến ván. Nếu người đang có bài chủ động rời, ván bị hủy và phòng giữ số dư đã chốt trước đó. Mất mạng tạm thời vẫn giữ bài và đồng hồ. Cùng tab sẽ tự kết nối lại. Máy chủ dọn ghế mất kết nối từ 90 giây khi bàn chờ hoặc hết ván và dọn cả phòng nếu tất cả người thật đều mất kết nối từ 90 giây.
 
 ### Đồng hồ và chọn trước
+
+**Lụm** là ăn bài, **Bốc hên** là bốc nọc và **Nhường nha** là bỏ lượt.
 
 Mỗi lượt có **15 giây**, kể cả các thao tác liên tiếp trong lượt. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
 
@@ -87,7 +91,7 @@ Bốn đôi thông đè bốn đôi thông nhỏ hơn không thu tiền. Mỗi l
 <a id="cai-dat-tien-len"></a>
 ### Cài đặt Tiến Lên
 
-Mở **Cài đặt Tiến Lên** ở sảnh để lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trong phòng chờ, chủ phòng có thể sửa, khách có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
+Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn rồi bấm **Lưu luật**. Bàn tại máy lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trong phòng chờ, chủ phòng có thể sửa, khách có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
 
 | Cách tính tiền | Kết thúc đánh bài | Tiền cơ bản |
 |---|---|---|
@@ -167,7 +171,7 @@ Bảng trên áp dụng khi so điểm, cộng riêng tiền ăn. Móm không b�
 <a id="an-tang-dan"></a>
 ### Tùy chọn Ăn tăng dần
 
-Trong nhóm **Phỏm / Tá Lả** ở sảnh, bật **Ăn tăng dần**. Khi chơi online, chỉ chủ phòng được đổi luật trước ván. Mặc định tùy chọn này tắt và độc lập với **Tính cá**.
+Trong phòng chờ **Phỏm / Tá Lả**, bật **Ăn tăng dần**. Khi chơi online, chỉ chủ phòng được đổi luật trước ván. Mặc định tùy chọn này tắt và độc lập với **Tính cá**.
 
 Khi bật, đếm riêng số cây mỗi người đã ăn trong ván. Nếu B ăn ba cây của A ở bàn cược 100 chip, các khoản A trả B như sau.
 
@@ -184,7 +188,7 @@ Ví dụ trước khi B ù đền, D đã ăn hai cây của C. Nếu không có
 <a id="ca-phom"></a>
 ### Tùy chọn tính cá
 
-Mặc định tắt. Bật **Tính cá** ở sảnh hoặc trong phòng chờ nếu bạn là chủ phòng. Trước khi chia mỗi ván, game bốc một lá công khai từ bộ bài 52 lá riêng. Bộ bài chơi vẫn có đủ 52 lá. Nếu bốc 5♥ thì mọi lá 5 đều là cá, bất kể chất.
+Mặc định tắt. Bật **Tính cá** tại bàn chơi với bot hoặc trong phòng chờ nếu bạn là chủ phòng. Trước khi chia mỗi ván, game bốc một lá công khai từ bộ bài 52 lá riêng. Bộ bài chơi vẫn có đủ 52 lá. Nếu bốc 5♥ thì mọi lá 5 đều là cá, bất kể chất.
 
 Chỉ đếm bài còn trên tay **lúc kết thúc ván**, gồm cả lá trong phỏm và bài rác. Lá đã ăn còn trên tay tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
 
@@ -209,7 +213,7 @@ Nếu chỉ có hai người và cả hai cùng giữ 2 cá thì không chuyển
 <a id="tala"></a>
 ## 3. Tá Lả
 
-Tá Lả dùng cách chia, ghép phỏm, tính điểm và hai tùy chọn của [Phỏm](#phom). Chọn **Tá Lả** ở sảnh để chơi có tái lượt và gửi bài.
+Tá Lả dùng cách chia, ghép phỏm, tính điểm và hai tùy chọn của [Phỏm](#phom). Chọn **Tá Lả** trong phòng chờ để chơi có tái lượt và gửi bài.
 
 ### Ăn chốt và tái lượt
 
@@ -402,7 +406,7 @@ Mỗi người nhận 10 lá. Ở ván đầu, người có lá nhỏ nhất đ�
 
 ### Tới trắng
 
-**Sâm Lốc · Tới trắng** mặc định bật. Có thể tắt ở sảnh hoặc trong phòng chờ nếu là chủ phòng. Tắt tùy chọn này thì vẫn được báo Sâm.
+**Sâm Lốc · Tới trắng** mặc định bật. Có thể tắt tại bàn chơi với bot hoặc trong phòng chờ nếu là chủ phòng. Tắt tùy chọn này thì vẫn được báo Sâm.
 
 Trước khi báo, xét theo thứ tự ưu tiên sau. Nếu cùng loại thì xét theo thứ tự hỏi báo Sâm.
 

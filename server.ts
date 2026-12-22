@@ -1,9 +1,9 @@
 /**
- * Real-time authoritative WebSocket server for Sòng Bài 52.
+ * Real-time authoritative WebSocket server for Tết Tụ Tập.
  * Serves the built Astro site and WebSocket room multiplayer on port 3000.
  */
 
-import { isGameId, type GameId } from './src/game/engines/meta.ts';
+import { BOT_NAMES, isGameId, type GameId } from './src/game/engines/meta.ts';
 import { isPlayerAction, type GameState, type Seat } from './src/game/gameTypes.ts';
 import http from 'http';
 import path from 'path';
@@ -43,6 +43,7 @@ interface RoomPlayer {
 
 interface ChatMessage {
   id: string;
+  senderId?: string;
   sender: string;
   text: string;
   ts: number;
@@ -70,7 +71,7 @@ interface Room {
 
 const rooms = new Map<string, Room>();
 const lastPong = new WeakMap<WebSocket, number>();
-const socketMeta = new WeakMap<WebSocket, { playerId: string; roomCode: string | null; lastReactionTs?: number }>();
+const socketMeta = new WeakMap<WebSocket, { playerId: string; name?: string; roomCode: string | null; lastReactionTs?: number }>();
 
 function makeId(prefix = 'p') {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
@@ -104,28 +105,44 @@ function online(p: RoomPlayer) {
 
 function getRoomSummary(room: Room) {
   const meta = GAME_META[room.gameId];
+  const seats = occupied(room).map(p => ({
+    position: p.position, name: p.name, isBot: p.isBot, ready: p.ready, connected: online(p),
+  }));
   return {
     code: room.code,
     gameId: room.gameId,
     gameName: meta ? meta.name : room.gameId,
     hostName: room.players.find((p) => p.id === room.hostId)?.name || 'Chủ phòng',
-    playerCount: occupied(room).length,
+    playerCount: seats.length,
+    seats,
+    watchers: room.players.length - seats.length,
     maxPlayers: room.maxPlayers,
     betAmount: room.betAmount,
     status: room.gameState && room.gameState.phase !== 'gameover' ? 'playing' : 'waiting',
   };
 }
 
+function lobbySnapshot() {
+  const people = [];
+  for (const client of wss.clients) {
+    const meta = socketMeta.get(client);
+    if (!meta || client.readyState !== WebSocket.OPEN) continue;
+    const member = meta.roomCode ? rooms.get(meta.roomCode)?.players.find(p => p.ws === client) : null;
+    if (meta.roomCode ? !member || !online(member) : !meta.name) continue;
+    people.push({ id: meta.playerId, name: member?.name ?? meta.name, code: meta.roomCode });
+  }
+  return { type: 'room:list', people, rooms: Array.from(rooms.values())
+    .sort((a, b) => b.createdAt - a.createdAt).map(getRoomSummary) };
+}
+
+let lastLobby = '';
 function broadcastRoomList() {
-  const list = Array.from(rooms.values())
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 24)
-    .map(getRoomSummary);
-  wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      sendJson(client, { type: 'room:list', rooms: list });
-    }
-  });
+  const json = JSON.stringify(lobbySnapshot());
+  if (json === lastLobby) return;
+  lastLobby = json;
+  for (const socket of wss.clients) {
+    if (socket.readyState === WebSocket.OPEN && !socketMeta.get(socket)?.roomCode) socket.send(json);
+  }
 }
 
 function broadcastRoomState(room: Room, only?: WebSocket) {
@@ -217,7 +234,7 @@ function publishTurn(room: Room, sound: string) {
   broadcastRoomState(room);
   if (sound) room.players.forEach(p => sendJson(p.ws, { type: 'sfx', sound }));
   scheduleBotTurn(room);
-  if (room.gameState?.phase === 'gameover') broadcastRoomList();
+  broadcastRoomList();
 }
 
 function scheduleBotTurn(room: Room) {
@@ -367,19 +384,24 @@ wss.on('connection', (ws: WebSocket) => {
         p.ws.close();
       }
       meta.playerId = p.id;
+      meta.name = p.name;
       meta.roomCode = room.code;
       p.ws = ws;
       p.afk = false;
       p.disconnectedAt = undefined;
       broadcastRoomState(room);
+      broadcastRoomList();
+      return;
+    }
+
+    if (msg.type === 'lobby:hello' && !meta.roomCode) {
+      meta.name = safeName(msg.name);
+      broadcastRoomList();
       return;
     }
 
     if (msg.type === 'room:list') {
-      sendJson(ws, {
-        type: 'room:list',
-        rooms: Array.from(rooms.values()).sort((a, b) => b.createdAt - a.createdAt).map(getRoomSummary),
-      });
+      sendJson(ws, lobbySnapshot());
       return;
     }
 
@@ -394,7 +416,7 @@ wss.on('connection', (ws: WebSocket) => {
         name: safeName(msg.name),
         chips: 2000,
         isBot: false,
-        position: null, ready: false, autoReady: false,
+        position: 0, ready: false, autoReady: false,
         ws,
       };
       const room: Room = {
@@ -415,6 +437,7 @@ wss.on('connection', (ws: WebSocket) => {
         createdAt: Date.now(),
       };
       rooms.set(code, room);
+      meta.name = player.name;
       meta.roomCode = code;
       broadcastRoomState(room);
       broadcastRoomList();
@@ -430,6 +453,7 @@ wss.on('connection', (ws: WebSocket) => {
       }
       if (meta.roomCode === code) return;
       leaveCurrentRoom(ws);
+      meta.name = safeName(msg.name);
       room.players.push({
         id: meta.playerId,
         name: safeName(msg.name),
@@ -458,10 +482,15 @@ wss.on('connection', (ws: WebSocket) => {
     if (!member) return;
     const playing = room.gameState && !isGameOver(room.gameState) ? room.gameState : null;
     const participating = playing?.players.some(p => p.id === member.id);
-    if (typeof msg.type === 'string' && playing &&
-        ['room:start', 'room:kick', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules',
-          'room:phom_fish', 'room:phom_progressive', 'room:sam_instant_win'].includes(msg.type)) {
+    const changesSettings = typeof msg.type === 'string' && ['room:change_game', 'room:tienlen_rules',
+      'room:phom_fish', 'room:phom_progressive', 'room:sam_instant_win'].includes(msg.type);
+    if (playing && (changesSettings || (typeof msg.type === 'string' &&
+        ['room:start', 'room:kick', 'room:add_bot', 'room:remove_bot'].includes(msg.type)))) {
       sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
+      return;
+    }
+    if (changesSettings && member.position === null) {
+      sendJson(ws, { type: 'error', error: 'Hãy chọn ghế trước khi đổi cài đặt bàn.' });
       return;
     }
 
@@ -489,6 +518,7 @@ wss.on('connection', (ws: WebSocket) => {
       member.ready = msg.ready || msg.autoReady;
       member.afk = false;
       broadcastRoomState(room);
+      broadcastRoomList();
       return;
     }
 
@@ -538,16 +568,16 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.type === 'room:add_bot') {
       if (room.hostId !== meta.playerId) return;
-      const position = Array.from({ length: room.maxPlayers }, (_, i) => i).find(i => !room.players.some(p => p.position === i));
+      const position = Array.from({ length: room.maxPlayers }, (_, i) => i).find(i =>
+        (msg.position === undefined || msg.position === i) && !room.players.some(p => p.position === i));
       if (position === undefined) {
-        sendJson(ws, { type: 'error', error: 'Bàn đã đủ người.' });
+        sendJson(ws, { type: 'error', error: 'Ghế này không còn trống.' });
         return;
       }
-      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh', 'Gia Hân', 'Anh Tú', 'Ngọc Lan', 'Tuấn Kiệt'];
-      const botCount = room.players.filter((p) => p.isBot).length;
+      const botName = BOT_NAMES.find(name => !room.players.some(p => p.isBot && p.name === 'Bot ' + name));
       room.players.push({
         id: makeId('bot'),
-        name: `Bot ${botNames[botCount % botNames.length]}`,
+        name: `Bot ${botName}`,
         chips: 2000,
         isBot: true,
         position, ready: true, autoReady: true,
@@ -633,6 +663,7 @@ wss.on('connection', (ws: WebSocket) => {
         const wasAfk = member.afk;
         member.afk = false;
         broadcastRoomState(room, wasAfk ? undefined : ws);
+        if (wasAfk) broadcastRoomList();
       } else broadcastRoomState(room, ws);
       return;
     }
@@ -661,9 +692,10 @@ wss.on('connection', (ws: WebSocket) => {
       const text = String(msg.text ?? '').trim().slice(0, 140);
       if (!text) return;
       member.afk = false;
-      room.chat.push({ id: makeId('m'), sender: member.name, text, ts: Date.now() });
+      room.chat.push({ id: makeId('m'), senderId: member.id, sender: member.name, text, ts: Date.now() });
       if (room.chat.length > 40) room.chat.shift();
       broadcastRoomState(room);
+      broadcastRoomList();
       return;
     }
 
@@ -698,16 +730,17 @@ wss.on('connection', (ws: WebSocket) => {
   ws.on('close', () => {
     const meta = socketMeta.get(ws);
     const room = meta?.roomCode && rooms.get(meta.roomCode);
-    if (!room) return;
+    if (!room) return broadcastRoomList();
     const player = room.players.find(p => p.ws === ws);
     if (!player) return;
     player.ws = null;
     player.disconnectedAt = Date.now();
     broadcastRoomState(room);
+    broadcastRoomList();
   });
 });
 
 server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
   const address = server.address();
-  console.log(`Sòng Bài 52 running on http://localhost:${typeof address === 'object' && address ? address.port : PORT} (WebSocket /ws)`);
+  console.log(`Tết Tụ Tập running on http://localhost:${typeof address === 'object' && address ? address.port : PORT} (WebSocket /ws)`);
 });

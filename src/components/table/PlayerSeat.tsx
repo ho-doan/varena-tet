@@ -81,7 +81,7 @@ export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProp
       <div className="seat-main">
         <div className="seat-avatar-wrap">
           <div className="seat-turn-ring" aria-hidden="true" />
-          <img className="seat-avatar" src={getAvatarUrl(player, player.seat)} alt="" draggable={false} />
+          <img className="seat-avatar" data-chat-avatar={player.id} src={getAvatarUrl(player, player.seat)} alt="" draggable={false} />
           {player.isDealer && <span className="seat-dealer-badge">CÁI</span>}
           <span className="seat-react-hint" aria-hidden="true">🧧</span>
           {!open && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}

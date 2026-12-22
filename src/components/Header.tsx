@@ -1,48 +1,38 @@
-import { ArenaView, PlayMode } from '../state/arena';
+import { useState } from 'react';
 import { useArenaSelector } from '../state/hooks';
-import { formatChips } from '../game/components/utils.ts';
+import { formatChips } from '../game/components/utils';
 import { useMotion } from './MotionSettings';
+import { Rules } from './Rules';
+import { History } from './History';
+import { FestivalDialog } from './FestivalDialog';
 
-const links = [
-  { view: ArenaView.Lobby, label: 'Sảnh Xuân' },
-  { view: ArenaView.Online, label: 'Online' },
-  { view: ArenaView.Rules, label: 'Luật' },
-  { view: ArenaView.History, label: 'Lịch sử' },
-];
-
-interface HeaderProps {
-  muted: boolean;
-  onToggleMute: () => void;
-  onNavigate: (view: ArenaView) => void;
-}
-
-export function Header({ muted, onToggleMute, onNavigate }: HeaderProps) {
+export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute(): void }) {
   const { openSettings } = useMotion();
   const chips = useArenaSelector(state => state.profile.chips);
-  const activeView = useArenaSelector(state =>
-    state.view === ArenaView.Table && state.mode === PlayMode.Online ? ArenaView.Online : state.view
-  );
+  const [dialog, setDialog] = useState<'Luật chơi' | 'Lịch sử' | null>(null);
 
-  return (
+  return <>
     <header className="topbar">
-      <button type="button" className="brand" id="nav-home" onClick={() => onNavigate(ArenaView.Lobby)}>
+      <div className="brand" id="nav-home">
         <span className="brand-blossom" aria-hidden="true">❀</span>
-        <span>Sòng Bài 52</span>
-      </button>
-      <nav className="topnav" aria-label="Điều hướng chính">
-        {links.map(({ view, label }) => (
-          <button
-            key={view} type="button" data-view={view}
-            className={activeView === view ? 'nav-link is-active' : 'nav-link'}
-            aria-current={activeView === view ? 'page' : undefined}
-            onClick={() => onNavigate(view)}
-          >{label}</button>
-        ))}
-      </nav>
+        <span>Tết Tụ Tập</span>
+      </div>
       <div className="topbar-actions">
-        <span className="chip-readout tabular-nums" id="header-chips" title="Số chip hiện tại">
-          {formatChips(chips)} chip
+        <span className="chip-readout tabular-nums" id="header-chips" title="Lộc đầu năm">
+          {formatChips(chips)} lộc
         </span>
+        <button type="button" className="icon-btn" aria-label="Luật chơi" title="Luật chơi" aria-haspopup="dialog"
+          onClick={() => setDialog('Luật chơi')}>
+          <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9h4m6 0h4M5 13h4m6 0h4" />
+          </svg>
+        </button>
+        <button type="button" className="icon-btn" aria-label="Lịch sử" title="Lịch sử" aria-haspopup="dialog"
+          onClick={() => setDialog('Lịch sử')}>
+          <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 5v5h5M3 10a9 9 0 1 1 1.5 7M12 7v5l4 2" />
+          </svg>
+        </button>
         <button type="button" className="icon-btn" title="Cài đặt hiệu ứng" aria-label="Cài đặt hiệu ứng"
           aria-haspopup="dialog" onClick={openSettings}>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
@@ -64,5 +54,8 @@ export function Header({ muted, onToggleMute, onNavigate }: HeaderProps) {
         </button>
       </div>
     </header>
-  );
+    {dialog && <FestivalDialog wide title={dialog} onClose={() => setDialog(null)}>
+      {dialog === 'Luật chơi' ? <Rules /> : <History />}
+    </FestivalDialog>}
+  </>;
 }
