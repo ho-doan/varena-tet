@@ -70,4 +70,10 @@ Mỗi ghế dùng một browser context riêng. Playwright thao tác qua giao di
 
 ## ChatGPT Sites
 
-Site **Tết Tụ Tập** (`tet-tu-tap`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.
+Site **Tết Tụ Tập** (`tet-tu-tap`) chạy Worker và cơ sở dữ liệu D1 qua binding `DB` trong `.openai/hosting.json`. Lệnh `npm run build` tạo cả bản Astro cho Node và Worker độc lập `dist/server/index.js`. Khi đóng gói Sites, dùng Worker, manifest và migration trong `drizzle/`. Sites áp dụng migration khi xuất bản.
+
+Trên Sites, để trống `PUBLIC_WS_URL` và ô máy chủ tùy chỉnh để dùng `/api/arena` cùng tên miền. Trình duyệt gửi thao tác ngay, sau đó lấy cập nhật qua HTTP mỗi 550 ms trong bàn hoặc 2,4 giây ở sảnh. Máy chủ xử lý lượt hết giờ và bot khi nhận yêu cầu. Dữ liệu phòng, tin nhắn gần đây và phiên chơi tạm thời được lưu trong D1. Tài khoản và mật khẩu không gửi lên máy chủ.
+
+Bản Sites dùng chung một bản ghi trạng thái có kiểm tra phiên bản, giới hạn 48 phiên kết nối và 900 KB. Phiên không hoạt động hết hạn sau 35 giây, sau đó ghế được giữ thêm 90 giây để nối lại. Các bản ghi hết hạn được dọn khi có yêu cầu tiếp theo. Máy chủ Node dùng WebSocket và lưu phòng trong bộ nhớ riêng.
+
+Sau khi build, chạy `node --experimental-strip-types tests/sites-smoke.mjs` để thử hai người chơi bằng Chrome với Worker và SQLite cục bộ. Kiểm tra `/api/health` để xác nhận Worker truy cập được D1 trên site đã xuất bản.

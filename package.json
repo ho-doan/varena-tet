@@ -8,13 +8,13 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/build-sites.mjs",
     "preview": "astro preview",
     "start": "node --experimental-strip-types server.ts",
     "check": "astro check",
     "lint": "astro check",
     "test:hands": "node --experimental-strip-types tests/hands.test.ts",
-    "test": "node --experimental-strip-types --env-file-if-exists=.env.qa --test tests/engines.test.ts tests/effects.test.ts tests/regressions.test.ts tests/rooms.test.ts tests/online.playwright.ts"
+    "test": "node --experimental-strip-types --env-file-if-exists=.env.qa --test tests/engines.test.ts tests/effects.test.ts tests/regressions.test.ts tests/rooms.test.ts tests/sites.test.ts tests/online.playwright.ts"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",
@@ -32,7 +32,9 @@
     "@types/react-dom": "^17.0.14",
     "@types/ws": "^8.18.1",
     "astro": "^5.13.0",
+    "esbuild": "^0.27.7",
     "playwright-core": "1.57.0",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.1.13",
     "typescript": "~5.9.3"
   }

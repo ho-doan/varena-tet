@@ -6,6 +6,7 @@
 import type { GameId } from './engines/meta';
 import type { TienLenRules } from './engines/tienlenRules';
 import type { Player, PlayerAction, OnlineState } from './gameTypes';
+import { ArenaHttp } from './arenaHttp';
 
 const WS_URL_KEY = 'songbai52_ws_url';
 
@@ -85,7 +86,7 @@ interface RealtimeHandlers {
 
 export class RealtimeClient {
   private readonly handlers: RealtimeHandlers;
-  private ws: WebSocket | null = null;
+  private ws: WebSocket | ArenaHttp | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private manualClose = false;
@@ -123,6 +124,7 @@ export class RealtimeClient {
     const configuredUrl = this.getSavedUrl() || import.meta.env?.PUBLIC_WS_URL?.trim();
     if (configuredUrl) return configuredUrl;
     if (typeof window === 'undefined') return 'ws://localhost:3000/ws';
+    if (document.querySelector('meta[name="arena-api"]')) return location.origin + '/api/arena';
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${proto}//${window.location.host}/ws`;
   }
@@ -142,7 +144,8 @@ export class RealtimeClient {
 
     let socket;
     try {
-      socket = new WebSocket(this.getEffectiveUrl());
+      const url = this.getEffectiveUrl();
+      socket = url === location.origin + '/api/arena' ? new ArenaHttp(url) : new WebSocket(url);
     } catch {
       this.setStatus(ConnectionStatus.Disconnected);
       this.scheduleReconnect();
@@ -151,7 +154,7 @@ export class RealtimeClient {
 
     this.ws = socket;
 
-    socket.onopen = () => {
+    if (socket instanceof WebSocket) socket.onopen = () => {
       if (this.ws !== socket) return;
       let lastReply = Date.now();
       socket.addEventListener('message', () => { lastReply = Date.now(); });
@@ -169,7 +172,7 @@ export class RealtimeClient {
       }, 3000);
     };
 
-    socket.onmessage = (ev) => {
+    socket.onmessage = (ev: { data: string }) => {
       if (this.ws !== socket) return;
       let msg: ServerMessage;
       try {
@@ -242,7 +245,7 @@ export class RealtimeClient {
       if (!this.manualClose) this.scheduleReconnect();
     };
 
-    socket.onerror = () => {
+    if (socket instanceof WebSocket) socket.onerror = () => {
       // onclose handles retry
     };
   }
