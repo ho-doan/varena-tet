@@ -68,7 +68,7 @@ export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: Realt
                 const id = event.currentTarget.value;
                 if (isGameId(id)) realtime.changeGame(id, r.betAmount);
               }} className="form-select" style={{ width: 'auto' }}>
-              {GAME_LIST.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              {GAME_LIST.map((g) => <option key={g.id} value={g.id} disabled={r.players.length > g.maxPlayers}>{g.name}</option>)}
             </select>
             <button type="button" className="btn-ghost btn-sm" id="btn-add-bot" onClick={() => realtime.addBot()} disabled={r.players.length >= r.maxPlayers}>Thêm Bot</button>
             <button type="button" className="btn-ghost btn-sm" id="btn-remove-bot" onClick={() => realtime.removeBot()} disabled={!r.players.some((p) => p.isBot)}>Bớt Bot</button>

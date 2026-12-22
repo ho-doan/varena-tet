@@ -15,7 +15,7 @@ import { chooseBotAction } from './src/game/bots.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 const app = express();
 app.use(express.json());
@@ -131,7 +131,8 @@ function broadcastRoomState(room: Room) {
 }
 
 function syncChipsFromGame(room: Room) {
-  if (!room.gameState) return;
+  // Keep the pre-deal balance until settlement. Aborting a hand must not burn the pot.
+  if (room.gameState?.phase !== 'gameover') return;
   for (const gp of room.gameState.players) {
     const rp = room.players.find((x) => x.id === gp.id);
     if (rp) rp.chips = gp.chips;
@@ -207,7 +208,7 @@ function leaveCurrentRoom(ws: WebSocket) {
       room.hostId = humansLeft[0].id;
     }
     if (room.gameState && room.gameState.phase !== 'gameover') {
-      // Stop active hand cleanly if a human leaves mid-round
+      clearBotTimer(room);
       room.gameState = null;
     }
     broadcastRoomState(room);
@@ -225,7 +226,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
 });
 
-const server = http.createServer(app);
+export const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
 wss.on('connection', (ws: WebSocket) => {
@@ -311,7 +312,9 @@ wss.on('connection', (ws: WebSocket) => {
         sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
         return;
       }
+      if (meta.roomCode === code) return;
       leaveCurrentRoom(ws);
+      room.gameState = null;
       room.players.push({
         id: meta.playerId,
         name: safeName(msg.name),
@@ -335,6 +338,12 @@ wss.on('connection', (ws: WebSocket) => {
 
     const room = meta.roomCode ? rooms.get(meta.roomCode) : null;
     if (!room) return;
+
+    if (typeof msg.type === 'string' && room.gameState && !isGameOver(room.gameState) &&
+        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game'].includes(msg.type)) {
+      sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
+      return;
+    }
 
     if (msg.type === 'room:add_bot') {
       if (room.hostId !== meta.playerId) return;
@@ -370,15 +379,15 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.type === 'room:change_game') {
       if (room.hostId !== meta.playerId) return;
-      if (room.gameState && room.gameState.phase !== 'gameover') return;
       if (!isGameId(msg.gameId)) return;
       const nextGame = GAME_META[msg.gameId];
+      if (room.players.length > nextGame.maxPlayers) {
+        sendJson(ws, { type: 'error', error: `${nextGame.name} chỉ hỗ trợ tối đa ${nextGame.maxPlayers} người.` });
+        return;
+      }
       room.gameId = nextGame.id;
       room.maxPlayers = nextGame.maxPlayers;
       room.betAmount = Math.max(50, Math.min(5000, Number(msg.betAmount) || nextGame.defaultBet));
-      if (room.players.length > room.maxPlayers) {
-        room.players = room.players.slice(0, room.maxPlayers);
-      }
       room.gameState = null;
       broadcastRoomState(room);
       broadcastRoomList();
@@ -399,6 +408,7 @@ wss.on('connection', (ws: WebSocket) => {
         betAmount: room.betAmount,
         dealerIndex: room.players.length - 1,
       });
+      syncChipsFromGame(room);
       broadcastRoomState(room);
       broadcastRoomList();
       room.players.forEach((p) => sendJson(p.ws, { type: 'sfx', sound: 'deal' }));
@@ -473,6 +483,7 @@ wss.on('connection', (ws: WebSocket) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Sòng Bài 52 running on http://localhost:${PORT} (WebSocket /ws)`);
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+  const address = server.address();
+  console.log(`Sòng Bài 52 running on http://localhost:${typeof address === 'object' && address ? address.port : PORT} (WebSocket /ws)`);
 });
