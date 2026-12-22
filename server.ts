@@ -1,16 +1,15 @@
 /**
  * Real-time authoritative WebSocket server for Sòng Bài 52.
- * Serves the pure HTML/CSS/JS static frontend (no React) + WebSocket room multiplayer on port 3000.
+ * Serves the built Astro site and WebSocket room multiplayer on port 3000.
  */
 
 import http from 'http';
 import path from 'path';
-import fs from 'fs';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
-import { GAME_META, createGameState, applyAction, sanitizeStateForPlayer } from './public/js/engines.js';
-import { chooseBotAction } from './public/js/bots.js';
+import { GAME_META, createGameState, applyAction, sanitizeStateForPlayer } from './src/game/engines.js';
+import { chooseBotAction } from './src/game/bots.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,20 +18,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.use(express.json());
 
-// Serve pure static HTML/CSS/JS frontend
-const distDir = path.join(__dirname, 'dist');
-const publicDir = path.join(__dirname, 'public');
-const srcAssetsDir = path.join(__dirname, 'src', 'assets');
-
-if (fs.existsSync(srcAssetsDir)) {
-  app.use('/src/assets', express.static(srcAssetsDir));
-}
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
-}
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-}
+app.use(express.static(path.join(__dirname, 'dist')));
 
 interface RoomPlayer {
   id: string;
@@ -231,19 +217,6 @@ app.get('/api/rooms', (_req, res) => {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
-});
-
-// Pure HTML fallback
-app.get('*', (_req, res) => {
-  const distIndex = path.join(distDir, 'index.html');
-  const rootIndex = path.join(__dirname, 'index.html');
-  if (fs.existsSync(rootIndex)) {
-    res.sendFile(rootIndex);
-  } else if (fs.existsSync(distIndex)) {
-    res.sendFile(distIndex);
-  } else {
-    res.status(404).send('index.html not found');
-  }
 });
 
 const server = http.createServer(app);

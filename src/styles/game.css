@@ -1,6 +1,5 @@
 /* ==========================================================================
    Sòng Bài 52 — Royal Tết Vermilion & Gold Lacquer Design System
-   Pure CSS (no frameworks, no React, zero runtime build needed)
    ========================================================================== */
 
 :root {
@@ -293,9 +292,7 @@ button:disabled {
    ========================================================================== */
 
 .app-main {
-  width: 100%;
   max-width: 1280px;
-  margin: 0 auto;
   padding: 24px clamp(16px, 3vw, 32px) 48px;
 }
 

@@ -24,8 +24,8 @@ import {
   evaluateLiengHand,
   evaluateCaoHand,
   evaluateXiDachHand,
-} from '../public/js/engines.js';
-import { chooseBotAction } from '../public/js/bots.js';
+} from '../src/game/engines.js';
+import { chooseBotAction } from '../src/game/bots.js';
 
 /** Helper to create card objects concisely: c('AS'), c('10H'), c('2D') */
 function c(code) {

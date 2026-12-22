@@ -1,0 +1,3 @@
+- Astro static output, TypeScript, Redux Toolkit, Tailwind CSS v4 via the Vite plugin. Node.js 22.12+ and npm.
+- `.openai/hosting.json` binds the registered Site to `dist`, which must contain `index.html`. Preserve the Site project ID for future deployments.
+- Browser WebSocket URL precedence is saved browser override, build-time `PUBLIC_WS_URL`, then same-origin `/ws`. Astro dev proxies `/ws` and `/api` to the optional local Node service.

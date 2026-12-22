@@ -1,11 +1,4 @@
-/**
- * Sòng Bài 52 — Modular Pure Vanilla JS App Controller (Zero React)
- * Delegates logic to:
- * - /js/engines/*      (7 per-game engines + barrel /js/engines.js)
- * - /js/components/*   (constants, icons, utils, fx, modal)
- * - /js/views/*        (lobby, online, info)
- * - /js/table/*        (seats, center, viewer, events)
- */
+/** Browser controller for the existing game tables and realtime rooms. */
 
 import { escapeHtml } from './cards.js';
 import { audio } from './audio.js';
@@ -17,10 +10,6 @@ import {
   formatChips,
   setHtmlIfChanged,
   computeIsMyTurn,
-  loadProfile,
-  saveProfile,
-  loadHistory,
-  saveHistory,
 } from './components/utils.js';
 import {
   initFx,
@@ -36,7 +25,8 @@ import {
 } from './components/fx.js';
 import { REACTION_MAP } from './components/constants.js';
 import { showEndModal as openEndModal, closeModal as hideModal } from './components/modal.js';
-import { renderLobby } from './views/lobby.js';
+import { arenaActions, arenaStore } from '../state/arenaStore.ts';
+import { bindLobby } from './bindLobby.ts';
 import { renderOnline } from './views/online.js';
 import { renderRules, renderHistory } from './views/info.js';
 import { mapOpponentSeats, patchSeatsLayer } from './table/seats.js';
@@ -45,6 +35,8 @@ import { patchViewerZone, renderActionBar } from './table/viewer.js';
 import { bindTableStaticEvents, bindActionBarEvents } from './table/events.js';
 
 const rootEl = document.getElementById('app-root');
+const mainEl = rootEl.parentElement;
+const lobbyEl = document.getElementById('lobby-view');
 const headerChipsEl = document.getElementById('header-chips');
 const modalRootEl = document.getElementById('modal-root');
 const modalContentEl = document.getElementById('modal-content');
@@ -57,14 +49,15 @@ initFx({
 });
 
 const appState = {
-  view: 'lobby', // lobby | table | online | rules | history
-  mode: 'bot', // bot | local2 | online
-  botCount: 3,
-  betAmount: 100,
+  get view() { return arenaStore.getState().view; },
+  get mode() { return arenaStore.getState().mode; },
+  get botCount() { return arenaStore.getState().botCount; },
+  get betAmount() { return arenaStore.getState().betAmount; },
+  get profile() { return arenaStore.getState().profile; },
+  get history() { return arenaStore.getState().history; },
+  get onlineCreateGameId() { return arenaStore.getState().onlineCreateGameId; },
   xidachAsDealer: false,
   tlSortBySuit: false,
-  profile: loadProfile(),
-  history: loadHistory(),
 
   isOnlineGame: false,
   gameState: null,
@@ -88,7 +81,6 @@ const appState = {
   wsEffectiveUrl: '',
   rooms: [],
   currentRoom: null,
-  onlineCreateGameId: 'tienlen',
 };
 
 const closeModal = () => hideModal(modalRootEl);
@@ -122,7 +114,7 @@ const realtime = new RealtimeClient({
       appState.gameState = gameState;
       appState.raiseAmount = Math.max(gameState.betAmount, appState.raiseAmount || gameState.betAmount);
       if (appState.view !== 'table') {
-        appState.view = 'table';
+        arenaStore.dispatch(arenaActions.viewChanged('table'));
         appState.selectedCardIds.clear();
         appState.binhSwapIdx = null;
         appState.recordedEndKey = null;
@@ -146,7 +138,7 @@ const realtime = new RealtimeClient({
       appState.isOnlineGame = false;
       appState.gameState = null;
       closeModal();
-      if (appState.view === 'table') appState.view = 'online';
+      if (appState.view === 'table') arenaStore.dispatch(arenaActions.viewChanged('online'));
       render();
     }
   },
@@ -155,7 +147,7 @@ const realtime = new RealtimeClient({
     appState.isOnlineGame = false;
     appState.gameState = null;
     closeModal();
-    if (appState.view === 'table') appState.view = 'online';
+    if (appState.view === 'table') arenaStore.dispatch(arenaActions.viewChanged('online'));
     render();
   },
   onReaction: (msg) => {
@@ -175,17 +167,9 @@ function updateHeaderUI() {
     const active = btn.dataset.view === appState.view || (appState.view === 'table' && appState.isOnlineGame && btn.dataset.view === 'online');
     btn.classList.toggle('is-active', active);
   });
-  const onIcon = document.getElementById('icon-sound-on');
-  const offIcon = document.getElementById('icon-sound-off');
-  if (onIcon && offIcon) {
-    onIcon.hidden = audio.muted;
-    offIcon.hidden = !audio.muted;
-  }
-  const hudOn = document.getElementById('hud-icon-sound-on');
-  const hudOff = document.getElementById('hud-icon-sound-off');
-  if (hudOn && hudOff) {
-    hudOn.hidden = audio.muted;
-    hudOff.hidden = !audio.muted;
+  for (const prefix of ['', 'hud-']) {
+    document.getElementById(`${prefix}icon-sound-on`)?.classList.toggle('hidden', audio.muted);
+    document.getElementById(`${prefix}icon-sound-off`)?.classList.toggle('hidden', !audio.muted);
   }
 }
 
@@ -258,23 +242,19 @@ function recordIfNeeded(gs, isOnline) {
   const meta = GAME_META[gs.gameId];
   const viewerId = isOnline ? realtime.playerId : 'human';
   const myRow = gs.results?.find((r) => r.playerId === viewerId) || gs.results?.[0];
-  if (appState.mode !== 'local2' && myRow) {
-    appState.profile.chips = Math.max(0, appState.profile.chips + myRow.delta);
-    if (myRow.delta >= 0) appState.profile.wins += 1;
-    else appState.profile.losses += 1;
-    saveProfile(appState.profile);
-  }
+  const isLocal2 = appState.mode === 'local2';
 
-  appState.history.unshift({
-    ts: Date.now(),
-    gameName: meta ? meta.name : gs.gameId,
-    mode: isOnline ? 'Online WS' : appState.mode === 'local2' ? '2 người cùng máy' : 'Đấu Bot',
-    winner: gs.results?.[0]?.name || '—',
-    summary: myRow ? myRow.handLabel : gs.log,
-    delta: appState.mode === 'local2' ? 0 : (myRow?.delta || 0),
-  });
-  if (appState.history.length > 40) appState.history.length = 40;
-  saveHistory(appState.history);
+  arenaStore.dispatch(arenaActions.matchRecorded({
+    affectsProfile: !isLocal2 && Boolean(myRow),
+    match: {
+      ts: Date.now(),
+      gameName: meta ? meta.name : gs.gameId,
+      mode: isOnline ? 'Online WS' : isLocal2 ? '2 người cùng máy' : 'Đấu Bot',
+      winner: gs.results?.[0]?.name || '—',
+      summary: myRow ? myRow.handLabel : gs.log,
+      delta: isLocal2 ? 0 : (myRow?.delta || 0),
+    },
+  }));
 }
 
 function startLocalGame(gameId, mode = appState.mode) {
@@ -283,7 +263,7 @@ function startLocalGame(gameId, mode = appState.mode) {
   const meta = GAME_META[gameId];
   if (!meta) return;
 
-  appState.mode = mode;
+  arenaStore.dispatch(arenaActions.modeChanged(mode));
   appState.isOnlineGame = false;
   appState.selectedCardIds.clear();
   appState.binhSwapIdx = null;
@@ -292,8 +272,7 @@ function startLocalGame(gameId, mode = appState.mode) {
   appState.raiseAmount = appState.betAmount;
 
   if (appState.profile.chips < appState.betAmount * 2) {
-    appState.profile.chips = 2000;
-    saveProfile(appState.profile);
+    arenaStore.dispatch(arenaActions.chipsRefilled());
     toast('Đã cấp lại 2,000 chip miễn phí để tiếp tục chơi.');
   }
 
@@ -318,7 +297,7 @@ function startLocalGame(gameId, mode = appState.mode) {
 
   const state = createGameState(gameId, players, { betAmount: appState.betAmount, dealerIndex });
   appState.gameState = state;
-  appState.view = 'table';
+  arenaStore.dispatch(arenaActions.viewChanged('table'));
   appState.dealAnimPending = true;
   appState.lastComboKey = '';
   appState.lastBombKey = '';
@@ -446,15 +425,18 @@ const showEndModal = () => openEndModal(appCtx);
 
 function render() {
   updateHeaderUI();
+  const inLobby = appState.view === 'lobby';
   const inTable = appState.view === 'table';
   const wasTable = document.body.classList.contains('is-table-mode');
-  rootEl.classList.toggle('is-table-mode', inTable);
+  mainEl.classList.toggle('is-table-mode', inTable);
   document.documentElement.classList.toggle('is-table-mode', inTable);
   document.body.classList.toggle('is-table-mode', inTable);
   if (inTable && !wasTable) window.scrollTo(0, 0);
 
-  if (appState.view === 'lobby') renderLobby(appCtx);
-  else if (appState.view === 'table') renderTable();
+  lobbyEl.hidden = !inLobby;
+  rootEl.hidden = inLobby;
+  if (inLobby) rootEl.replaceChildren();
+  else if (inTable) renderTable();
   else if (appState.view === 'online') renderOnline(appCtx);
   else if (appState.view === 'rules') renderRules(appCtx);
   else if (appState.view === 'history') renderHistory(appCtx);
@@ -463,7 +445,7 @@ function render() {
 function renderTable() {
   const gs = appState.gameState;
   if (!gs) {
-    appState.view = 'lobby';
+    arenaStore.dispatch(arenaActions.viewChanged('lobby'));
     render();
     return;
   }
@@ -546,11 +528,11 @@ function renderTable() {
   const hudSig = `${canDealerToggle}_${appState.xidachAsDealer}_${canRedeal}_${audio.muted}`;
   if (setHtmlIfChanged(hudRight, hudSig, () => `
     <button type="button" class="icon-btn hud-mobile-only" id="btn-hud-mute" aria-label="Bật hoặc tắt âm thanh">
-      <svg id="hud-icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${audio.muted ? 'hidden' : ''}>
+      <svg id="hud-icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="${audio.muted ? 'hidden' : ''}">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
       </svg>
-      <svg id="hud-icon-sound-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${audio.muted ? '' : 'hidden'}>
+      <svg id="hud-icon-sound-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="${audio.muted ? '' : 'hidden'}">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <line x1="23" y1="9" x2="17" y2="15"></line>
         <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -652,17 +634,18 @@ const appCtx = {
 document.getElementById('nav-home')?.addEventListener('click', () => {
   clearBotTimer();
   closeModal();
-  appState.view = 'lobby';
+  arenaStore.dispatch(arenaActions.viewChanged('lobby'));
   render();
 });
 
 document.querySelectorAll('.nav-link').forEach((btn) => {
   btn.addEventListener('click', () => {
     const next = btn.dataset.view;
+    if (next !== 'lobby' && next !== 'online' && next !== 'rules' && next !== 'history') return;
     if (next === 'online') realtime.connect();
     clearBotTimer();
     closeModal();
-    appState.view = next;
+    arenaStore.dispatch(arenaActions.viewChanged(next));
     render();
   });
 });
@@ -687,6 +670,16 @@ document.addEventListener('click', () => {
     document.getElementById('felt-table')?.classList.remove('is-picking-target');
     const tip = document.getElementById('reaction-pick-tip');
     if (tip) tip.hidden = true;
+  }
+});
+
+bindLobby(lobbyEl, (gameId, mode) => {
+  if (mode === 'online') {
+    arenaStore.dispatch(arenaActions.onlineGameSelected(gameId));
+    realtime.connect();
+    render();
+  } else {
+    startLocalGame(gameId, mode);
   }
 });
 

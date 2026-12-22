@@ -1,20 +1,28 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Vietcard Arena — Sòng Bài 52
 
-# Run and deploy your AI Studio app
+Bảy trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online.
 
-This contains everything you need to run your app locally.
+## Chạy và build
 
-View your app in AI Studio: https://ai.studio/apps/d0f0ac14-137a-4af5-aaae-b32573034abf
+Cần Node.js 22.12 trở lên và npm.
 
-## Run Locally
+```sh
+npm install
+npm run dev
+npm test
+npm run check
+npm run build
+npm run preview
+```
 
-**Prerequisites:**  Node.js
+Astro dựng sẵn sảnh và danh sách bàn chơi trong `dist/index.html`. TypeScript và Redux Toolkit quản lý điều hướng, cấu hình bàn, hồ sơ và lịch sử. Hồ sơ và lịch sử dùng các khóa `localStorage` hiện có. Tailwind CSS được build cùng CSS giao diện của bàn chơi.
 
+## Chơi Online
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy chủ phục vụ bản build trong `dist/` và WebSocket ở `/ws`. Khi phát triển bằng `npm run dev`, Astro chuyển tiếp `/ws` và `/api` đến máy chủ này.
+
+Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` trong tab **Online**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
+
+## ChatGPT Sites
+
+Site **Sòng Bài 52** (`vietcard-arena`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.

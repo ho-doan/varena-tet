@@ -36,8 +36,8 @@ export class RealtimeClient {
   }
 
   getEffectiveUrl() {
-    const custom = this.getSavedUrl();
-    if (custom) return custom;
+    const configuredUrl = this.getSavedUrl() || import.meta.env?.PUBLIC_WS_URL?.trim();
+    if (configuredUrl) return configuredUrl;
     if (typeof window === 'undefined') return 'ws://localhost:3000/ws';
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${proto}//${window.location.host}/ws`;

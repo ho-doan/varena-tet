@@ -4,7 +4,8 @@
 
 import { escapeHtml } from '../cards.js';
 import { GAME_META, GAME_LIST } from '../engines.js';
-import { formatChips, saveProfile } from '../components/utils.js';
+import { formatChips } from '../components/utils.js';
+import { arenaActions, arenaStore } from '../../state/arenaStore.ts';
 import { toast } from '../components/fx.js';
 
 export function renderOnline(ctx) {
@@ -132,8 +133,7 @@ export function renderOnline(ctx) {
     const name = document.getElementById('ws-name').value.trim() || 'Bạn';
     const gameId = document.getElementById('ws-game').value;
     const betAmount = Number(document.getElementById('ws-bet').value) || 100;
-    appState.profile.name = name;
-    saveProfile(appState.profile);
+    arenaStore.dispatch(arenaActions.playerRenamed(name));
     realtime.createRoom({ gameId, name, betAmount });
   });
 
@@ -150,7 +150,7 @@ export function renderOnline(ctx) {
     realtime.saveCustomUrl(url);
     realtime.disconnect();
     realtime.connect();
-    toast(url ? 'Đã lưu máy chủ WebSocket tùy chỉnh.' : 'Đã quay về WebSocket mặc định cùng máy chủ.');
+    toast(url ? 'Đã lưu máy chủ WebSocket tùy chỉnh.' : 'Đã quay về máy chủ WebSocket mặc định.');
   });
 
   rootEl.querySelectorAll('[data-join-code]').forEach((btn) => {

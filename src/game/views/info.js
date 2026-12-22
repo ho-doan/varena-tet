@@ -4,7 +4,8 @@
 
 import { escapeHtml } from '../cards.js';
 import { RULES_TEXT } from '../components/constants.js';
-import { formatChips, saveProfile, clearStoredHistory } from '../components/utils.js';
+import { formatChips } from '../components/utils.js';
+import { arenaActions, arenaStore } from '../../state/arenaStore.ts';
 import { toast } from '../components/fx.js';
 
 export function renderRules({ rootEl }) {
@@ -78,15 +79,13 @@ export function renderHistory(ctx) {
   `;
 
   document.getElementById('btn-refill-chips')?.addEventListener('click', () => {
-    appState.profile.chips = 2000;
-    saveProfile(appState.profile);
+    arenaStore.dispatch(arenaActions.chipsRefilled());
     toast('Đã đặt lại số dư về 2,000 chip.');
     render();
   });
 
   document.getElementById('btn-clear-history')?.addEventListener('click', () => {
-    appState.history = [];
-    clearStoredHistory();
+    arenaStore.dispatch(arenaActions.historyCleared());
     render();
   });
 }

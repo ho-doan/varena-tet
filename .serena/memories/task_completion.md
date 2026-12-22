@@ -1,0 +1,3 @@
+- Run `npm.cmd test`, `npm.cmd run check`, and `npm.cmd run build`.
+- For UI entry or hosting changes, verify `dist/index.html` contains the lobby and its seven tiles, and that `/images/` and `/_astro/` assets resolve from static preview.
+- For transport changes, run the Node service and verify the browser can create and join a room over `/ws`.

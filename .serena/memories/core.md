@@ -1,0 +1,3 @@
+- `src/pages/index.astro` and `src/components/Lobby.astro` are the static site shell and lobby. Browser table rendering and the seven rule engines are in `src/game`.
+- `server.ts` is the optional Express/WebSocket service. Node and the browser share the ESM engines directly. The static build ships only the browser assets and never needs the WebSocket service for local play.
+- See `mem:tech_stack` for build and hosting boundaries, `mem:conventions` for state ownership, `mem:suggested_commands` for development, and `mem:task_completion` for verification.
