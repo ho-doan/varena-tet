@@ -3,14 +3,10 @@ import type { GameId } from '../game/engines/meta';
 import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, type MatchResult } from './arena';
 import { loadHistory, loadProfile, saveHistory, saveProfile } from './playerStorage';
 
-export const lobbyDefaults = {
+export const initialState: ArenaState = {
   mode: PlayMode.Bot,
   botCount: 3,
   betAmount: 100,
-};
-
-export const initialState: ArenaState = {
-  ...lobbyDefaults,
   view: ArenaView.Lobby,
   onlineCreateGameId: 'tienlen',
   profile: DEFAULT_PROFILE,

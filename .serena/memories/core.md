@@ -1,3 +1,3 @@
-- `src/pages/index.astro` and `src/components/Lobby.astro` are the static site shell and lobby. Browser table rendering and the seven rule engines are in `src/game`.
-- `server.ts` is the optional Express/WebSocket service. Node and the browser share the ESM engines directly. The static build ships only the browser assets and never needs the WebSocket service for local play.
+- `src/pages/index.astro` renders `src/components/GameApp.tsx` into static HTML and hydrates one React root. React owns the header, lobby, history and rules. `src/game/app.ts` mounts table and online views in the dedicated app-root element.
+- `server.ts` is the optional Express/WebSocket service. Node and the browser share ESM engines and TypeScript deck primitives. Keep imports used by Node explicit, including file extensions. Local play works entirely in the browser.
 - See `mem:tech_stack` for build and hosting boundaries, `mem:conventions` for state ownership, `mem:suggested_commands` for development, and `mem:task_completion` for verification.

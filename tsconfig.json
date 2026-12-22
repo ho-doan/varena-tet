@@ -9,6 +9,7 @@
     "dist"
   ],
   "compilerOptions": {
+    "jsx": "react-jsx",
     "allowJs": true,
     "checkJs": false
   }

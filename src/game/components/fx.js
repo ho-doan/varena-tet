@@ -55,6 +55,7 @@ export function fxShake() {
   setTimeout(() => table.classList.remove('is-shaking'), 450);
 }
 
+/** @param {Element | null} [anchorEl] */
 export function fxChipFloat(amount, anchorEl = null) {
   if (!fxLayerEl || !amount) return;
   const el = document.createElement('div');
@@ -73,6 +74,7 @@ export function fxChipFloat(amount, anchorEl = null) {
   setTimeout(() => el.remove(), 1150);
 }
 
+/** @param {Element | null} [anchorEl] */
 export function fxEmote(emoji, anchorEl = null) {
   if (!fxLayerEl) return;
   const el = document.createElement('div');
@@ -171,6 +173,10 @@ function spawnReactionImpact(item, x, y) {
   setTimeout(() => tag.remove(), 1100);
 }
 
+/**
+ * @param {Element | null} [fromEl]
+ * @param {Element | null} [toEl]
+ */
 export function fxThrowReaction(reactionId, fromEl = null, toEl = null) {
   if (!fxLayerEl) return;
   const item = REACTION_MAP[reactionId];
