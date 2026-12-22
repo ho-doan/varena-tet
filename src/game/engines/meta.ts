@@ -94,6 +94,15 @@ export const GAME_META = {
     defaultBet: 100,
     description: 'Một lá úp, bốn lá ngửa qua từng vòng tố kịch tính đến Thùng phá sảnh.',
   },
+  poker: {
+    id: 'poker',
+    name: 'Poker',
+    subtitle: 'Texas Hold’em · No-Limit',
+    minPlayers: 2,
+    maxPlayers: 9,
+    defaultBet: 100,
+    description: 'Hai lá riêng, năm lá chung. Tố không giới hạn và chọn bộ 5 lá mạnh nhất.',
+  },
   xidach: {
     id: 'xidach',
     name: 'Xì Dách',

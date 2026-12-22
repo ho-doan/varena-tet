@@ -94,7 +94,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
                 id="select-bot-count" value={botCount}
                 onChange={event => arenaStore.dispatch(arenaActions.botCountChanged(Number(event.target.value)))}
               >
-                {[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count}</option>)}
+                {[1, 2, 3, 4, 5, 6, 7, 8].map(count => <option key={count} value={count}>{count}</option>)}
               </select>
             </label>
           )}

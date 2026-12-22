@@ -48,7 +48,7 @@ export function ViewerHand({ frame, controls, children }: Props) {
             <span className="seat-turn-ring" aria-hidden="true" />
             <img className="mini-avatar" src={getAvatarUrl(viewer, viewer.seat)} alt="" draggable={false} />
           </span>
-          <strong>{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
+          <strong>{game.gameId === 'poker' && viewer.seat === game.dealerIndex && 'Ⓓ '}{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
           <span className="seat-chips tabular-nums"><CoinIcon />{formatChips(viewer.chips)}</span>
         </div>
         {binh && (binh.isFoul

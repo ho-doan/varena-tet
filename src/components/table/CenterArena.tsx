@@ -7,6 +7,7 @@ import { selectPhomActions } from '../../game/table/selectors';
 import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePotEffects } from './TableEffects';
 import { ChipStack } from '../icons/TableIcons';
+import { POKER_STREETS } from '../../game/engines/poker';
 
 interface Props {
   game: TableState;
@@ -102,6 +103,14 @@ function CenterStage({ game, viewer, dispatch }: Props) {
   const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
     : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
   return <>
+    {game.gameId === 'poker' && <>
+      <strong className="poker-street">{POKER_STREETS[game.street!]} · Mức cược {formatChips(game.currentBet ?? 0)}</strong>
+      <div id="poker-board" aria-label="Bài chung">
+        {Array.from({ length: 5 }, (_, i) => game.board?.[i]
+          ? <CardFace key={game.board[i].id} card={game.board[i]} delay={i < 3 ? i * 60 : 0} />
+          : <span className="card card-sm poker-slot" key={i} aria-hidden="true" />)}
+      </div>
+    </>}
     <div ref={potEffects.ref} className={`pot-display tabular-nums${potEffects.bump ? ' is-bump' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>
     {detail && <div id="center-pot-sub" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{detail}</div>}
   </>;

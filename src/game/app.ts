@@ -1,6 +1,7 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
 import { audio } from './audio.ts';
+import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, createGameState } from './engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
 import { chooseBotAction, interruptingBot } from './bots.ts';
@@ -210,7 +211,7 @@ export function mountGame(events: GameEvents) {
       dealerIndex = 1;
     } else {
       const total = Math.max(meta.minPlayers, Math.min(meta.maxPlayers, 1 + appState.botCount));
-      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh'];
+      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh', 'Gia Hân', 'Anh Tú', 'Ngọc Lan'];
       players.push({ id: 'human', name: appState.profile.name, chips: appState.profile.chips, isBot: false });
       for (let i = 0; i < total - 1; i++) {
         players.push({ id: `bot_${i}`, name: `Bot ${botNames[i % botNames.length]}`, chips: 2000, isBot: true });
@@ -228,7 +229,7 @@ export function mountGame(events: GameEvents) {
       tienLenOpeningOrder: localOpeningOrder,
       tienLenRules: arenaStore.getState().tienLenRules,
       betAmount: appState.betAmount,
-      dealerIndex,
+      dealerIndex: gameId === 'poker' ? nextPokerDealer(appState.gameState, players) : dealerIndex,
     });
     startTurn(state);
     appState.gameState = state;

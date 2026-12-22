@@ -142,19 +142,21 @@ export function ActionBar({ frame, controls, replay }: {
     </>;
   }
 
-  if (gs.gameId === 'lieng' || gs.gameId === 'to') {
-    const { callCost, maxRaise, raiseVal } = selectBet(gs, viewer, raiseAmount);
+  if (gs.gameId === 'lieng' || gs.gameId === 'to' || gs.gameId === 'poker') {
+    const { callCost, minRaise, maxRaise, raiseVal, canRaise, canAllIn } = selectBet(gs, viewer, raiseAmount);
     return <>
       <button type="button" className="btn-danger" id="btn-bet-fold" onClick={() => dispatch({ type: 'fold' })} disabled={!isMyTurn}>Úp bỏ</button>
       <button type="button" className="btn-ghost" id="btn-bet-call" onClick={() => dispatch({ type: 'call' })} disabled={!isMyTurn}>
         {callCost === 0 ? 'Xem bài' : `Theo (${formatChips(callCost)})`}
       </button>
       <div className="raise-group">
-        <input type="range" id="raise-slider" aria-label="Mức tố" onChange={e => setRaiseAmount(e.currentTarget.valueAsNumber)} min={gs.betAmount} max={maxRaise} step={gs.betAmount} value={raiseVal} disabled={!isMyTurn || viewer.chips <= callCost} />
-        <span className="tabular-nums" id="raise-readout" style={{ fontSize: 13, color: 'var(--brass-bright)', minWidth: 62 }}>{formatChips(raiseVal)}</span>
+        <input type="range" id="raise-slider" aria-label="Mức tố" onChange={e => setRaiseAmount(e.currentTarget.valueAsNumber)} min={minRaise} max={maxRaise} step={gs.gameId === 'poker' ? 1 : gs.betAmount} value={raiseVal} disabled={!isMyTurn || !canRaise} />
+        <span className="tabular-nums" id="raise-readout" style={{ fontSize: 13, color: 'var(--brass-bright)', minWidth: 62 }}>
+          {gs.gameId === 'poker' ? canRaise ? '+' + formatChips(raiseVal) : '—' : formatChips(raiseVal)}
+        </span>
       </div>
-      <button type="button" className="btn-gold" id="btn-bet-raise" onClick={() => dispatch({ type: 'raise', amount: raiseVal })} disabled={!isMyTurn || viewer.chips <= callCost}>Tố</button>
-      <button type="button" className="btn-emerald" id="btn-bet-allin" onClick={() => dispatch({ type: 'allin' })} disabled={!isMyTurn || viewer.chips <= 0}>Tất tay</button>
+      <button type="button" className="btn-gold" id="btn-bet-raise" onClick={() => dispatch({ type: 'raise', amount: raiseVal })} disabled={!isMyTurn || !canRaise}>Tố</button>
+      <button type="button" className="btn-emerald" id="btn-bet-allin" onClick={() => dispatch({ type: 'allin' })} disabled={!isMyTurn || !canAllIn}>Tất tay</button>
     </>;
   }
 

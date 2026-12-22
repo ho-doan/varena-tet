@@ -40,6 +40,7 @@ import {
   applyCaoAction,
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
+import { createPokerState, applyPokerAction, showPokerHand } from './engines/poker.ts';
 import { createCateState, applyCateAction } from './engines/cate.ts';
 import { createSamState, applySamAction } from './engines/sam.ts';
 import {
@@ -83,6 +84,7 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
     case 'lieng': return createLiengState(players, options);
     case 'cao': return createCaoState(players, options);
     case 'to': return createToState(players, options);
+    case 'poker': return createPokerState(players, options);
     case 'xidach': return createXiDachState(players, options);
     default: throw new Error(`Unknown gameId: ${gameId}`);
   }
@@ -98,6 +100,7 @@ export function applyAction(state: GameState, playerId: string, action: PlayerAc
     case 'lieng': return applyLiengAction(state, playerId, action);
     case 'cao': return applyCaoAction(state, playerId, action);
     case 'to': return applyToAction(state, playerId, action);
+    case 'poker': return applyPokerAction(state, playerId, action);
     case 'xidach': return applyXiDachAction(state, playerId, action);
     default: return { ok: false, error: 'Game không hỗ trợ.' };
   }
@@ -110,6 +113,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
   const showAll = state.phase === 'gameover';
   const clone: OnlineState = {
     turnEndsAt: state.turnEndsAt,
+    ...(state.gameId === 'poker' && { board: state.board.map(card => ({ ...card })), minRaise: state.minRaise }),
     ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
       tienLenRules: state.tienLenRules,
@@ -152,7 +156,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
     let visibleHand: TableCard[];
-    if (showAll || isSelf) {
+    if (isSelf || (showAll && (state.gameId !== 'poker' || showPokerHand(state, p)))) {
       visibleHand = p.hand.map((c) => ({ ...c }));
     } else if (state.gameId === 'to') {
       // In Xì Tố, card 0 is hidden hole card; cards 1+ are face-up
@@ -183,6 +187,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       allIn: p.allIn ?? false,
       bet: p.bet ?? 0,
       roundBet: p.roundBet ?? 0,
+      ...(state.gameId === 'poker' && { acted: p.acted }),
       delta: p.delta ?? 0,
       statusText,
       finishedRank: p.finishedRank ?? null,

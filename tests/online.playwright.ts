@@ -14,7 +14,7 @@ import type { GameId } from '../src/game/engines/meta.ts';
 const output = 'build/playwright';
 const record = process.env.ARENA_RECORD === '1';
 const viewport = { width: 1440, height: 960 };
-const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Nam'];
+const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Nam', 'Loan', 'Phúc', 'Trang'];
 
 interface Snapshot {
   room: { code: string; players: { id: string; position: number | null; ready: boolean; autoReady: boolean }[] };
@@ -148,6 +148,12 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     while (true) {
       const game = states[0].gameState!;
       checkViews(states, count);
+      if (id === 'poker' && game.street === 3 && !events.includes('river')) {
+        events.push('river');
+        await host.locator('#poker-board [data-card-id]').nth(4).evaluate(el =>
+          Promise.all(el.getAnimations().map(animation => animation.finished)).then(() => true));
+        await host.screenshot({ path: `${output}/${tag}-river.png` });
+      }
       if (game.phase === 'gameover') break;
       assert.ok(events.length < 200, 'Round did not finish');
       const i = id === 'cao' ? game.players.findIndex(p => !p.done)
@@ -218,6 +224,28 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Poker seats eight opponents and fits the board and controls on mobile', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    await page.goto(url);
+    await page.locator('#select-bot-count').selectOption('8');
+    await page.locator('[data-launch-game="poker"]').click();
+    const board = page.locator('#poker-board');
+    await board.waitFor();
+    assert.equal(await page.locator('.seat-box').count(), 8);
+    assert.equal(await board.locator('.poker-slot').count(), 5);
+    await page.screenshot({ path: output + '/poker-mobile.png' });
+    const boxes = await page.locator('.seat-box, #poker-board, #player-cards-stage, #btn-bet-call').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    assert.equal(boxes.length, 11);
+    for (const [i, box] of boxes.entries()) {
+      assert.ok(box.left >= 0 && box.right <= 375 && box.top >= 0 && box.bottom <= 740);
+      for (const other of boxes.slice(i + 1)) assert.ok(box.right <= other.left || other.right <= box.left ||
+        box.bottom <= other.top || other.bottom <= box.top, 'Overlapping Poker controls');
+    }
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: output + '/poker-nine.png' });
+  });
   await t.test('Spectator host deals to ready seats in position order and can kick and readmit after a hand', async t => {
     const clients = await Promise.all([0, 1, 2].map(async i => new Client(await browser.newPage({
       viewport: i === 0 ? { width: 375, height: 800 } : viewport, reducedMotion: 'no-preference',
@@ -596,7 +624,8 @@ function checkViews(states: Snapshot[], count: number) {
         assert.doesNotMatch(player.statusText, /điểm|Xì Bàng|Xì Dách|Ngũ Linh|Quắc/);
       }
       for (const [k, card] of player.hand.entries()) {
-        const visible = i === j || game.phase === 'gameover' ||
+        const showAtEnd = game.gameId !== 'poker' || (!player.folded && game.players.filter(p => !p.folded).length > 1);
+        const visible = i === j || (game.phase === 'gameover' && showAtEnd) ||
           (game.gameId === 'to' && k > 0) || (game.gameId === 'cao' && !!player.revealed?.[k]);
         assert.equal('hidden' in card, !visible);
         if (!visible) assert.deepEqual(card, { hidden: true });
@@ -660,6 +689,7 @@ async function selectMove(page: Page, game: OnlineState, seat: number, events: s
     }
     case 'cao': return !events.length ? '#player-cards-stage [data-cao-flip="0"]' : '#btn-cao-reveal';
     case 'lieng':
+    case 'poker':
     case 'to':
       if (!events.length) return '#btn-bet-raise';
       if (events.length === 1 && game.players.length >= 4) return '#btn-bet-fold';

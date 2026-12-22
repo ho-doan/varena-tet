@@ -1,6 +1,6 @@
 # Vietcard Arena — Sòng Bài 52
 
-Mười trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online. Xem [luật từng trò](LUAT_CHOI.md), gồm [Phỏm](LUAT_CHOI.md#phom), [Tá Lả](LUAT_CHOI.md#tala), [Cát Tê](LUAT_CHOI.md#cate) và [Sâm Lốc](LUAT_CHOI.md#sam).
+11 trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online. Xem [luật từng trò](LUAT_CHOI.md), gồm [Phỏm](LUAT_CHOI.md#phom), [Tá Lả](LUAT_CHOI.md#tala), [Cát Tê](LUAT_CHOI.md#cate), [Sâm Lốc](LUAT_CHOI.md#sam) và [Poker Texas Hold’em](LUAT_CHOI.md#poker).
 
 ## Chạy và build
 

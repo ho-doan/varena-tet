@@ -53,6 +53,7 @@ export interface Seat extends Player {
   isDealer?: boolean;
   bet?: number;
   roundBet?: number;
+  acted?: boolean;
 }
 
 export interface Viewer extends Seat {
@@ -102,6 +103,8 @@ export interface TableState {
   fishCard?: Card;
   stock?: Card[];
   street?: number | null;
+  board?: Card[];
+  minRaise?: number;
   dealerIndex?: number | null;
   chiComparisons?: string[];
   bombEvent?: string | null;
@@ -239,6 +242,15 @@ export interface GameStates {
     deck: Card[];
     pot: number;
     currentBet: number;
+  };
+  poker: Match<'poker', BettingSeat & { roundBet: number }> & {
+    dealerIndex: number;
+    board: Card[];
+    deck: Card[];
+    street: number;
+    pot: number;
+    currentBet: number;
+    minRaise: number;
   };
   xidach: Match<'xidach', { isDealer: boolean; stood: boolean; checked: boolean }> & {
     deck: Card[];

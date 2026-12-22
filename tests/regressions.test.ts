@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDeck } from '../src/game/cards.ts';
+import { bestHoldem, nextPokerDealer, pokerOptions } from '../src/game/engines/poker.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import {
@@ -16,6 +17,100 @@ const hand = (ids: string) => ids.split(' ').map(id => {
   const card = deck.find(c => c.id === id);
   assert.ok(card, id);
   return card;
+});
+
+test('Hold’em rotates the button and deals 2 private cards, then 3/1/1 public cards', () => {
+  for (let n = 2; n <= 9; n++) {
+    const g = createGameState('poker', players(n));
+    const sb = n === 2 ? 0 : 1, bb = sb + 1;
+    assert.equal(g.players[sb].roundBet, 50);
+    assert.equal(g.players[bb].roundBet, 100);
+    assert.equal(g.currentTurn, (bb + 1) % n);
+    assert.equal(g.pot, 150);
+    assert.ok(g.players.every(p => p.hand.length === 2));
+    for (const [street, length] of [0, 3, 4, 5].entries()) {
+      assert.equal(g.street, street);
+      assert.equal(g.board.length, length);
+      if (street) assert.equal(g.currentTurn, 1);
+      const publicView = sanitizeStateForPlayer(g, 'watcher');
+      assert.deepEqual(publicView.board, g.board);
+      assert.ok(publicView.players.every(p => p.hand.every(c => 'hidden' in c)));
+      assert.ok(!('deck' in publicView));
+      for (let i = 0; i < n; i++) {
+        assert.equal(g.street, street);
+        assert.ok(applyAction(g, g.players[g.currentTurn].id, { type: 'call' }).ok);
+      }
+    }
+    assert.equal(g.phase, 'gameover');
+    assert.equal(new Set([...g.board, ...g.players.flatMap(p => p.hand)].map(c => c.id)).size, n * 2 + 5);
+    assert.equal(nextPokerDealer(g, players(n)), 1);
+    assert.equal(g.players.reduce((sum, p) => sum + p.delta, 0), 0);
+  }
+});
+
+test('Hold’em chooses the best five with zero, one or two hole cards, and compares kickers', () => {
+  const royal = hand('10H 11H 12H 13H 14H');
+  assert.equal(bestHoldem([...hand('2D 3C'), ...royal]).score, bestHoldem(royal).score);
+  assert.equal(bestHoldem(hand('2S 3H 4H 5C 7D 14C')).score, bestHoldem(hand('14C 2S 3H 4H 5C')).score);
+  assert.equal(bestHoldem(hand('13C 13H 13S 2D 2H 2S 3D')).label, 'Cù lũ K');
+  assert.ok(bestHoldem(hand('14C 13C 3H 3C 9C 8S 4C')).score > bestHoldem(hand('14S 12S 3H 3C 9C 8S 4C')).score);
+});
+
+test('Hold’em short all-in does not reopen action and a full raise sets the next minimum', () => {
+  const seats = players(3);
+  seats[1].chips = 150;
+  const g = createGameState('poker', seats);
+  assert.ok(!applyAction(g, '0', { type: 'raise', amount: 99 }).ok);
+  assert.ok(applyAction(g, '0', { type: 'call' }).ok);
+  assert.ok(applyAction(g, '1', { type: 'allin' }).ok);
+  assert.ok(applyAction(g, '2', { type: 'call' }).ok);
+  assert.equal(g.currentBet, 150);
+  assert.equal(pokerOptions(g, g.players[0]).maxRaise, 0);
+  assert.ok(!applyAction(g, '0', { type: 'allin' }).ok);
+  assert.ok(applyAction(g, '0', { type: 'call' }).ok);
+  assert.equal(g.currentTurn, 2);
+  assert.ok(applyAction(g, '2', { type: 'raise', amount: 300 }).ok);
+  assert.equal(g.minRaise, 300);
+  assert.ok(!applyAction(g, '0', { type: 'raise', amount: 250 }).ok);
+  assert.ok(applyAction(g, '0', { type: 'fold' }).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.equal(g.pot, 450);
+});
+
+test('Hold’em settles the main and side pots separately and refunds unmatched chips', () => {
+  const seats = players(3);
+  seats[0].chips = 200;
+  seats[1].chips = 400;
+  const g = createGameState('poker', seats);
+  g.players[0].hand = hand('14S 14C');
+  g.players[1].hand = hand('13D 13H');
+  g.players[2].hand = hand('12C 12D');
+  g.deck = hand('9D 11D 8C 10H 2S 3H 6D 5C');
+  assert.ok(applyAction(g, '0', { type: 'allin' }).ok);
+  assert.ok(applyAction(g, '1', { type: 'allin' }).ok);
+  assert.ok(applyAction(g, '2', { type: 'call' }).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.equal(g.board.length, 5);
+  assert.equal(g.settlements?.length, 2);
+  assert.deepEqual(g.players.map(p => p.delta), [400, 0, -400]);
+  const headsUp = createGameState('poker', players(2));
+  startTurn(headsUp, 0);
+  expireTurn(headsUp, undefined, 15000);
+  assert.equal(headsUp.board.length, 0);
+  assert.deepEqual(headsUp.players.map(p => p.delta), [-50, 50]);
+  assert.ok(sanitizeStateForPlayer(headsUp, 'watcher').players.every(p => p.hand.every(c => 'hidden' in c)));
+});
+
+test('Hold’em plays the board and awards the odd chip clockwise after the button', () => {
+  const g = createGameState('poker', players(3), { betAmount: 102 });
+  g.deck = hand('14H 2S 13H 3S 10H 11H 12H 4S');
+  assert.ok(applyAction(g, '0', { type: 'call' }).ok);
+  assert.ok(applyAction(g, '1', { type: 'fold' }).ok);
+  for (let i = 0; i < 7; i++) assert.ok(applyAction(g, String(g.currentTurn), { type: 'call' }).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.deepEqual(g.players.map(p => p.delta), [25, -51, 26]);
+  assert.deepEqual(g.results?.map(r => r.rank), [1, 1, 99]);
+  assert.deepEqual(sanitizeStateForPlayer(g, 'watcher').players.map(p => 'hidden' in p.hand[0]), [false, true, false]);
 });
 
 test('Every engine enforces its advertised seat limits before dealing', () => {

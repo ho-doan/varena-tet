@@ -87,7 +87,7 @@ export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProp
           {!open && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
         </div>
         <div className="seat-info">
-          <span className="seat-name">{player.name}</span>
+          <span className="seat-name">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
           {connected !== undefined && <span className="player-presence" data-online={connected}>{connected ? 'Online' : 'AFK'}</span>}
           <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatChips(player.chips)}</span></span>
           {status && <span className="seat-status">{status}</span>}

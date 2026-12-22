@@ -15,6 +15,7 @@ export const GAME_BADGE_MARK = {
   lieng: { sym: '♦', crimson: true },
   cao: { sym: '9', crimson: true },
   to: { sym: 'A♠', crimson: false },
+  poker: { sym: 'A♥', crimson: true },
   xidach: { sym: '21', crimson: false },
 };
 
@@ -28,6 +29,7 @@ export const GAME_SHORT_TAG = {
   lieng: '3 lá tố',
   cao: 'Nặn so nút',
   to: '5 lá tố',
+  poker: 'Texas Hold’em · No-Limit',
   xidach: '21 điểm',
 };
 
@@ -108,6 +110,12 @@ export const RULES_TEXT = [
     title: 'Xì Tố (5 lá)',
     body: 'Chia 2 lá (1 úp, 1 ngửa) rồi lần lượt chia lá thứ 3, 4, 5 ngửa. Sau mỗi lần chia là một vòng tố; người có bộ lá ngửa cao nhất hành động trước.',
     extra: 'Thứ tự bộ 5 lá: Thùng phá sảnh > Tứ quý > Cù lũ > Thùng > Sảnh > Sám cô > Thú > Đôi > Mậu thầu.',
+  },
+  {
+    id: 'poker',
+    title: 'Poker · Texas Hold’em No-Limit',
+    body: '2–9 người, mỗi người 2 lá riêng. Cược lớn bằng mức cược bàn, cược nhỏ bằng một nửa. Qua 4 vòng cược, bàn mở lần lượt 3, 1 rồi 1 lá chung. Có thể xem, theo, tố, tất tay hoặc bỏ bài.',
+    extra: 'Chọn 5 lá mạnh nhất trong 7 lá, có thể dùng cả 5 lá chung. So hạng và lá phụ, không so chất. Hòa chia đều, tất tay ít chip chỉ được tranh phần pot đã góp tương ứng. Hết 15 giây tự bỏ bài.',
   },
   {
     id: 'xidach',

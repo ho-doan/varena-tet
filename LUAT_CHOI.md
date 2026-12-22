@@ -1,6 +1,6 @@
-# Luật chơi và các điểm cần rà soát của 10 trò bài
+# Luật chơi và các điểm cần rà soát của 11 trò bài
 
-Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê và Sâm Lốc mô tả các luật đã triển khai trong bản làm việc hiện tại. Năm trò còn lại được đối chiếu theo mã tại `577fbb8`. Các ô chưa đánh dấu là những điểm còn cần chốt.
+Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê, Sâm Lốc và Poker mô tả các luật đã triển khai trong bản làm việc hiện tại. Năm trò còn lại được đối chiếu theo mã tại `577fbb8`. Các ô chưa đánh dấu là những điểm còn cần chốt.
 
 **Quy ước** · B là mức cược của bàn, mặc định 100 chip. N là số người trong ván. Các khoản thắng, thua ghi theo **lãi/lỗ ròng**, trừ khi nói rõ là tổng quỹ cược (pot). Ghế đầu là phần tử đầu tiên trong danh sách người chơi.
 
@@ -15,6 +15,7 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê và Sâm Lốc mô tả các 
 | [Liêng](#lieng) | 2–5 | 3 lá | Một vòng tố, so bài theo từng pot | J–Q–K là Liêng, dễ nhầm với Ảnh |
 | [Bài Cào](#cao) | 2–5 | 3 lá | Một người lấy cả pot | Bằng nút vẫn phân thắng bằng lá cao |
 | [Xì Tố](#to) | 2–4 | 2 lá rồi chia tới 5 | Tối đa 4 vòng tố, so từng pot | Đã tái hiện mất chip khi cả hai người tranh pot phụ cùng bỏ |
+| [Poker Texas Hold’em](#poker) | 2–9 | 2 lá riêng, 5 lá chung | Bộ 5 lá mạnh nhất, hòa chia pot | Cược lớn bằng B, cược nhỏ bằng nửa B |
 | [Xì Dách](#xidach) | 2–5 | 2 đến 5 lá | Mỗi nhà con so riêng với nhà cái | Cùng quắc thì hòa, cả ba bộ đặc biệt đều ăn gấp đôi |
 
 ## Danh sách ưu tiên
@@ -29,11 +30,11 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê và Sâm Lốc mô tả các 
 ## Quy tắc chung
 
 - Dùng một bộ 52 lá, không Joker, xáo mới khi tạo ván. Khi cần so chất, Tiến Lên và Xì Tố dùng **♠ < ♣ < ♦ < ♥**. Liêng và Cào dùng **♠ < ♣ < ♥ < ♦**. Mậu Binh không xét chất để phá hòa.
-- Sảnh chơi với 1–5 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
+- Sảnh chơi với 1–8 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
 - Chơi cùng máy, mỗi người có 2.000 chip khi bắt đầu ván và kết quả không đổi hồ sơ. Chơi với bot, người chơi dùng số dư hồ sơ, bot có 2.000. Trong phòng online, mỗi ghế mới có 2.000 và giữ số dư qua các ván đã kết thúc trong phòng.
 - Trước ván, nếu số dư dưới 2B thì game đặt lại thành 2.000. Khi ghi kết quả vào hồ sơ, số dư thấp nhất là 0. Một số trò vẫn trừ đủ tiền phạt trên bàn dù người thua không đủ chip. Ví dụ Mậu Binh lủng trước một đối thủ với B = 500 phải trả 3.000 chip.
 - Chủ phòng online bắt đầu ván, đổi trò, thêm hoặc bỏ bot khi bàn đang chờ. Nếu chủ phòng rời, người thật đầu tiên còn lại tiếp quản.
-- Khi đang chơi online, bài trên tay đối thủ được che, trừ lá ngửa Xì Tố và lá Cào đã lật. Hết ván, máy chủ gửi toàn bộ bài, kể cả bài của người đã úp bỏ.
+- Khi đang chơi online, bài trên tay đối thủ được che, trừ lá ngửa Xì Tố và lá Cào đã lật. Hết ván, máy chủ gửi toàn bộ bài trừ Poker. Poker chỉ lật bài của những người còn tranh pot khi phải so bài.
 
 Nguồn chung gồm [bộ bài](src/game/cards.ts), [giới hạn bàn](src/game/engines/meta.ts), [trạng thái gửi cho người chơi](src/game/engines.ts), [ván cục bộ](src/game/app.ts), [hồ sơ](src/state/arenaStore.ts) và [phòng online](server.ts).
 
@@ -56,7 +57,7 @@ Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt.
 | Tiến Lên, Sâm Lốc | Bỏ lượt nếu có thể. Khi phải mở lượt, đánh ngẫu nhiên một lá hợp lệ, ưu tiên lá bắt buộc. Bỏ qua khai hoặc bắt heo và báo Sâm. |
 | Phỏm, Tá Lả | Bốc từ nọc nếu còn phải bốc, rồi đánh ngẫu nhiên một lá hợp lệ. Đã bốc hoặc ăn thì chỉ đánh. Giữ các lá ăn và phỏm bắt buộc. Nếu đang gửi bài thì kết thúc gửi. |
 | Cát Tê | Úp một lá ngẫu nhiên khi có thể, đánh ngửa một lá nếu phải mở vòng. |
-| Liêng, Xì Tố | Bỏ bài. |
+| Liêng, Xì Tố, Poker | Bỏ bài. |
 | Xì Dách | Rút đến khi được phép dằn rồi dằn. |
 | Mậu Binh | Báo binh theo cách xếp hiện tại, tự xếp lại nếu lủng. |
 | Bài Cào | Lật hết bài còn úp. |
@@ -443,6 +444,27 @@ Ví dụ cược 100 chip, A đánh 4 dù còn 9, B chỉ còn 8 và về ngay. 
 
 - [ ] Có thay mức báo Sâm, tới trắng, cóng hoặc phạt heo theo luật bàn?
 - [ ] Có cần phạt người không đánh lá lớn nhất khi vẫn không thể chặn được nhà sau?
+
+<a id="poker"></a>
+
+## 11. Poker Texas Hold’em No-Limit
+
+### Chia bài và vòng cược
+
+- Bàn 2–9 người, mỗi người có 2 lá riêng. Nút chia bài Ⓓ bắt đầu ở ghế tham gia đầu tiên và chuyển theo chiều kim đồng hồ qua từng ván.
+- Hai ghế sau nút lần lượt đặt cược nhỏ (SB) bằng B/2 và cược lớn (BB) bằng B. Với B = 100 chip, hai mức là 50 và 100. Nếu B lẻ, SB làm tròn xuống. Nếu chỉ có hai người, người giữ nút đặt SB.
+- **Pre-flop** bắt đầu từ ghế sau BB. Nếu chưa ai tố, BB vẫn được xem hoặc tố khi đến lượt. Ba vòng **Flop**, **Turn**, **River** lần lượt mở 3, 1 và 1 lá chung. Trước mỗi lần mở, bỏ một lá từ nọc. Từ Flop, người còn quyền cược đầu tiên sau nút đi trước.
+- Mỗi lượt có 15 giây. Hết giờ tự úp bỏ. Có thể xem khi chưa cần thêm chip, theo, tố, tất tay hoặc úp bỏ. Thanh trượt hiển thị số chip **tố thêm** trên mức cược hiện tại. Tố lần đầu ít nhất 1 BB. Lần tố sau phải tăng ít nhất bằng lần tăng đủ mức gần nhất trong vòng.
+- Tất tay có thể thấp hơn mức tố tối thiểu. Nếu số tăng chưa đủ một lần tố, người đã theo chỉ được theo thêm hoặc bỏ, trừ khi nhiều lần tất tay cộng lại đã tăng đủ mức để được tố lại.
+
+### So bài và chia pot
+
+- Nếu chỉ còn một người, họ nhận pot ngay và không phải lật bài. Khi không còn ai cần theo và chỉ còn tối đa một người có chip để cược, bàn tự mở đủ bài chung.
+- Mỗi người còn tranh pot dùng 5 lá mạnh nhất trong 7 lá, có thể dùng 0, 1 hoặc 2 lá riêng. So từ cao xuống thấp theo thứ tự thùng phá sảnh, tứ quý, cù lũ, thùng, sảnh, sám cô, hai đôi, đôi và mậu thầu. A–2–3–4–5 là sảnh nhỏ nhất. Xét lá phụ nếu cần và không so chất.
+- Hoàn phần cược không có ai theo. Mỗi người chỉ tranh phần pot tương ứng mức đã góp. Tiền của người bỏ bài vẫn nằm trong pot. Hòa chia đều từng pot, chip lẻ lần lượt về người đồng thắng sau nút theo chiều kim đồng hồ.
+- Ví dụ A tất tay 200, B tất tay 400, C theo 400. Cả ba tranh pot chính 600. Chỉ B và C tranh pot phụ 400. Nếu A mạnh nhất rồi đến B, lãi lỗ lần lượt là A +400, B 0, C −400.
+
+Xem [mã Poker](src/game/engines/poker.ts) và [kiểm thử các vòng cược, tất tay và chia pot](tests/regressions.test.ts).
 
 ## Cách kiểm tra lại khi đổi luật
 

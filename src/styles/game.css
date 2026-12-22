@@ -4602,6 +4602,95 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 }
 
+#poker-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, .7vw, 10px);
+}
+#poker-board .card {
+  width: clamp(44px, 5vw, 72px);
+  height: auto;
+  aspect-ratio: 5 / 7;
+}
+.felt-table[data-game-id='poker'] .table-watermark { display: none; }
+#poker-board .pip { font-size: clamp(9px, 1vw, 15px); }
+#poker-board .card-rank { font-size: clamp(12px, 1.15vw, 16px); }
+#poker-board .card-suit { font-size: clamp(10px, .9vw, 12px); }
+#poker-board .card-pips { inset: 17% 20%; }
+#poker-board .poker-slot {
+  background: rgba(38, 3, 6, .28);
+  border: 1px dashed rgba(251, 212, 146, .45);
+  border-radius: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .18);
+}
+.poker-street { font-size: 13px; color: var(--brass-bright); letter-spacing: .03em; }
+.felt-table[data-game-id='poker']:has([data-anchor='ring-0']) { padding: 20px 18px 12px; }
+.felt-table[data-game-id='poker']:has([data-anchor='ring-0']) .table-seats-layer {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 900px;
+  gap: 8px;
+}
+.seat-box[data-anchor^='ring-'] {
+  position: relative;
+  min-width: 0;
+  flex: 0 1 calc(25% - 8px);
+  padding: 5px 10px;
+}
+.seat-box[data-anchor^='ring-'] .seat-avatar-wrap { width: 40px; height: 40px; }
+.seat-box[data-anchor^='ring-'] .seat-info { gap: 1px; }
+.seat-box[data-anchor^='ring-'] .seat-cards-row { position: absolute; right: 6px; top: 3px; }
+.watch-table:has(#poker-board) .center-arena { padding-inline: 0; }
+@media (max-width: 940px) {
+  .felt-table[data-game-id='poker'][data-player-count] { padding: 12px 5px 10px; }
+  #poker-board .card-pips { inset: 20% 22%; }
+  #poker-board .card-corner-tl { top: 2px; left: 2px; }
+  #poker-board .card-corner-br { bottom: 2px; right: 2px; }
+  .felt-table[data-game-id='poker'] .table-seats-layer {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 5px;
+  }
+  .felt-table[data-game-id='poker'] .table-seats-layer:not(:has([data-anchor='ring-0'])) { flex-direction: row-reverse; }
+  .felt-table[data-game-id='poker'] .seat-box[data-anchor] {
+    position: relative;
+    inset: auto;
+    transform: none;
+    flex: 0 1 calc(25% - 8px);
+    min-width: 0;
+    padding: 4px 2px;
+    text-align: center;
+    border-radius: 10px;
+  }
+  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-main { flex-direction: column; gap: 2px; }
+  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-info { align-items: center; gap: 1px; max-width: 100%; }
+  .felt-table[data-game-id='poker'] .seat-box[data-anchor] :is(.seat-name,.seat-status,.seat-chips,.player-presence) {
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-cards-row { position: static; transform: none; justify-content: center; }
+  .felt-table[data-game-id='poker'] .seat-cards-row .card { width: 31px; height: 44px; }
+  .felt-table[data-game-id='poker'] .center-arena { padding: 0 4px; }
+  .felt-table[data-game-id='poker'] .center-stage { gap: 5px; }
+  .felt-table[data-game-id='poker'] .center-banner { font-size: 12px; }
+  .felt-table[data-game-id='poker'] .seat-box.is-turn { background: #69351b; }
+}
+@media (max-width: 680px), (max-height: 700px) {
+  .felt-table[data-game-id='poker'] .seat-box .seat-avatar-wrap { display: none; }
+  .felt-table[data-game-id='poker'] .seat-stamp { display: none; }
+}
+
 [data-motion="reduce"] *,
 [data-motion="reduce"] *::before,
 [data-motion="reduce"] *::after {

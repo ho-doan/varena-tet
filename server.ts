@@ -13,6 +13,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GAME_META, createGameState, sanitizeStateForPlayer } from './src/game/engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from './src/game/turns.ts';
 import { randomUUID } from 'node:crypto';
+import { nextPokerDealer } from './src/game/engines/poker.ts';
 import { chooseBotAction, interruptingBot } from './src/game/bots.ts';
 import { normalizeTienLenRules, type TienLenRules } from './src/game/engines/tienlenRules.ts';
 import { tienLenOpeningOrder } from './src/game/engines/tienlen.ts';
@@ -542,7 +543,7 @@ wss.on('connection', (ws: WebSocket) => {
         sendJson(ws, { type: 'error', error: 'Bàn đã đủ người.' });
         return;
       }
-      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh'];
+      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh', 'Gia Hân', 'Anh Tú', 'Ngọc Lan', 'Tuấn Kiệt'];
       const botCount = room.players.filter((p) => p.isBot).length;
       room.players.push({
         id: makeId('bot'),
@@ -610,7 +611,7 @@ wss.on('connection', (ws: WebSocket) => {
         tienLenOpeningOrder: room.tienLenOpeningOrder,
         tienLenRules: room.tienLenRules,
         betAmount: room.betAmount,
-        dealerIndex: ready.length - 1,
+        dealerIndex: room.gameId === 'poker' ? nextPokerDealer(room.gameState, ready) : ready.length - 1,
       });
       startTurn(room.gameState);
       publishTurn(room, 'deal');

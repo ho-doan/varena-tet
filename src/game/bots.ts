@@ -4,6 +4,7 @@
  */
 
 import type { GameState, GameStates, PlayerAction } from './gameTypes.ts';
+import { bestHoldem, pokerOptions } from './engines/poker.ts';
 import {
   findValidTienLenPlays,
   canEatForPhom,
@@ -55,6 +56,19 @@ export function chooseBotAction(state: GameState, botId: string): PlayerAction |
     case 'lieng': return botLieng(state, state.players[index]);
     case 'cao': return { type: 'reveal_all' };
     case 'to': return botTo(state, state.players[index]);
+    case 'poker': {
+      const p = state.players[index];
+      const { minRaise, maxRaise, call } = pokerOptions(state, p);
+      const ev = bestHoldem([...p.hand, ...state.board]);
+      const strong = state.street ? ev.cat >= 2 : ev.cat === 1 || p.hand.every(c => c.r >= 12);
+      if (strong && maxRaise >= minRaise && Math.random() < 0.28) {
+        return { type: 'raise', amount: Math.min(maxRaise, Math.max(minRaise, Math.floor(state.pot / 2))) };
+      }
+      if (!strong && call && (call > state.pot / 3 || (!ev.cat && ev.highCard.r < 12)) && Math.random() < 0.6) {
+        return { type: 'fold' };
+      }
+      return { type: 'call' };
+    }
     case 'xidach': return botXiDach(state.players[index]);
     default: return null;
   }

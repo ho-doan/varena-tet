@@ -1,4 +1,5 @@
 import { isCard, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
+import { showPokerHand } from '../engines/poker.ts';
 
 export function mapOpponentSeats(players: Seat[], viewerIdx: number, clockwise = false) {
   const n = players.length;
@@ -7,6 +8,7 @@ export function mapOpponentSeats(players: Seat[], viewerIdx: number, clockwise =
     order.push(players[(viewerIdx + i) % n]);
   }
   // Anchors below start on the right. Clockwise from the bottom starts on the left.
+  if (n > 6) return order.map((player, i) => ({ player, anchor: `ring-${i}` }));
   if (clockwise) order.reverse();
   if (n === 2) {
     return [{ player: order[0], anchor: 'top' }];
@@ -43,6 +45,7 @@ export function mapOpponentSeats(players: Seat[], viewerIdx: number, clockwise =
 
 export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {
   const hand = op.hand || [];
+  if (gs.gameId === 'poker' && !showPokerHand(gs, op)) return hand.map(() => ({ hidden: true }));
   if (showAll) return hand.map((c) => (!isCard(c) ? { hidden: true } : c));
   if (gs.gameId === 'to') {
     // Xì Tố: card 0 is always secret hole card; cards 1+ are face-up

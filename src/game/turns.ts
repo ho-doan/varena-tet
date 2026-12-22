@@ -83,7 +83,7 @@ function fallback(game: GameState, seat: number): PlayerAction {
       const cardId = pick(p.hand).id;
       return game.cateTricks.at(-1)!.length ? { type: 'discard', cardId } : { type: 'play', cardIds: [cardId] };
     }
-    case 'lieng': case 'to': return { type: 'fold' };
+    case 'lieng': case 'to': case 'poker': return { type: 'fold' };
     case 'xidach': {
       const ev = evaluateXiDachHand(p.hand);
       return { type: ev.type === 'normal' && ev.score < (p.isDealer ? 15 : 16) ? 'hit' : 'stand' };

@@ -1,6 +1,7 @@
 import { sortCardsBySuit, sortCardsTienLen } from '../cards.ts';
 import type { Seat, TableState, Viewer } from '../gameTypes.ts';
 import { activeEaten } from '../engines/phom.ts';
+import { bestHoldem, pokerOptions } from '../engines/poker.ts';
 import {
   canEatForPhom,
   evaluateCaoHand,
@@ -26,12 +27,19 @@ export function selectPhomActions(gs: TableState, viewer: Viewer, selectedCount:
 }
 
 export function selectBet(gs: TableState, viewer: Viewer, raiseAmount: number) {
+  if (gs.gameId === 'poker') {
+    const { call, minRaise, maxRaise, canAllIn } = pokerOptions(gs, viewer);
+    return {
+      callCost: Math.min(call, viewer.chips), minRaise, maxRaise: Math.max(minRaise, maxRaise),
+      raiseVal: Math.max(minRaise, Math.min(maxRaise, raiseAmount)), canRaise: maxRaise >= minRaise, canAllIn,
+    };
+  }
   const callCost = gs.gameId === 'to'
     ? Math.max(0, (gs.currentBet ?? 0) - (viewer.roundBet || 0))
     : Math.max(0, (gs.currentBet ?? 0) - (viewer.bet || 0));
   const maxRaise = Math.max(gs.betAmount, Math.min(viewer.chips, gs.betAmount * 8));
   const raiseVal = Math.max(gs.betAmount, Math.min(maxRaise, raiseAmount || gs.betAmount));
-  return { callCost, maxRaise, raiseVal };
+  return { callCost, maxRaise, raiseVal, minRaise: gs.betAmount, canRaise: viewer.chips > callCost, canAllIn: viewer.chips > 0 };
 }
 
 export function selectXiDachActions(viewer: Viewer, isMyTurn: boolean) {
@@ -54,6 +62,8 @@ export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, so
     handSummary = evaluateLiengHand(myHand).label;
   } else if (gs.gameId === 'cao' && myHand.length === 3 && viewer.revealed?.every(Boolean)) {
     handSummary = evaluateCaoHand(myHand).label;
+  } else if (gs.gameId === 'poker') {
+    handSummary = viewer.folded ? 'Đã úp bỏ' : bestHoldem([...myHand, ...gs.board!]).label;
   } else if (gs.gameId === 'to' && myHand.length >= 2) {
     handSummary = evaluatePokerHand(myHand).label;
   } else if (gs.gameId === 'xidach' && myHand.length >= 2) {
