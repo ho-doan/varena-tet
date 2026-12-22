@@ -88,11 +88,10 @@ function Arena() {
 
   return (
     <>
-      <Header key={String(inTable)}
-        muted={muted}
-        onToggleMute={() => controller.current?.toggleMute()}
-      />
-      <main className={`app-main mx-auto w-full${inTable ? ' is-table-mode' : ''}`}>
+      {!inTable && <Header muted={muted} onToggleMute={() => controller.current?.toggleMute()} />}
+      <main className={`app-main mx-auto w-full ${inTable
+        ? 'is-table-mode h-dvh max-w-[1440px] overflow-clip overscroll-none px-[clamp(.625rem,2vw,1.5rem)] py-2.5'
+        : 'max-w-[1280px] px-[clamp(1rem,3vw,2rem)] pt-6 pb-12'}`}>
         <div id="app-root" className="contents">
           {room && session ? <RoomTable room={room} realtime={session.realtime} game={session.appState.watching}
             frame={frame} muted={muted} /> : inTable ? <LocalRoom setup={setup} frame={frame} muted={muted}

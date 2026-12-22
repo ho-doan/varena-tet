@@ -174,7 +174,7 @@ try {
     if (moves === 2) await throwSlipper(0);
     if (moves === 4) await throwSlipper(1);
     const hand = game.players[i].hand;
-    const plays = findValidTienLenPlays(hand, game.lastCombo ?? null, game.mustIncludeCardId);
+    const plays = findValidTienLenPlays(hand, game.lastCombo ?? null, game.mustIncludeCardId, game.tienLenRules);
     const best = plays.sort((a,b) => b.length - a.length || a.highVal - b.highVal)[0];
     await pause(500);
     if (best) {

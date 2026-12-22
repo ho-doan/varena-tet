@@ -18,7 +18,7 @@ const viewport = { width: 1440, height: 960 };
 const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Nam', 'Loan', 'Phúc', 'Trang'];
 
 interface Snapshot {
-  room: { code: string; players: { id: string; position: number | null; ready: boolean; autoReady: boolean }[] };
+  room: { code: string; deal: number; players: { id: string; position: number | null; ready: boolean; autoReady: boolean }[] };
   gameState: OnlineState | null;
 }
 
@@ -42,10 +42,11 @@ class Client {
     }));
   }
 
-  nextState() {
+  nextState(accept?: (state: Snapshot) => boolean) {
     return new Promise<Snapshot>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Missing room update: ' + this.errors.join(', '))), 8000);
       this.pending = state => {
+        if (accept && !accept(state)) return;
         clearTimeout(timer);
         this.pending = undefined;
         resolve(state);
@@ -60,8 +61,8 @@ class Client {
   }
 }
 
-async function update(clients: Client[], click: () => Promise<void>) {
-  const [states] = await Promise.all([Promise.all(clients.map(c => c.nextState())), click()]);
+async function update(clients: Client[], click: () => Promise<void>, accept?: (state: Snapshot) => boolean) {
+  const [states] = await Promise.all([Promise.all(clients.map(c => c.nextState(accept))), click()]);
   return states;
 }
 
@@ -105,7 +106,32 @@ async function launchBots(page: Page, count: number) {
   await closeSettings(page);
   for (let seat = 1; seat <= count; seat++) await page.locator(`[data-position="${seat}"]`).click();
   assert.equal(await page.locator('#btn-ready, #auto-ready').count(), 0);
+  if (count >= 5) {
+    const original = page.viewportSize()!;
+    await page.setViewportSize({ width: 568, height: 320 });
+    await checkClockwiseSeats(page, '.room-felt', '.room-member', count + 1);
+    await page.setViewportSize(original);
+  }
   await page.locator('#btn-start-online').click();
+}
+
+async function checkClockwiseSeats(page: Page, layer: string, selector: string, count: number) {
+  const seats = await page.locator(layer).evaluate((table, selector) => {
+    const bounds = table.getBoundingClientRect();
+    return Array.from(table.querySelectorAll(selector), seat => {
+      const box = seat.getBoundingClientRect();
+      const x = box.left + box.width / 2 - (bounds.left + bounds.width / 2);
+      const y = box.top + box.height / 2 - (bounds.top + bounds.height / 2);
+      const angle = Math.atan2(-x, y);
+      return { box: box.toJSON(), angle: angle < -.01 ? angle + 2 * Math.PI : angle };
+    });
+  }, selector);
+  assert.equal(seats.length, count);
+  for (const [i, { box, angle }] of seats.entries()) {
+    if (i) assert.ok(angle > seats[i - 1].angle, 'Seats must run clockwise from the bottom');
+    for (const { box: other } of seats.slice(i + 1)) assert.ok(box.right <= other.left || other.right <= box.left ||
+      box.bottom <= other.top || other.bottom <= box.top, 'Seats must not overlap');
+  }
 }
 
 async function seatPlayers(clients: Client[]) {
@@ -238,7 +264,9 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     assert.equal(await clients[1].page.locator('#btn-start-online').count(), 0);
     assert.equal(await host.locator('#auto-ready, #btn-ready').count(), 0);
-    const replay = await update(clients, () => host.locator('#btn-start-online').click());
+    // A player's review acknowledgement can still arrive after the start click.
+    const replay = await update(clients, () => host.locator('#btn-start-online').click(),
+      state => state.room.deal > states[0].room.deal);
     checkViews(replay, count);
     if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
     if (id === 'sam') {
@@ -422,6 +450,19 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await update([host], async () => { await host.page.locator('#room-change-game').selectOption('poker'); });
     await card.locator('[data-position-number="9"]').waitFor();
     await page.screenshot({ path: output + '/spring-nine.png' });
+    for (const width of [320, 375, 840, 1280]) {
+      await page.setViewportSize({ width, height: 740 });
+      const box = await card.boundingBox();
+      assert.ok(box && box.width <= (width <= 375 ? width / 2 : 250) && box.height <= 200);
+      const seats = await card.locator('[data-position-number]').evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect().toJSON()));
+      assert.equal(seats.length, 9);
+      for (const [i, seat] of seats.entries()) {
+        for (const other of seats.slice(i + 1)) assert.ok(seat.right <= other.left || other.right <= seat.left ||
+          seat.bottom <= other.top || other.bottom <= seat.top, `Overlapping preview seats at ${width}`);
+      }
+    }
+    await page.setViewportSize(viewport);
     await update([host], async () => { await host.page.locator('#room-change-game').selectOption('phom'); });
     await host.page.getByRole('button', { name: 'Xong' }).click();
     await update([host], () => host.page.locator('[data-position="3"]').click());
@@ -516,13 +557,16 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await localRoom(page, 'tienlen');
     await launchBots(page, 2);
     await page.locator('.player-hand > .card').nth(12).waitFor();
-    for (const [width, height] of [[681, 850], [768, 1024], [320, 568], [375, 740], [844, 390], [1440, 960]]) {
+    for (const [width, height] of [[681, 850], [768, 1024], [320, 568], [375, 740], [844, 390], [1024, 600], [1280, 720], [1366, 768], [1440, 960], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
+      assert.equal(await page.locator('.topbar').count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight &&
+        document.querySelector('#table-action-bar')!.getBoundingClientRect().bottom <= innerHeight), `Table height at ${width}×${height}`);
       const visible = await page.locator('.player-hand').evaluate(hand => {
         const table = hand.closest('.felt-table')!.getBoundingClientRect();
         return Array.from(hand.children).filter(card => {
           const box = card.getBoundingClientRect();
-          return box.left >= table.left && box.right <= table.right &&
+          return box.left >= table.left && box.right <= table.right && box.bottom <= table.bottom &&
             card.contains(document.elementFromPoint(box.left + 10, box.top + 15));
         }).length;
       });
@@ -537,7 +581,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await launchBots(page, 8);
     const board = page.locator('#poker-board');
     await board.waitFor();
-    assert.equal(await page.locator('.seat-box').count(), 8);
+    await checkClockwiseSeats(page, '#table-seats-layer', '.seat-box', 8);
     assert.equal(await board.locator('.poker-slot').count(), 5);
     await page.screenshot({ path: output + '/poker-mobile.png' });
     const boxes = await page.locator('.seat-box, #poker-board, #player-cards-stage, #btn-bet-call').evaluateAll(nodes =>
@@ -549,6 +593,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
         box.bottom <= other.top || other.bottom <= box.top, 'Overlapping Poker controls');
     }
     await page.setViewportSize(viewport);
+    await checkClockwiseSeats(page, '#table-seats-layer', '.seat-box', 8);
     await page.screenshot({ path: output + '/poker-nine.png' });
   });
   await t.test('Spectator host deals to ready seats in position order and can kick and readmit after a hand', async t => {
@@ -693,6 +738,10 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.equal(result.gameState!.currentTurn, first);
     assert.equal(result.gameState!.lastCombo?.cards[0].id, id);
     assert.ok(result.gameState!.players.every(p => p.hand.length === 9));
+    await leader.page.locator('.trick-previous .card').waitFor();
+    const before = await leader.page.locator('.trick-previous .card').boundingBox();
+    const after = await leader.page.locator('.trick-current .card').boundingBox();
+    assert.ok(before && after && before.y < after.y && before.y + before.height > after.y);
   });
   await t.test('Sâm Lốc settings persist, two players can declare, sort, use hints and catch', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
@@ -790,6 +839,9 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await settings.getByRole('combobox', { name: 'Cách tính tiền' }).selectOption('cards');
     await settings.getByLabel('Cho phép tới trắng').uncheck();
     await settings.getByLabel('Chặt đôi heo chồng').check();
+    assert.equal(await settings.getByLabel('Cấm về heo').isChecked(), false);
+    assert.equal(await settings.getByLabel('Bắt thúi heo').isChecked(), false);
+    await settings.getByLabel('Cấm về heo').check();
     await settings.getByLabel('Tính khạp').check();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: output + '/tienlen-settings.png', fullPage: true });
@@ -805,6 +857,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const instant = guest.page.getByLabel('Cho phép tới trắng');
     assert.ok(await instant.isDisabled());
     assert.equal(await instant.isChecked(), false);
+    assert.ok(await guest.page.getByLabel('Cấm về heo').isChecked());
     assert.equal(await guest.page.getByRole('combobox', { name: 'Cách tính tiền' }).inputValue(), 'cards');
     await page.locator('#btn-room-settings').click();
     await page.locator('.room-rules summary').click();
@@ -817,6 +870,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     for (const { gameState } of snapshots) {
       assert.equal(gameState?.tienLenRules?.threeSpades, true);
       assert.equal(gameState?.tienLenRules?.doublePigChop, true);
+      assert.equal(gameState?.tienLenRules?.forbidLastPig, true);
       assert.equal(gameState?.tienLenRules?.countKhap, true);
       assert.equal(gameState?.mustIncludeCardId, null);
     }
@@ -830,10 +884,13 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
       if (game.phase === 'playing') {
         const me = own.players[game.currentTurn];
         assert.ok(isViewer(me));
-        const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null);
+        const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null, null, game.tienLenRules);
         if (plays.length) await actor.page.locator('#btn-tl-hint').click();
         button = plays.length ? '#btn-tl-play' : '#btn-tl-pass';
       } else if (game.phase === 'catching') {
+        await actor.page.locator('#turn-clock').waitFor();
+        assert.equal(await actor.page.locator('#modal-root[open]').count(), 0);
+        assert.ok(game.turnEndsAt && game.turnEndsAt > Date.now());
         button = '[data-catch]';
       }
       const [next] = await update(clients, () => actor.page.locator(button).click());
@@ -970,7 +1027,7 @@ async function selectMove(page: Page, game: OnlineState, seat: number, events: s
       return '#btn-tl-play';
     }
     case 'tienlen': {
-      const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null, game.mustIncludeCardId);
+      const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null, game.mustIncludeCardId, game.tienLenRules);
       if (!plays.length) return '#btn-tl-pass';
       if (!events.length) {
         await page.locator('#btn-tl-hint').click();

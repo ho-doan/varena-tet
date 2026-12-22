@@ -4,6 +4,7 @@ import { cardCountsByRank } from './shared.ts';
 export interface TienLenRules {
   allowInstantWin: boolean;
   doublePigChop: boolean;
+  forbidLastPig: boolean;
   payout: 'rank' | 'winner' | 'cards';
   threeSpades: boolean;
   declarePigs: boolean;
@@ -17,6 +18,7 @@ export function normalizeTienLenRules(value?: unknown): TienLenRules {
   return {
     allowInstantWin: data.allowInstantWin !== false,
     doublePigChop: data.doublePigChop === true,
+    forbidLastPig: data.forbidLastPig === true,
     payout: data.payout === 'winner' || data.payout === 'cards' ? data.payout : 'rank',
     threeSpades: data.threeSpades === true,
     declarePigs: data.declarePigs === true,
@@ -24,6 +26,12 @@ export function normalizeTienLenRules(value?: unknown): TienLenRules {
     countKhap: data.countKhap === true,
     pigScoring: data.pigScoring === 'suit' ? 'suit' : 'color',
   };
+}
+
+// Keep at least one non-pig until the last 2 is gone, so the next lead cannot deadlock.
+export function blocksLastPig(hand: Card[], cards: Card[], rules?: TienLenRules) {
+  return !!rules?.forbidLastPig && cards.length > 0 && hand.some(c => c.r === 2) &&
+    hand.every(c => c.r === 2 || cards.some(played => played.id === c.id));
 }
 
 export function countKhap(hand: Card[]) {

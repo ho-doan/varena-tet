@@ -107,6 +107,7 @@ export interface TableState {
   turnStep?: 'discard' | 'draw_or_eat' | 'send' | null;
   phomProgressive?: boolean;
   lastDiscard?: { card: Card; fromIndex: number } | null;
+  previousDiscard?: Card;
   stockCount?: number;
   fishCard?: Card;
   stock?: Card[];

@@ -385,6 +385,7 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     player.statusText = '';
     player.discards.push(discarded);
     player.discardCount = (player.discardCount || 0) + 1;
+    if (state.lastDiscard) state.previousDiscard = state.lastDiscard.card;
     state.lastDiscard = { card: discarded, fromIndex: idx };
     state.log = `${player.name} đánh ${formatCardText(discarded)}.`;
 

@@ -1,5 +1,6 @@
 import { applyAction, autoArrangeBinh, canCoverPhomEaten, evaluateXiDachHand, validateBinhArrangement } from './engines.ts';
 import { activeEaten } from './engines/phom.ts';
+import { blocksLastPig } from './engines/tienlenRules.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
 export const TURN_MS = 15_000;
@@ -23,6 +24,7 @@ export function queueCards(game: GameState, playerId: string, ids: string[]) {
   if (!p || !canQueueCards(game, p)) return false;
   if (ids.length > 1 && game.gameId !== 'tienlen' && game.gameId !== 'sam') return false;
   if (ids.length > p.hand.length || new Set(ids).size !== ids.length || ids.some(id => !p.hand.some(c => c.id === id))) return false;
+  if (game.gameId === 'tienlen' && blocksLastPig(p.hand, p.hand.filter(c => ids.includes(c.id)), game.tienLenRules)) return false;
   p.queuedCardIds = ids.length ? ids.slice() : undefined;
   return true;
 }
@@ -69,7 +71,9 @@ function fallback(game: GameState, seat: number): PlayerAction {
     case 'tienlen': case 'sam': {
       if (game.phase !== 'playing') return { type: game.gameId === 'sam' ? 'skip_sam' : 'skip_pigs' };
       if (game.lastCombo) return { type: 'pass' };
-      return { type: 'play', cardIds: [game.mustIncludeCardId ?? pick(p.hand).id] };
+      const leads = game.gameId === 'tienlen' && game.tienLenRules.forbidLastPig
+        ? p.hand.filter(c => !blocksLastPig(p.hand, [c], game.tienLenRules)) : p.hand;
+      return { type: 'play', cardIds: [game.mustIncludeCardId ?? pick(leads).id] };
     }
     case 'phom': case 'tala': {
       if (game.turnStep === 'draw_or_eat') return { type: 'draw' };

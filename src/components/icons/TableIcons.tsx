@@ -1,5 +1,23 @@
 import { useId } from 'react';
 
+const paths = {
+  leave: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+  watchers: 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  results: 'M8 4h8v6a4 4 0 0 1-8 0V4ZM8 6H4v1a5 5 0 0 0 4 5m8-6h4v1a5 5 0 0 1-4 5m-4 2v6m-5 0h10',
+  chat: 'M21 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM8 8h8m-8 5h5',
+  replay: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+  hint: 'M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4',
+  sort: 'M6 20V4L3 7m3-3 3 3m4-2h8m-8 5h6m-6 5h4m-4 5h2',
+  copy: 'M8 8h12v13H8zM4 16V3h12',
+};
+
+export function TableIcon({ name }: { name: keyof typeof paths }) {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={paths[name]} />
+  </svg>;
+}
+
 /**
  * Reusable inline SVG icons and Tết decorative artwork.
  */

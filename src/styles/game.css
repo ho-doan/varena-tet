@@ -105,15 +105,6 @@ select:focus-visible {
    ========================================================================== */
 
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  height: 60px;
-  padding: 0 clamp(16px, 3vw, 36px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
   background: linear-gradient(180deg, rgba(96, 12, 18, 0.96), rgba(62, 7, 11, 0.95));
   backdrop-filter: blur(12px);
   border-bottom: 1.5px solid rgba(253, 224, 71, 0.42);
@@ -121,20 +112,11 @@ select:focus-visible {
 }
 
 .brand {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   font-family: var(--font-display);
-  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--brass-bright);
   text-shadow: 0 1px 10px rgba(250, 204, 21, 0.32);
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .brand-blossom {
@@ -149,13 +131,6 @@ select:focus-visible {
 @keyframes blossomSpin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -256,16 +231,6 @@ button:disabled {
    Main Container
    ========================================================================== */
 
-.app-main {
-  max-width: 1280px;
-  padding: 24px clamp(16px, 3vw, 32px) 48px;
-}
-
-.app-main.is-table-mode {
-  max-width: 1440px;
-  padding: 12px clamp(10px, 2vw, 24px) 20px;
-}
-
 /* Scale the deck with the viewport, including short landscape screens. */
 html:has(.table-shell[data-table-phase='playing']) {
   font-size: clamp(62.5%, min(40% + 1.1vw, 2.6dvh), 100%);
@@ -285,12 +250,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 /* ==========================================================================
    Active Card Table Layout
    ========================================================================== */
-
-.table-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 
 .table-hud {
   display: flex;
@@ -339,10 +298,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   .queued-hint { max-width: 55%; }
 }
 
-.hud-mobile-only {
-  display: none;
-}
-
 .lbl-short {
   display: none;
 }
@@ -370,7 +325,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 .felt-table {
   --seat-gutter: clamp(210px, 21vw, 250px);
   position: relative;
-  min-height: min(74vh, 660px);
   border-radius: 110px;
   border: 14px solid #4a090d;
   box-shadow:
@@ -391,7 +345,8 @@ html:has(.table-shell[data-table-phase='playing']) {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 132px var(--seat-gutter) 16px;
+  padding-inline: var(--seat-gutter);
+  padding-bottom: 16px;
   gap: 12px;
   overflow: hidden;
 }
@@ -500,13 +455,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   white-space: nowrap;
 }
 
-.table-wm-sub {
-  font-size: 11.5px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #fef3c7;
-}
-
 .table-wm-dir {
   font-size: 16px;
   line-height: 1;
@@ -591,16 +539,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 .felt-table[data-game-id='binh'] .seat-box[data-anchor='left'],
 .felt-table[data-game-id='binh'] .seat-box[data-anchor='right'] {
   top: 32%;
-}
-
-.center-arena {
-  flex: 1 1 auto;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
 }
 
 /* ZingPlay / iWin Style Seat Capsule + Circular Avatar + Glowing Turn Ring */
@@ -989,28 +927,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 }
 
 /* Center Arena */
-.center-arena {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 168px;
-  padding: 10px 0;
-}
-
-.center-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 112px;
-}
-
 .center-banner {
   margin: 0;
   padding: 7px 18px;
@@ -1068,10 +984,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   margin-left: -18px;
 }
 
-.center-cards.is-long .card + .card {
-  margin-left: -34px;
-}
-
 .felt-table[data-game-id='cate'] .table-watermark {
   display: none;
 }
@@ -1119,24 +1031,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   font-size: 13px;
 }
 
-.sam-call {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  max-width: 340px;
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: center;
-  border-radius: var(--radius-md);
-  background: rgba(35, 5, 8, 0.88);
-  border: 1px solid rgba(253, 224, 71, 0.38);
-}
-
-.sam-call strong {
-  color: var(--brass-bright);
-  font-size: 18px;
-}
-
 .sam-option,
 .phom-options label {
   display: inline-flex;
@@ -1156,40 +1050,10 @@ html:has(.table-shell[data-table-phase='playing']) {
   accent-color: var(--brass);
 }
 
-.phom-center:has(.phom-fish) {
-  gap: clamp(8px, 2vw, 22px);
-}
-
-.phom-fish strong {
-  color: var(--brass-bright);
-}
-
-.phom-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 32px;
-  flex-wrap: wrap;
-}
-
-.phom-pile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--ink-secondary);
-}
-
 /* Player Zone (Bottom) */
 .player-info-strip {
   font-size: 13.5px;
   color: var(--ink-primary);
-}
-
-.player-turn-label {
-  color: var(--brass-bright);
-  font-weight: 600;
 }
 
 .player-hand {
@@ -2458,82 +2322,17 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   background: var(--emerald-win);
 }
 
-.room-code {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--brass-bright);
-  letter-spacing: 0.06em;
-}
-
-.seat-grid { display: grid; }
-.room-member, .seat-open {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-}
-.room-member, .seat-open {
-  justify-content: space-between;
-  background: rgba(58, 9, 13, .72);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-}
-.room-member[data-mine=true] { border-color: var(--brass); }
-.room-member[data-active=true] { border-color: var(--emerald-win); }
-.seat-grid > * { min-height: 105px; }
-.seat-open {
-  justify-content: center;
-  background: rgba(40, 6, 9, .32);
-  border: 1px dashed rgba(243, 203, 130, .5);
-  color: var(--brass-bright);
-  cursor: pointer;
-}
-.seat-open:hover, .seat-open:focus-visible {
-  background: rgba(243, 203, 130, .09);
-  border-color: var(--brass-bright);
-}
-.seat-open span { font-size: 22px; }
 .member-details { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; color: var(--ink-secondary); }
 .member-details strong { color: var(--ink-primary); font-size: 15px; }
-.seat-grid .room-member { flex-direction: column; justify-content: center; gap: 6px; text-align: center; }
-.room-avatar { display: grid; justify-items: center; gap: 5px; }
-.room-avatar img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); }
-.seat-ready {
-  display: block;
-  border-radius: 20px;
-  padding: 3px 9px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  background: #772f20;
-  color: #ffe3ae;
-}
-.seat-ready[data-ready=true] { color: #b4f7cc; background: #135139; }
-.seat-grid .seat-kick { padding: 5px 14px; }
 .seat-kick {
   flex: none;
   cursor: pointer;
   color: #ffc9b9;
-  background: rgba(154, 48, 42, .3);
   border: 1px solid rgba(255, 172, 146, .35);
-  border-radius: 8px;
-  font-size: 13px;
-  padding: 9px 10px;
 }
 .seat-kick:hover { background: rgba(154, 48, 42, .7); }
 .room-watchers { display: grid; gap: 8px; margin-top: 20px; }
 .waiting-results { margin-bottom: 16px; font-size: 14px; line-height: 1.7; }
-@media (max-width: 560px) {
-  .seat-grid > * { min-height: 86px; padding: 9px; gap: 6px; }
-  .seat-grid .room-member { align-items: stretch; }
-  .seat-ready { font-size: 11px; padding-inline: 6px; }
-  .room-avatar img { width: 42px; height: 42px; }
-  .seat-grid .seat-kick { padding: 6px; }
-  .seat-open { font-size: 13px; }
-}
-
 .chat-messages {
   max-height: 58dvh;
   overflow-y: auto;
@@ -2568,12 +2367,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 /* ==========================================================================
    Rules & History Views
    ========================================================================== */
-
-.rules-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 18px;
-}
 
 .rule-card {
   padding: 22px;
@@ -2669,80 +2462,11 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   overscroll-behavior: contain;
 }
 
-.tl-settings {
-  width: 100%;
-  min-width: 0;
-  color: var(--ink-primary);
-  text-align: left;
-  white-space: normal;
-  color-scheme: dark;
-}
-
-.tl-settings .panel-sub {
-  margin: 0 0 8px;
-}
-
-.tl-settings fieldset {
-  border: none;
-  margin: 0;
-  padding: 0 0 4px;
-  min-width: 0;
-}
-
-@media (min-width: 800px) {
-  .tl-settings fieldset {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-  }
-  .tl-settings .form-label, .tl-settings fieldset > small { grid-column: 1 / -1; }
-}
-
-.tl-settings .form-label {
-  margin: 10px 0;
-}
-
-.tl-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 8px 0;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.tl-option input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0;
-  accent-color: var(--brass);
-}
-
-.tl-settings small,
 .round-settlements {
   display: block;
   color: var(--ink-secondary);
   font-size: 12.5px;
   line-height: 1.5;
-}
-
-.tl-settings .modal-actions {
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-  margin-top: 4px;
-}
-
-.tl-settings .modal-actions button {
-  padding-inline: 12px;
-}
-
-.action-bar .tl-catch-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .motion-dialog::backdrop {
@@ -2848,42 +2572,14 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 }
 
 
-/* Landscape Mobile & Short-Height Viewports (iPhone 15/SE Landscape, Android Landscape) */
-@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (max-height: 520px) {
-  html:has(.app-main.is-table-mode),
-  body:has(.app-main.is-table-mode) {
-    height: 100%;
-    height: 100svh;
-    height: 100dvh;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-
-  body:has(.app-main.is-table-mode) .topbar {
-    display: none;
-  }
-
+/* Landscape and short viewports */
+@media (max-height: 660px) and (orientation: landscape), (max-width: 960px) and (max-height: 520px) {
   .app-main.is-table-mode {
-    height: 100%;
-    height: 100svh;
-    height: 100dvh;
-    max-width: 100%;
     padding: max(3px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
   }
 
-  .app-main.is-table-mode .table-shell {
-    flex: 1 1 0;
-    min-height: 0;
-    height: 100%;
+  .table-shell {
     gap: 3px;
-    overflow: hidden;
-  }
-
-  .hud-mobile-only {
-    display: inline-flex;
   }
 
   .table-hud {
@@ -2925,8 +2621,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .felt-table {
-    flex: 1 1 0;
-    min-height: 0;
     border-width: 5px;
     border-radius: 64px;
     padding: 46px 136px 4px;
@@ -2959,10 +2653,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
   .table-wm-brand {
     font-size: 14px;
-  }
-
-  .table-wm-sub {
-    font-size: 8.5px;
   }
 
   .table-wm-dir {
@@ -3074,10 +2764,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     padding: 2px 6px;
   }
 
-  .center-cards.is-long .card + .card {
-    margin-left: -26px;
-  }
-
   .center-banner {
     font-size: 10.5px;
     padding: 2px 10px;
@@ -3087,15 +2773,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .pot-display {
     font-size: 12px;
     padding: 3px 10px;
-  }
-
-  .phom-center {
-    gap: 22px;
-  }
-
-  .phom-pile {
-    gap: 2px;
-    font-size: 10px;
   }
 
   .player-zone {
@@ -3222,42 +2899,13 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 }
 
-@media (max-width: 680px) {
-  /* Lock viewport in active game table mode so iPhone Safari never scrolls or clips buttons */
-  html:has(.app-main.is-table-mode),
-  body:has(.app-main.is-table-mode) {
-    height: 100%;
-    height: 100svh;
-    height: 100dvh;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-
-  body:has(.app-main.is-table-mode) .topbar {
-    display: none;
-  }
-
+@media (max-width: 680px) and (orientation: portrait) {
   .app-main.is-table-mode {
-    height: 100%;
-    height: 100svh;
-    height: 100dvh;
-    max-width: 100%;
     padding: max(4px, env(safe-area-inset-top)) 4px max(4px, env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
   }
 
-  .app-main.is-table-mode .table-shell {
-    flex: 1 1 0;
-    min-height: 0;
-    height: 100%;
+  .table-shell {
     gap: 5px;
-    overflow: hidden;
-  }
-
-  .hud-mobile-only {
-    display: inline-flex;
   }
 
   .lbl-full {
@@ -3311,14 +2959,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     height: 30px;
   }
 
-  .topbar {
-    height: auto;
-    min-height: 54px;
-    padding: 8px 12px;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
   /* Compact card dimensions tuned for 375–430px iPhone widths */
   .card-sm {
     width: 30px;
@@ -3340,8 +2980,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .felt-table {
-    flex: 1 1 0;
-    min-height: 0;
     border-width: 5px;
     border-radius: 28px;
     padding: 58px 4px 4px;
@@ -3387,10 +3025,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .table-wm-brand {
     font-size: 14px;
     letter-spacing: 0.12em;
-  }
-
-  .table-wm-sub {
-    font-size: 9px;
   }
 
   .table-wm-dir {
@@ -3648,10 +3282,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     margin-left: -16px;
   }
 
-  .center-cards.is-long .card + .card {
-    margin-left: -32px;
-  }
-
   .player-phom-tray {
     padding: 3px 6px;
     gap: 6px;
@@ -3682,15 +3312,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .pot-display {
     font-size: 13px;
     padding: 5px 12px;
-  }
-
-  .phom-center {
-    gap: 18px;
-  }
-
-  .phom-pile {
-    gap: 4px;
-    font-size: 11px;
   }
 
   /* Bottom player hand */
@@ -3847,7 +3468,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 }
 
-@media (max-width: 680px) and (max-height: 620px) {
+@media (max-width: 680px) and (max-height: 620px) and (orientation: portrait) {
   /* Extra compact for short viewports like iPhone SE */
   .felt-table {
     gap: 2px 4px;
@@ -3894,92 +3515,16 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 }
 
-#poker-board {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(4px, .7vw, 10px);
-}
-#poker-board .card {
-  width: clamp(44px, 5vw, 72px);
-  height: auto;
-  aspect-ratio: 5 / 7;
-}
 .felt-table[data-game-id='poker'] .table-watermark { display: none; }
 #poker-board .pip { font-size: clamp(9px, 1vw, 15px); }
-#poker-board .card-rank { font-size: clamp(12px, 1.15vw, 16px); }
-#poker-board .card-suit { font-size: clamp(10px, .9vw, 12px); }
+#poker-board .card-rank { font-size: clamp(9px, 6cqi, 16px); }
+#poker-board .card-suit { font-size: clamp(8px, 5cqi, 12px); }
 #poker-board .card-pips { inset: 17% 20%; }
 #poker-board .poker-slot {
   background: rgba(38, 3, 6, .28);
   border: 1px dashed rgba(251, 212, 146, .45);
   border-radius: 6px;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, .18);
-}
-.poker-street { font-size: 13px; color: var(--brass-bright); letter-spacing: .03em; }
-.felt-table[data-game-id='poker']:has([data-anchor='ring-0']) { padding: 20px 18px 12px; }
-.felt-table[data-game-id='poker']:has([data-anchor='ring-0']) .table-seats-layer {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  width: 100%;
-  max-width: 900px;
-  gap: 8px;
-}
-.seat-box[data-anchor^='ring-'] {
-  position: relative;
-  min-width: 0;
-  flex: 0 1 calc(25% - 8px);
-  padding: 5px 10px;
-}
-.seat-box[data-anchor^='ring-'] .seat-avatar-wrap { width: 40px; height: 40px; }
-.seat-box[data-anchor^='ring-'] .seat-info { gap: 1px; }
-.seat-box[data-anchor^='ring-'] .seat-cards-row { position: absolute; right: 6px; top: 3px; }
-@media (max-width: 940px) {
-  .felt-table[data-game-id='poker'][data-player-count] { padding: 12px 5px 10px; }
-  #poker-board .card-pips { inset: 20% 22%; }
-  #poker-board .card-corner-tl { top: 2px; left: 2px; }
-  #poker-board .card-corner-br { bottom: 2px; right: 2px; }
-  .felt-table[data-game-id='poker'] .table-seats-layer {
-    position: relative;
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 5px;
-  }
-  .felt-table[data-game-id='poker'] .table-seats-layer:not(:has([data-anchor='ring-0'])) { flex-direction: row-reverse; }
-  .felt-table[data-game-id='poker'] .seat-box[data-anchor] {
-    position: relative;
-    inset: auto;
-    transform: none;
-    flex: 0 1 calc(25% - 8px);
-    min-width: 0;
-    padding: 4px 2px;
-    text-align: center;
-    border-radius: 10px;
-  }
-  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-main { flex-direction: column; gap: 2px; }
-  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-info { align-items: center; gap: 1px; max-width: 100%; }
-  .felt-table[data-game-id='poker'] .seat-box[data-anchor] :is(.seat-name,.seat-status,.seat-chips,.player-presence) {
-    max-width: 100%;
-    font-size: 11px;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .felt-table[data-game-id='poker'] .seat-box[data-anchor] .seat-cards-row { position: static; transform: none; justify-content: center; }
-  .felt-table[data-game-id='poker'] .seat-cards-row .card { width: 31px; height: 44px; }
-  .felt-table[data-game-id='poker'] .center-arena { padding: 0 4px; }
-  .felt-table[data-game-id='poker'] .center-stage { gap: 5px; }
-  .felt-table[data-game-id='poker'] .center-banner { font-size: 12px; }
-  .felt-table[data-game-id='poker'] .seat-box.is-turn { background: #69351b; }
-}
-@media (max-width: 680px), (max-height: 700px) {
-  .felt-table[data-game-id='poker'] .seat-box .seat-avatar-wrap { display: none; }
-  .felt-table[data-game-id='poker'] .seat-stamp { display: none; }
 }
 
 [data-motion="reduce"] *,

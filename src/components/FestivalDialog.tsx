@@ -18,7 +18,7 @@ export function FestivalDialog({ title, children, onClose, wide = false }: {
       <header><h2>{title}</h2>
         <button type="button" className="icon-btn" aria-label="Đóng" onClick={onClose}>✕</button>
       </header>
-      <div className="festival-content">{children}</div>
+      <div className="festival-content p-3 sm:p-5">{children}</div>
     </div>
   </dialog>;
 }

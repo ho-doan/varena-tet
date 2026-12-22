@@ -7,6 +7,7 @@ import { pigUnits } from '../../game/engines/tienlenRules';
 import { talaSends } from '../../game/engines/phom';
 import { formatCardText } from '../../game/cards';
 import { canPlayCate } from '../../game/engines/cate';
+import { TableIcon } from '../icons/TableIcons';
 
 export function ActionBar({ frame, controls, replay }: {
   frame: TableFrame;
@@ -14,26 +15,23 @@ export function ActionBar({ frame, controls, replay }: {
   replay?: () => void;
 }) {
   const { game: gs, viewer, isMyTurn, ctx } = frame;
-  const { dispatchPlayerAction: dispatch, showEndModal } = ctx;
+  const { dispatchPlayerAction: dispatch } = ctx;
   const { selected, bySuit, raiseAmount, setRaiseAmount } = controls;
   if (gs.phase === 'gameover') {
-    return <>
-      <span style={{ color: 'var(--ink-secondary)', fontSize: 13.5 }}>{gs.log}</span>
-      <button type="button" className="btn-ghost btn-sm" id="btn-show-summary" onClick={showEndModal}>Xem bảng điểm</button>
-      {replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>Ván mới</button>}
-    </>;
+    return replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>Ván mới</button>;
   }
 
-  if (controls.queueable && selected.length && !(gs.gameId === 'tienlen' && selected.length === 8 &&
-      canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id)))))) {
+  const canInterrupt = gs.gameId === 'tienlen' && !isMyTurn && selected.length === 8 && !controls.blockedByPig &&
+    canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id))));
+  if (controls.queueable && selected.length && !canInterrupt) {
     return <>
-      <span className="queued-hint">Tự đánh {selected.length} lá khi đến lượt nếu hợp lệ</span>
+      <span className="queued-hint" role="status">{controls.blockedByPig ? 'Cấm về heo' : `Đã chọn trước ${selected.length} lá`}</span>
       <button type="button" id="btn-cancel-queue" className="btn-ghost" onClick={controls.cancelQueue}>Hủy chọn</button>
     </>;
   }
 
   if (gs.gameId === 'sam' && gs.phase === 'declaring') {
-    if (!isMyTurn) return <span>{gs.log}</span>;
+    if (!isMyTurn) return null;
     return <>
       <button type="button" id="btn-sam-declare" className="btn-gold" onClick={() => dispatch({ type: 'declare_sam' })}>Báo Sâm</button>
       <button type="button" id="btn-sam-skip" className="btn-ghost" onClick={() => dispatch({ type: 'skip_sam' })}>Không báo</button>
@@ -42,7 +40,7 @@ export function ActionBar({ frame, controls, replay }: {
 
   if (gs.gameId === 'tienlen' || gs.gameId === 'sam') {
     if (gs.phase === 'declaring' || gs.phase === 'catching') {
-      if (!isMyTurn) return <span>{gs.log}</span>;
+      if (!isMyTurn) return null;
       const units = pigUnits(viewer.hand, gs.tienLenRules!);
       return <>
         {gs.phase === 'declaring'
@@ -51,30 +49,26 @@ export function ActionBar({ frame, controls, replay }: {
             </button>
           : gs.players.filter(p => p.id !== viewer.id && gs.pigTargets?.includes(p.id)).map(p =>
               <button key={p.id} type="button" data-catch={p.id} className="btn-gold" onClick={() => dispatch({ type: 'catch_pigs', targetId: p.id })}>
-                Bắt <span className="tl-catch-name">{p.name}</span>
+                Bắt <span className="truncate">{p.name}</span>
               </button>)}
         <button type="button" id="btn-tl-skip" className="btn-ghost" onClick={() => dispatch({ type: 'skip_pigs' })}>Bỏ qua</button>
       </>;
     }
-    const interrupt = gs.gameId === 'tienlen' && !isMyTurn && findFourPairsInterrupt(gs, viewer);
-    const canPlay = isMyTurn || (gs.gameId === 'tienlen' && selected.length === 8 &&
-      canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id)))));
+    const interrupt = gs.gameId === 'tienlen' && !isMyTurn && !selected.length && findFourPairsInterrupt(gs, viewer);
+    const sortLabel = bySuit ? 'Xếp theo số' : 'Xếp theo chất';
     const catching = gs.gameId === 'sam' && gs.samCaller != null && gs.samCaller !== viewer.seat;
-    if (interrupt && !selected.length) {
+    if (interrupt) {
       return <button type="button" className="btn-gold" onClick={() =>
         dispatch({ type: 'play', cardIds: interrupt.cards.map(c => c.id) })}>Chặt ngay · 4 đôi thông</button>;
     }
     return <>
-      <button type="button" className="btn-gold" id="btn-tl-play" onClick={() => dispatch({ type: 'play', cardIds: selected })} disabled={!canPlay || selected.length === 0}>
-        <span className="lbl-full">{catching ? 'Bắt Sâm' : 'Đánh bài'} ({selected.length})</span>
-        <span className="lbl-short">{catching ? 'Bắt Sâm' : 'Đánh'} ({selected.length})</span>
+      <button type="button" className="btn-gold" id="btn-tl-play" onClick={() => dispatch({ type: 'play', cardIds: selected })}
+        disabled={controls.blockedByPig || !selected.length || (!isMyTurn && !canInterrupt)}>
+        <span>{controls.blockedByPig ? 'Cấm về heo' : catching ? 'Bắt Sâm' : 'Đánh'}{!controls.blockedByPig && selected.length > 1 && ` (${selected.length})`}</span>
       </button>
-      <button type="button" className="btn-ghost" id="btn-tl-pass" title="Bỏ lượt" onClick={() => dispatch({ type: 'pass' })} disabled={!isMyTurn || !gs.lastCombo}>Nhường nha</button>
-      <button type="button" className="btn-emerald" id="btn-tl-hint" onClick={controls.hint} disabled={!isMyTurn}>Gợi ý</button>
-      <button type="button" className="btn-ghost" id="btn-tl-sort" onClick={controls.sort}>
-        <span className="lbl-full">{bySuit ? 'Xếp theo số' : 'Xếp theo chất'}</span>
-        <span className="lbl-short">{bySuit ? 'Xếp số' : 'Xếp chất'}</span>
-      </button>
+      {gs.lastCombo && <button type="button" className="btn-ghost" id="btn-tl-pass" onClick={() => dispatch({ type: 'pass' })} disabled={!isMyTurn}>Bỏ lượt</button>}
+      <button type="button" className="btn-emerald" id="btn-tl-hint" aria-label="Gợi ý" title="Gợi ý" onClick={controls.hint} disabled={!isMyTurn}><TableIcon name="hint" /></button>
+      <button type="button" className="btn-ghost" id="btn-tl-sort" aria-label={sortLabel} title={sortLabel} onClick={controls.sort}><TableIcon name="sort" /></button>
     </>;
   }
 
@@ -111,16 +105,17 @@ export function ActionBar({ frame, controls, replay }: {
     const { canDraw, canEat, canDiscard } = selectPhomActions(gs, viewer, selected.length);
     const chot = gs.gameId === 'tala' && gs.lastDiscard && gs.players[gs.lastDiscard.fromIndex].discardCount === 4;
     const lay = gs.gameId === 'tala' && viewer.discardCount === 3;
-    return <>
-      <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })} disabled={!canEat}>
-        {chot ? 'Lụm chốt' : 'Lụm'}{gs.phomProgressive && canEat ? ` ×${(viewer.eaten?.length ?? 0) + 1}` : ''}
-      </button>
-      <button type="button" className="btn-ghost" id="btn-phom-draw" title="Bốc nọc" onClick={() => dispatch({ type: 'draw' })} disabled={!canDraw}>Bốc hên</button>
-      <button type="button" className="btn-gold" id="btn-phom-discard" onClick={() => dispatch({ type: 'discard', cardId: selected[0] })} disabled={!canDiscard}>
-        <span className="lbl-full">{lay ? 'Đánh chốt và hạ' : 'Đánh lá đã chọn'}</span>
-        <span className="lbl-short">{lay ? 'Đánh chốt' : 'Đánh bài'}</span>
-      </button>
-    </>;
+    if (!isMyTurn) return null;
+    const fish = gs.fishCard && gs.lastDiscard?.card.r === gs.fishCard.r;
+    const units = fish ? 3 : gs.phomProgressive ? (viewer.eaten?.length ?? 0) + 1 : 1;
+    return canDraw ? <>
+      {canEat && <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })}>
+        {chot ? 'Ăn chốt' : 'Ăn'}{units > 1 && ` ×${units}`}
+      </button>}
+      <button type="button" className="btn-ghost" id="btn-phom-draw" onClick={() => dispatch({ type: 'draw' })}>Bốc nọc</button>
+    </> : <button type="button" className="btn-gold" id="btn-phom-discard" onClick={() => dispatch({ type: 'discard', cardId: selected[0] })} disabled={!canDiscard}>
+      {lay ? 'Đánh chốt và hạ' : 'Đánh bài'}
+    </button>;
   }
 
   if (gs.gameId === 'binh') {
@@ -138,7 +133,7 @@ export function ActionBar({ frame, controls, replay }: {
   if (gs.gameId === 'cao') {
     return <>
       <span className="action-hint-mobile-hide" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Chạm từng lá úp để nặn bài</span>
-      <button type="button" className="btn-gold" id="btn-cao-reveal" title="Lật hết" onClick={controls.revealAll} disabled={viewer.done || controls.revealing}>Lật hết, chơi luôn!</button>
+      <button type="button" className="btn-gold" id="btn-cao-reveal" title="Lật hết" onClick={controls.revealAll} disabled={viewer.done || controls.revealing}>Lật hết</button>
     </>;
   }
 

@@ -83,7 +83,7 @@ export function createSamState(players: Player[], options: GameOptions): SamStat
   const state: SamState = {
     gameId: 'sam', phase: 'declaring', players: seats, currentTurn: opener.seat, opener: opener.seat,
     betAmount: options.betAmount ?? GAME_META.sam.defaultBet, samInstantWin: options.samInstantWin ?? true,
-    samCaller: null, lastCombo: null, lastPlayerIndex: null, playedCards: [], settlements: [],
+    samCaller: null, lastCombo: null, lastPlayerIndex: null, trickHistory: [], playedCards: [], settlements: [],
     log: `${opener.name} có báo Sâm không?`, results: null,
   };
   if (state.samInstantWin) {
@@ -186,6 +186,7 @@ function advanceSam(state: SamState, oldCombo: TienLenCombo | null, previousHand
     if (state.samCaller === next && !following.hand.length) return finishSam(state, next, 'success');
     state.lastCombo = null;
     state.lastPlayerIndex = null;
+    state.trickHistory = [];
     for (const p of players) {
       p.passed = false;
       p.statusText = p.hand.length === 1 ? 'Còn 1 lá' : '';
@@ -229,6 +230,7 @@ export function applySamAction(state: SamState, playerId: string, action: Player
   player.hand = remaining;
   state.playedCards.push(...removed);
   state.lastCombo = combo;
+  state.trickHistory = [...(state.trickHistory ?? []).slice(-1), { playerId: player.id, playerName: player.name, combo }];
   state.lastPlayerIndex = seat;
   player.statusText = remaining.length === 1 ? 'Còn 1 lá' : '';
   state.log = `${player.name} đánh ${combo.label}.`;

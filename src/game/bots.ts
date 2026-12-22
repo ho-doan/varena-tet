@@ -92,7 +92,7 @@ function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen'][
     const interrupt = findFourPairsInterrupt(state, player);
     if (interrupt) return { type: 'play', cardIds: interrupt.cards.map(c => c.id) };
   }
-  const plays = findValidTienLenPlays(player.hand, state.lastCombo, state.mustIncludeCardId);
+  const plays = findValidTienLenPlays(player.hand, state.lastCombo, state.mustIncludeCardId, state.tienLenRules);
   if (plays.length === 0) return { type: 'pass' };
 
   // Prefer finishing immediately

@@ -9,12 +9,12 @@ export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute()
   const [dialog, setDialog] = useState<'Luật chơi' | 'Lịch sử' | null>(null);
 
   return <>
-    <header className="topbar">
-      <div className="brand" id="nav-home">
+    <header className="topbar sticky top-0 z-40 flex h-14 items-center justify-between gap-1 px-2.5 sm:h-16 sm:gap-6 sm:px-[clamp(1rem,3vw,2.4rem)]">
+      <div className="brand inline-flex shrink-0 items-center gap-1.5 text-lg whitespace-nowrap sm:gap-2 sm:text-[1.4rem]" id="nav-home">
         <span className="brand-blossom" aria-hidden="true">❀</span>
         <span>Tết Tụ Tập</span>
       </div>
-      <div className="topbar-actions">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 max-sm:[&>.icon-btn]:size-[2.1rem]!">
         <button type="button" className="icon-btn" aria-label="Luật chơi" title="Luật chơi" aria-haspopup="dialog"
           onClick={() => setDialog('Luật chơi')}>
           <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" aria-hidden="true">

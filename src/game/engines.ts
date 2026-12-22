@@ -143,6 +143,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     }),
     ...((state.gameId === 'phom' || state.gameId === 'tala') && {
       phomProgressive: state.phomProgressive,
+      previousDiscard: state.previousDiscard,
       ...(state.fishCard && { fishCard: state.fishCard }),
     }),
     ...(state.gameId === 'cate' && {

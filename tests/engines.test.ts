@@ -5,7 +5,7 @@
 
 import { SUITS, RANKS, createDeck, type Card } from '../src/game/cards.ts';
 import { isPlayerAction, isViewer, type GameState, type GameStates } from '../src/game/gameTypes.ts';
-import { getOpponentDisplayCards, mapOpponentSeats } from '../src/game/table/seats.ts';
+import { getOpponentDisplayCards, mapOpponentSeats, seatPoint } from '../src/game/table/seats.ts';
 import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
@@ -34,6 +34,7 @@ import {
   evaluateXiDachHand,
 } from '../src/game/engines.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
+import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import { cateInstantWin } from '../src/game/engines/cate.ts';
 import { canBeatSam, classifySam, samInstantHand, samPlays, suggestSam } from '../src/game/engines/sam.ts';
 
@@ -76,6 +77,61 @@ function tienLenDeal(hands: string[], rules: Partial<TienLenRules> = {}) {
   game.khapCounts = game.players.map(p => countKhap(p.hand));
   return game;
 }
+
+test('Tiến Lên: optional last-pig ban covers a single, a set, a queue, hints, bots and timeouts', () => {
+  assert.equal(normalizeTienLenRules().forbidLastPig, false);
+  for (const hand of ['2S', '2S 2H', '2C 2H 2D', '2S 2C 2D 2H']) {
+    const play = { type: 'play', cardIds: cards(...hand.split(' ')).map(c => c.id) } as const;
+    const on = tienLenDeal([hand, '5C'], { forbidLastPig: true });
+    const before = structuredClone(on);
+    assert.equal(applyAction(on, 'p0', play).ok, false);
+    assert.deepEqual(on, before);
+    assert.ok(applyAction(tienLenDeal([hand, '5C']), 'p0', play).ok);
+  }
+  const g = tienLenDeal(['9S 9C 2H', '4S 2D'], { forbidLastPig: true });
+  assert.equal(queueCards(g, 'p1', ['4S']), false);
+  assert.ok(queueCards(g, 'p1', ['2D']));
+  assert.ok(queueCards(g, 'p1', []));
+  assert.equal(applyAction(g, 'p0', { type: 'play', cardIds: ['9S', '9C'] }).ok, false);
+  const plays = findValidTienLenPlays(g.players[0].hand, null, null, g.tienLenRules);
+  assert.ok(plays.length && plays.every(play => play.length === 1));
+  g.players[0].hand = cards('9S', '2H');
+  assert.deepEqual(chooseBotAction(g, 'p0'), { type: 'play', cardIds: ['2H'] });
+  startTurn(g, 0);
+  assert.deepEqual(expireTurn(g, undefined, 15000), ['p0']);
+  assert.deepEqual(g.players[0].hand, cards('9S'));
+  assert.ok(playTurn(g, 'p1', { type: 'pass' }).ok);
+  assert.ok(playTurn(g, 'p0', { type: 'play', cardIds: ['9S'] }).ok);
+  assert.equal(g.phase, 'gameover');
+});
+
+test('Tiến Lên: manual catches give the person a full 15 seconds before bots and keep hands hidden', () => {
+  const g = tienLenDeal(['3C', '4C', '2H'], { catchPigs: true });
+  g.players[0].isBot = true;
+  g.players[1].isBot = false;
+  startTurn(g, 0);
+  assert.ok(playTurn(g, 'p0', { type: 'play', cardIds: ['3C'] }, 1000).ok);
+  assert.ok(playTurn(g, 'p1', { type: 'play', cardIds: ['4C'] }, 6000).ok);
+  assert.equal(g.phase, 'catching');
+  assert.equal(g.currentTurn, 1);
+  assert.equal(g.turnEndsAt, 21000);
+  assert.deepEqual(expireTurn(g, undefined, 20999), []);
+  assert.ok(!g.results);
+  assert.deepEqual(sanitizeStateForPlayer(g, 'p1').players[2].hand, [{ hidden: true }]);
+  const expired = structuredClone(g);
+  assert.deepEqual(expireTurn(expired, undefined, 21000), ['p1']);
+  assert.equal(expired.currentTurn, 0);
+  assert.equal(expired.turnEndsAt, 36000);
+  assert.ok(playTurn(g, 'p1', { type: 'catch_pigs', targetId: 'p2' }, 20999).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.equal(g.players[1].delta, 200);
+  assertZeroSum(g);
+
+  const off = tienLenDeal(['3C', '2H']);
+  assert.equal(off.tienLenRules.catchPigs, false);
+  assert.ok(playTurn(off, 'p0', { type: 'play', cardIds: ['3C'] }).ok);
+  assert.equal(off.phase, 'gameover');
+});
 
 test('Tiến Lên: the same six pairs win instantly only when allowed', t => {
   let seed = 27;
@@ -1249,6 +1305,24 @@ test('Bet controls use the current street for To and the total bet for Lieng', (
   to.players[0].roundBet = 50;
   assert.equal(selectBet(to, to.players[0], 0).callCost, 200);
   assert.equal(selectBet(lieng, lieng.players[0], 0).callCost, 150);
+});
+
+test('Seats run clockwise from the viewer at every table size', () => {
+  for (let count = 2; count <= 9; count++) {
+    const game = createGameState('poker', makePlayers(count));
+    for (const viewer of game.players) {
+      const seats = mapOpponentSeats(game.players, viewer.seat);
+      assert.deepEqual(seats.map(s => s.player.seat),
+        Array.from({ length: count - 1 }, (_, i) => (viewer.seat + i + 1) % count));
+      if (count <= 6) assert.equal(seats[0].anchor, count === 2 ? 'top' : count === 3 ? 'left-high' : count === 6 ? 'left-low' : 'left');
+      for (const [i, { player }] of seats.entries()) {
+        const point = seatPoint(player.seat - viewer.seat, count);
+        const angle = Math.atan2(50 - parseFloat(point.left), parseFloat(point.top) - 50);
+        const expected = 2 * Math.PI * (i + 1) / count;
+        assert.ok(Math.abs(Math.sin(angle - expected)) < .001 && Math.cos(angle - expected) > 0);
+      }
+    }
+  }
 });
 
 test('Table never renders the local opponent hole card before showdown', () => {

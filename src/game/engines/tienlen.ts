@@ -3,7 +3,7 @@
  */
 
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo } from '../gameTypes.ts';
-import { countKhap, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
+import { blocksLastPig, countKhap, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
 import type { Card, Rank } from '../cards.ts';
 import {
   createDeck,
@@ -143,7 +143,7 @@ export function canInterruptTienLen(state: TableState, seat: number, combo: Tien
 
 export function findFourPairsInterrupt(state: TableState, player: { seat: number; hand: Card[] }) {
   if (!state.lastCombo || player.hand.length < 8 || state.lastPlayerIndex === player.seat) return;
-  return findValidTienLenPlays(player.hand, state.lastCombo).find(combo => canInterruptTienLen(state, player.seat, combo));
+  return findValidTienLenPlays(player.hand, state.lastCombo, null, state.tienLenRules).find(combo => canInterruptTienLen(state, player.seat, combo));
 }
 
 function calcTienLenThoiPenalty(hand: Card[], rules: TienLenRules) {
@@ -186,7 +186,7 @@ function calcTienLenThoiPenalty(hand: Card[], rules: TienLenRules) {
   return { mult, labels };
 }
 
-export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | null, mustIncludeCardId: string | null = null) {
+export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | null, mustIncludeCardId: string | null = null, rules?: TienLenRules) {
   const sorted = sortCardsTienLen(hand);
   const results: TienLenCombo[] = [];
   const seen = new Set<string>();
@@ -195,7 +195,7 @@ export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | nu
     const combo = classifyTienLenCombo(cards);
     if (!combo) return;
     if (mustIncludeCardId && !combo.cards.some((c) => c.id === mustIncludeCardId)) return;
-    if (!canBeatTienLen(combo, lastCombo)) return;
+    if (!canBeatTienLen(combo, lastCombo) || blocksLastPig(hand, cards, rules)) return;
     const key = combo.cards.map((c) => c.id).join(',');
     if (seen.has(key)) return;
     seen.add(key);
@@ -386,7 +386,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     if (!state.lastCombo || state.lastPlayerIndex === null) return { ok: false, error: 'Bạn đang giữ cái, phải đánh ít nhất 1 lá.' };
     // Only an untouched player can be liable for declining a block in a two-cóng finish.
     if (state.players.length === 4 && !state.finishOrder.length && player.hand.length === 13 &&
-        findValidTienLenPlays(player.hand, state.lastCombo).length) {
+        findValidTienLenPlays(player.hand, state.lastCombo, null, state.tienLenRules).length) {
       state.skippedBlocker = idx;
     }
     state.bombEvent = null;
@@ -426,6 +426,9 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     const combo = classifyTienLenCombo(removed);
     if (!combo) return { ok: false, error: 'Tổ hợp bài không hợp lệ.' };
+    if (blocksLastPig(player.hand, removed, state.tienLenRules)) {
+      return { ok: false, error: 'Bàn này cấm để heo cuối.' };
+    }
     if (idx !== state.currentTurn && !canInterruptTienLen(state, idx, combo)) {
       return { ok: false, error: 'Ngoài lượt chỉ được chặt bằng 4 đôi thông.' };
     }
@@ -567,8 +570,11 @@ function startSettlement(state: Match): ActionResult {
 function advanceReview(state: Match): ActionResult {
   if (!state.pigQueue.length && state.phase !== 'catching' && state.tienLenRules.catchPigs) {
     state.phase = 'catching';
+    // Give people their full turn before a bot can claim the last available target.
+    // Stable sorting preserves finish order among people and among bots.
     state.pigQueue = state.finishOrder.map(id => findPlayerIndex(state, id))
-      .filter(i => !state.congSeats?.includes(i));
+      .filter(i => !state.congSeats?.includes(i))
+      .sort((a, b) => Number(state.players[a].isBot) - Number(state.players[b].isBot));
   }
   if (state.phase === 'catching') {
     state.pigQueue = state.pigQueue.filter(i => state.pigTargets.some(id => id !== state.players[i].id));

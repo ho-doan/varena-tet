@@ -49,8 +49,6 @@ Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn đ�
 
 ### Đồng hồ và chọn trước
 
-**Lụm** là ăn bài, **Bốc hên** là bốc nọc và **Nhường nha** là bỏ lượt.
-
 Mỗi lượt có **15 giây**, kể cả các thao tác liên tiếp trong lượt. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
 
 Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt. Người khác không thấy lựa chọn này. Có thể đổi hoặc **Hủy chọn** khi đang chờ. Đến lượt, game tự đánh nếu còn hợp lệ. Nếu không, lựa chọn bị xóa và người chơi có đủ 15 giây để đi bài. Phỏm và Tá Lả không cho chọn trước.
@@ -109,9 +107,10 @@ Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn r�
 | Cho phép tới trắng | Bật | Tắt thì mọi tay bài, kể cả 6 đôi, đều phải đánh tiếp. |
 | Tới 3 bích | Tắt | Được giữ 3♠ khi mở ván. Chỉ người **về nhất bằng lá 3♠ đánh lẻ** được thêm 1B từ mỗi đối thủ. Đôi hay bộ chứa 3♠ không được thưởng. |
 | Chặt đôi heo chồng | Tắt | Đôi heo lớn đè đôi heo nhỏ được 2B cố định như tứ quý. |
+| Cấm về heo | Tắt | Phải đánh heo trước bộ cuối. Ví dụ còn đôi 9 và một heo thì không được đánh hết đôi 9 để lại heo. Luật áp dụng cả khi chọn trước, gợi ý, bot chơi hoặc hết giờ. |
 | Tính khạp | Tắt | So số khạp ngay khi chia, tính riêng với thứ hạng. |
 | Thúi heo (tự khai) | Tắt | Người còn heo tự khai và trả tiền cho người về nhất. |
-| Bắt thúi heo | Tắt | Bắt đúng thu tiền heo, bắt sai đền người bị bắt 1B. |
+| Bắt thúi heo | Tắt | Khi còn đối thủ chưa khai và đủ điều kiện, mỗi người có 15 giây để bắt hoặc bỏ qua. Người thật được ưu tiên trước bot, trong từng nhóm theo thứ tự về. Hết giờ tự bỏ qua. Bắt đúng thu tiền heo, bắt sai đền người bị bắt 1B. |
 | Giá heo thúi | Theo màu | Theo màu thì đen 1B, đỏ 2B. Theo chất thì 2♠ 1B, 2♣ 2B, 2♦ 3B, 2♥ 4B. Cộng theo từng lá. |
 
 ### Cóng và đền

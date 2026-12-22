@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import { isCard, type PlayerAction, type TableState, type Viewer } from '../../game/gameTypes';
 import { formatChips } from '../../game/components/utils';
-import { RANK_LABEL, formatCardText } from '../../game/cards';
+import { RANK_LABEL, formatCardText, type Card } from '../../game/cards';
 import { cateHigh } from '../../game/engines/cate';
 import { SAM_UNITS } from '../../game/engines/sam';
 import { selectPhomActions } from '../../game/table/selectors';
@@ -15,34 +16,46 @@ interface Props {
   dispatch?: (action: PlayerAction) => void;
 }
 
+function PlayedCards({ cards, previous = false }: { cards: Card[]; previous?: boolean }) {
+  // Leave at least 31% of each card visible. On long runs shrink the entire row to fit.
+  const gaps = cards.length - 1;
+  const sizing = {
+    '--face': `min(4.5rem, 9dvh, (100cqi - 1rem) / ${1 + .31 * gaps})`,
+    '--step': `min(.64 * var(--face), (100cqi - 1rem - var(--face)) / ${Math.max(1, gaps)})`,
+  } as CSSProperties;
+  return <div className={`relative isolate grid auto-cols-(--step) grid-flow-col pr-[calc(var(--face)-var(--step))] ${
+    previous ? 'trick-previous mr-3 mb-[calc(-0.8*var(--face))] opacity-80' : 'trick-current'}`}
+    role="group" aria-label={previous ? 'Bộ trước' : 'Bộ vừa đánh'}
+    style={sizing} data-len={cards.length}>
+    {!previous && <span className="trick-ripple" aria-hidden="true" />}
+    {cards.map((card, i) => <CardFace key={card.id} card={card} zIndex={i + 1} extraClass="w-(--face)! h-[calc(1.4167*var(--face))]!"
+      delay={previous ? undefined : i * 32} tilt={previous ? 0 : (i - (cards.length - 1) / 2) * (cards.length >= 6 ? .5 : 2)} />)}
+  </div>;
+}
+
 function CenterStage({ game, viewer, dispatch }: Props) {
   const potEffects = usePotEffects();
   if (game.gameId === 'sam' && game.phase === 'declaring') {
-    return <div className="sam-call" role="status">
-      <strong>Báo Sâm</strong>
-      <span>Đánh hết bài mà không bị chặn để nhận {SAM_UNITS} cược mỗi nhà.</span>
-      <span>Bị bắt phải đền {SAM_UNITS * (game.players.length - 1)} cược cho người bắt.</span>
+    return <div className="grid max-w-80 gap-1 text-center text-sm" role="status">
+      <strong className="text-(--brass-bright)">Báo Sâm</strong>
+      <span>Thắng +{SAM_UNITS} cược mỗi nhà · Bị bắt −{SAM_UNITS * (game.players.length - 1)} cược</span>
     </div>;
   }
   if (game.gameId === 'tienlen' || game.gameId === 'sam') {
     if (game.phase === 'catching' || game.phase === 'declaring') {
-      return <div className="center-cards" role="status" style={{ textAlign: 'center' }}>
-        {game.phase === 'declaring' ? 'Tự khai thúi heo' : `Bắt thúi heo · Bắt sai đền ${formatChips(game.betAmount)} chip`}
+      const mine = game.currentTurn === viewer?.seat;
+      return <div className="grid justify-items-center gap-1 text-center" role="status">
+        <strong className="text-(--brass-bright)">{mine ? (game.phase === 'declaring' ? 'Khai thúi heo' : 'Bắt thúi heo') : game.log}</strong>
+        {mine && game.phase === 'catching' && <small>Bắt sai đền {formatChips(game.betAmount)} lộc</small>}
       </div>;
     }
-    const cards = game.lastCombo?.cards ?? [];
-    const len = cards.length;
-    return (
-      <div className={`center-cards ${len >= 6 ? 'is-long' : ''}`} data-len={len} key={cards.map(c => c.id).join(',')}>
-        {len ? <span className="trick-ripple" aria-hidden="true" /> : (
-          <div style={{ fontSize: 13.5, color: 'rgba(255,244,218,0.72)' }}>Bàn trống — đánh tổ hợp mới</div>
-        )}
-        {cards.map((card, i) => (
-          <CardFace key={card.id} card={card} delay={i * 32} zIndex={i + 1}
-            tilt={(i - (len - 1) / 2) * (len >= 6 ? 1.4 : 3.2)} />
-        ))}
-      </div>
-    );
+    if (!game.lastCombo) return null;
+    const previous = game.trickHistory?.at(-2);
+    const cards = game.lastCombo.cards;
+    return <div className="@container grid w-full justify-items-center">
+      {previous && <PlayedCards cards={previous.combo.cards} previous />}
+      <PlayedCards cards={cards} key={cards.map(c => c.id).join(',')} />
+    </div>;
   }
 
   if (game.gameId === 'cate') {
@@ -54,15 +67,16 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     const instruction = high ? `${game.players[high.seat].name} · ${formatCardText(high.card)}`
       : game.phase === 'gameover' ? 'Thắng trắng' : round === 1 ? 'Giành tùng' : `${game.players[game.currentTurn].name} mở vòng`;
     return <>
-      <div className="cate-round" id="cate-round">{phase} · {instruction}</div>
-      <div className="center-cards cate-cards" key={round}>
-        {!trick.length && game.phase !== 'gameover' && <span>{game.currentTurn === viewer?.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
+      <div className="cate-round max-lg:landscape:py-0! max-lg:landscape:text-xs!" id="cate-round">{phase} · {instruction}</div>
+      <div className="center-cards cate-cards max-lg:landscape:min-h-0! max-lg:landscape:p-0!
+        max-lg:landscape:[&>.card]:w-[9dvh]! max-lg:landscape:[&>.card]:h-[12.75dvh]! max-lg:landscape:[&>.card+.card]:-ml-[3dvh]!" key={round}>
+        {!trick.length && game.phase !== 'gameover' && <span className="landscape:max-lg:sr-only">{game.currentTurn === viewer?.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
         {trick.map(({ seat, card, down }) => down || !isCard(card)
           ? <CardBack key={seat} />
           : <CardFace key={seat} card={card} extraClass={seat === high?.seat ? 'cate-high' : ''} delay={0} tilt={0} />)}
       </div>
       {!!high && game.phase === 'playing' && game.currentTurn === viewer?.seat &&
-        <span className="cate-hint">Đè bằng lá lớn hơn cùng chất hoặc úp bài</span>}
+        <span className="cate-hint landscape:max-lg:sr-only">Đè bằng lá lớn hơn cùng chất hoặc úp bài</span>}
     </>;
   }
 
@@ -70,11 +84,14 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     const { canDraw, canEat } = viewer ? selectPhomActions(game, viewer, 0) : { canDraw: false, canEat: false };
     const discard = game.lastDiscard;
     return (
-      <div className="phom-center">
+      <div className={`phom-center flex flex-wrap items-center justify-center text-(--ink-secondary) text-xs
+        [&_.card-md]:w-[min(4.5rem,9dvh)]! [&_.card-md]:h-[min(6.375rem,12.75dvh)]!
+        max-md:text-[.6875rem] [&>.phom-pile]:grid [&>.phom-pile]:justify-items-center [&>.phom-pile]:gap-[min(.25rem,.5dvh)]
+        ${game.fishCard ? 'gap-[clamp(.5rem,2vw,1.375rem)] landscape:gap-x-5' : 'gap-5 lg:gap-8'}`}>
         {game.fishCard && (
           <div className="phom-pile phom-fish" title="Tính cá theo hạng, không phân biệt chất">
             <CardFace id="phom-fish-card" card={game.fishCard} size="sm" />
-            <strong>Cá {RANK_LABEL[game.fishCard.r]}</strong>
+            <strong className="text-(--brass-bright)">Cá {RANK_LABEL[game.fishCard.r]}</strong>
           </div>
         )}
         <div className="phom-pile">
@@ -84,14 +101,16 @@ function CenterStage({ game, viewer, dispatch }: Props) {
           <span id="phom-stock-label">Nọc ({game.stockCount ?? game.stock?.length ?? 0} lá)</span>
         </div>
         <div className="phom-pile">
-          <div id="phom-discard-slot">
+          <div id="phom-discard-slot" className="relative isolate">
+            {discard && game.previousDiscard && <CardFace card={game.previousDiscard}
+              extraClass="previous-discard pointer-events-none absolute! inset-0 -z-10 -translate-x-1/4 -translate-y-[38%] -rotate-6 opacity-80 landscape:-translate-x-[44%] landscape:translate-y-0" />}
             {discard
-              ? <CardFace card={discard.card} id="center-eat-card" selected={canEat}
+              ? <CardFace card={discard.card} id="center-eat-card"
                   onClick={canEat ? () => dispatch?.({ type: 'eat' }) : undefined}
-                  extraClass={canEat ? 'is-eatable-pulse' : ''} badge={canEat ? 'Lụm nè!' : ''} />
-              : <div className="card card-md" style={{ opacity: 0.28, background: 'rgba(0,0,0,0.2)', border: '1px dashed var(--brass)' }} />}
+                  extraClass={canEat ? 'is-eatable-pulse' : ''} />
+              : <div className="card card-md border border-dashed border-(--brass) bg-black/20 opacity-30" />}
           </div>
-          <span id="phom-discard-label">{discard ? `Rác của ${game.players[discard.fromIndex].name}` : 'Lá vừa đánh'}</span>
+          <span id="phom-discard-label">{discard ? game.players[discard.fromIndex].name : 'Rác'}</span>
         </div>
       </div>
     );
@@ -102,31 +121,40 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     : game.gameId === 'xidach' ? `Cược bàn ${formatChips(game.betAmount)}` : formatChips(game.pot ?? 0);
   const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
     : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
+  const potDisplay = <div ref={potEffects.ref} className={`pot-display tabular-nums ${potEffects.bump ? 'is-bump' : ''}
+    ${game.gameId === 'poker' ? 'max-lg:gap-1! max-lg:px-1! max-lg:py-0! max-lg:text-xs!' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>;
+  if (game.gameId === 'poker') return <>
+    <div className="flex items-center justify-center gap-1 text-center sm:gap-3">
+      <strong className="poker-street text-xs text-(--brass-bright) sm:text-sm">{POKER_STREETS[game.street!]} · {formatChips(game.currentBet ?? 0)}</strong>
+      {potDisplay}
+    </div>
+    <div id="poker-board" aria-label="Bài chung" className="@container flex w-full justify-center gap-[1.5%] [&>.card]:aspect-5/7 [&>.card]:h-auto! [&>.card]:w-[min(18.8cqi,10dvh,4.8rem)]! max-sm:[&_.card-pips]:hidden max-sm:[&_.card-corner-tl]:top-0.5! max-sm:[&_.card-corner-tl]:left-0.5! max-sm:[&_.card-corner-br]:hidden">
+      {Array.from({ length: 5 }, (_, i) => game.board?.[i]
+        ? <CardFace key={game.board[i].id} card={game.board[i]} delay={i < 3 ? i * 60 : 0} />
+        : <span className="card card-sm poker-slot" key={i} aria-hidden="true" />)}
+    </div>
+  </>;
   return <>
-    {game.gameId === 'poker' && <>
-      <strong className="poker-street">{POKER_STREETS[game.street!]} · Mức cược {formatChips(game.currentBet ?? 0)}</strong>
-      <div id="poker-board" aria-label="Bài chung">
-        {Array.from({ length: 5 }, (_, i) => game.board?.[i]
-          ? <CardFace key={game.board[i].id} card={game.board[i]} delay={i < 3 ? i * 60 : 0} />
-          : <span className="card card-sm poker-slot" key={i} aria-hidden="true" />)}
-      </div>
-    </>}
-    <div ref={potEffects.ref} className={`pot-display tabular-nums${potEffects.bump ? ' is-bump' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>
+    {potDisplay}
     {detail && <div id="center-pot-sub" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{detail}</div>}
   </>;
 }
 
 export function CenterArena(props: Props) {
   const { game } = props;
-  const log = !props.viewer && game.gameId === 'cao' ? 'Đang chờ người chơi lật bài' :
+  const reviewing = game.gameId === 'tienlen' && (game.phase === 'declaring' || game.phase === 'catching');
+  const hasVisiblePlay = game.phase === 'playing' && (game.lastCombo || game.lastDiscard);
+  const log = reviewing ? '' : !props.viewer && game.gameId === 'cao' ? 'Đang chờ người chơi lật bài' :
     !props.viewer && game.gameId === 'binh' ? 'Đang chờ người chơi xếp bài' : game.log;
   return (
-    <div className="center-arena" id="table-center">
-      <div className="center-stage" id="center-stage"><CenterStage {...props} /></div>
+    <div className={`center-arena relative z-2 flex min-h-0 flex-auto flex-col items-center justify-center gap-2 ${game.gameId === 'poker' && props.viewer
+      ? 'w-[44%]! max-sm:w-[40%]! max-w-[28rem] px-0! max-lg:gap-1! max-lg:[&_.center-stage]:gap-1!' : 'w-full'}`} id="table-center">
+      <div className="center-stage flex w-full flex-col items-center justify-center gap-2 empty:hidden" id="center-stage"><CenterStage {...props} /></div>
       {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
         <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
-      <p className="center-banner" id="center-log-banner" hidden={!log}>{log}</p>
+      {log && log !== game.bombEvent && <p className={`center-banner ${game.gameId === 'poker' ? 'max-lg:sr-only' : hasVisiblePlay || game.gameId === 'cate'
+        ? 'landscape:max-lg:sr-only' : ''}`} id="center-log-banner">{log}</p>}
     </div>
   );
 }

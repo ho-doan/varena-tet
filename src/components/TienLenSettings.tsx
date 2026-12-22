@@ -4,10 +4,11 @@ import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienle
 const options = [
   ['allowInstantWin', 'Cho phép tới trắng', 'Tứ quý heo, sảnh rồng, 5 đôi thông hoặc 6 đôi.'],
   ['threeSpades', 'Tới 3 bích', 'Được giữ 3♠ khi mở ván. Về nhất bằng 3♠ lẻ ăn thêm 1 cược mỗi người.'],
+  ['forbidLastPig', 'Cấm về heo', 'Phải đánh hết heo trước khi đánh lá hoặc bộ cuối.'],
   ['doublePigChop', 'Chặt đôi heo chồng', 'Đôi heo lớn đè đôi heo nhỏ ăn 2 cược như tứ quý.'],
   ['countKhap', 'Tính khạp', 'Sám tính 1, tứ quý tính 2. Người nhiều nhất ăn chênh lệch từng nhà, 1 cược mỗi khạp.'],
   ['declarePigs', 'Thúi heo (tự khai)', 'Khai heo còn trên tay và trả tiền cho người nhất.'],
-  ['catchPigs', 'Bắt thúi heo', 'Bắt đúng ăn tiền heo chưa khai. Bắt sai đền người bị bắt 1 cược.'],
+  ['catchPigs', 'Bắt thúi heo', 'Người chơi bắt trước bot, mỗi lượt 15 giây. Bắt sai đền 1 cược.'],
 ] as const;
 
 interface Props {
@@ -19,10 +20,9 @@ interface Props {
 export function TienLenSettings({ rules, onSave, onClose }: Props) {
   const [draft, setDraft] = useState(rules);
   const current = onSave ? draft : rules;
-  return <section className="tl-settings" aria-label="Luật Tiến Lên">
-    <p className="panel-sub">4 đôi thông được chặt ngoài lượt. Người thắng mở ván sau. Cóng ×3, đền hai nhà cóng ×5.</p>
-    <fieldset disabled={!onSave}>
-      <label className="form-label">Cách tính tiền
+  return <section className="w-full min-w-0 text-left whitespace-normal text-(--ink-primary) scheme-dark" aria-label="Luật Tiến Lên">
+    <fieldset disabled={!onSave} className="m-0 grid min-w-0 gap-x-6 border-0 p-0 min-[800px]:grid-cols-2 [&_small]:block [&_small]:text-xs [&_small]:text-(--ink-secondary)">
+      <label className="form-label col-span-full my-2">Cách tính tiền
         <select className="form-select" value={current.payout}
           onChange={e => setDraft({ ...draft, payout: e.target.value as TienLenRules['payout'] })}>
           <option value="rank">Theo thứ hạng</option>
@@ -31,26 +31,26 @@ export function TienLenSettings({ rules, onSave, onClose }: Props) {
         </select>
       </label>
       {options.map(([key, title, hint]) => (
-        <label className="tl-option" key={key}>
-          <input type="checkbox" checked={current[key]} aria-label={title}
+        <label className="flex cursor-pointer items-start gap-2.5 border-0 border-b border-solid border-(--border-subtle) py-2 text-sm" key={key}>
+          <input className="mx-0 my-0.5 size-4.5 shrink-0 accent-(--brass)" type="checkbox" checked={current[key]} aria-label={title}
             onChange={e => setDraft({ ...draft, [key]: e.target.checked })} />
-          <span><strong>{title}</strong><small>{hint}</small></span>
+          <span title={hint}><strong>{title}</strong>{current[key] && <small>{hint}</small>}</span>
         </label>
       ))}
-      <label className="form-label">Giá heo thúi
+      <label className="form-label col-span-full my-2">Giá heo thúi
         <select className="form-select" value={current.pigScoring}
           onChange={e => setDraft({ ...draft, pigScoring: e.target.value === 'suit' ? 'suit' : 'color' })}>
           <option value="color">Theo màu · đen 1, đỏ 2 cược</option>
           <option value="suit">Theo chất · ♠ 1, ♣ 2, ♦ 3, ♥ 4 cược</option>
         </select>
       </label>
-      <small>{!current.declarePigs && !current.catchPigs
+      <small className="col-span-full">{!current.declarePigs && !current.catchPigs
         ? 'Game tự tính thúi heo khi tắt cả tự khai và bắt.'
         : 'Kiểm tra trước khi lật bài. Heo chưa khai và không bị bắt sẽ không bị phạt.'}</small>
     </fieldset>
-    <div className="modal-actions">
+    <div className="mt-2 flex flex-wrap justify-end gap-2">
       {onSave && <button type="button" className="btn-ghost btn-sm" onClick={() => setDraft(normalizeTienLenRules())}>Mặc định</button>}
-      <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{onSave ? 'Hủy' : 'Xong'}</button>
+      {!onSave && <button type="button" className="btn-ghost btn-sm" onClick={onClose}>Xong</button>}
       {onSave && <button type="button" className="btn-gold btn-sm" onClick={() => {
         onSave(draft);
         onClose();

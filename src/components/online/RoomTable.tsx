@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { seatPoint } from '../../game/table/seats';
 import { GAME_LIST, GAME_META, isGameId } from '../../game/engines/meta';
 import type { Room, RealtimeClient } from '../../game/network';
 import { formatChips, formatScore, getAvatarUrl } from '../../game/components/utils';
@@ -18,6 +19,7 @@ import { SeatMenu, type Menu } from '../table/Reactions';
 import { usePlayerEffects } from '../table/TableEffects';
 import { emitEffect } from '../../game/components/fx';
 import { FestivalDialog } from '../FestivalDialog';
+import { TableIcon } from '../icons/TableIcons';
 
 type Command = 'chooseSeat' | 'setReady' | 'kick' | 'addBot' | 'changeGame' | 'startGame' | 'leaveRoom'
   | 'setTienLenRules' | 'setPhomProgressive' | 'setPhomFish' | 'setSamInstantWin';
@@ -32,7 +34,7 @@ function RoomAvatar({ player, onPick, onChat }: {
 }) {
   const { ref, className } = usePlayerEffects(player.id);
   const avatar = <img data-chat-avatar={player.id} src={getAvatarUrl(player, player.position ?? 0)}
-    alt="" width="48" height="48" draggable={false} />;
+    className="size-[clamp(2rem,5.5dvh,3.2rem)] rounded-full border-2 border-(--brass) object-cover" alt="" width="48" height="48" draggable={false} />;
   return <div ref={ref} className={className}>
     {onChat ? <button type="button" className="block rounded-full border-0 bg-transparent p-0"
       aria-label="Chat nhanh" title="Chat nhanh" aria-haspopup="dialog" onClick={onChat}>{avatar}</button>
@@ -95,10 +97,13 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   }
 
   function spot(position: number) {
-    const clockwise = r.gameId === 'tala' || r.gameId === 'poker';
-    const relative = position - (me?.position ?? 0);
-    return 's' + ((r.maxPlayers + (clockwise ? relative : -relative)) % r.maxPlayers);
+    return seatPoint(position - (me?.position ?? 0), r.maxPlayers);
   }
+
+  const crowded = r.maxPlayers > 6;
+  const seatClass = `absolute flex flex-col items-center justify-center gap-1 text-center text-sm max-sm:text-xs
+    landscape:max-lg:w-[20%] landscape:max-lg:flex-row ${crowded ? 'w-[min(23%,11rem)]' : 'w-[min(26%,11rem)]'}`;
+  const statusClass = 'panel-sub z-2 my-1! text-center text-sm! max-sm:text-xs!';
 
   function member(p: Room['players'][number]) {
     const playing = live?.players.find(player => player.id === p.id);
@@ -109,20 +114,23 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     const active = playing && live && playing.seat === live.currentTurn && !['cao', 'binh'].includes(live.gameId);
     const isReady = p.ready && connected(p);
     const atTable = p.position !== null;
-    return <div className="room-member" data-mine={me === p} data-active={!!active} key={p.id}
-      style={p.position !== null ? { gridArea: spot(p.position) } : undefined}>
-      <div className="room-avatar">
-        {atTable && p.id !== r.hostId && !playing && <span className="seat-ready" data-ready={isReady}>
-          {isReady ? (p.autoReady && !p.isBot ? 'Tự sẵn sàng' : 'Sẵn sàng') : 'Chưa sẵn sàng'}
+    return <div className={`room-member ${atTable ? seatClass : 'flex items-center gap-2 rounded-lg bg-black/20 p-3'}`}
+      data-seat-position={p.position} data-mine={me === p} data-active={!!active} key={p.id}
+      style={p.position !== null ? spot(p.position) : undefined}>
+      <div className="room-avatar relative grid shrink-0 justify-items-center gap-0.5">
+        {atTable && p.id !== r.hostId && !playing && <span data-ready={isReady} title={isReady ? 'Sẵn sàng' : 'Chưa sẵn sàng'}
+          className="seat-ready rounded-full bg-[#772f20] px-1.5 text-xs font-semibold text-[#ffe3ae] data-[ready=true]:bg-[#135139] data-[ready=true]:text-[#b4f7cc]
+            max-lg:absolute max-lg:top-0 max-lg:left-0 max-lg:z-1 max-lg:size-2.5 max-lg:border max-lg:border-white max-lg:p-0 max-lg:data-[ready=true]:bg-emerald-400">
+          <span className="max-lg:sr-only">{isReady ? (p.autoReady && !p.isBot ? 'Tự sẵn sàng' : 'Sẵn sàng') : 'Chưa sẵn sàng'}</span>
         </span>}
         <RoomAvatar player={p} onChat={p === me && atTable ? () => setPanel('chat') : undefined}
           onPick={!live && atTable && p !== me
           ? rect => setMenu({ type: 'seat', seat: p, rect }) : undefined} />
       </div>
-      {atTable ? <div className="seat-caption" title={p.name}>
+      {atTable ? <div className="seat-caption min-w-0 w-full rounded-xl border border-[#e9ab6177] bg-[#420d12f5] px-1 py-0.5 [&_small]:text-[.7rem] [&_small]:leading-tight [&_small]:text-(--ink-secondary)" title={p.name}>
         <strong>{p.id === r.hostId && <span aria-label="Chủ bàn">♛ </span>}{p.name}</strong>
         {playing ? <small>{active ? 'Đến lượt' : playing.hand.length + ' lá'} · {formatScore(p.chips)}</small> : <small>{p.isBot ? 'Bot' : <span className="player-presence" data-online={connected(p)}>
-          {connected(p) ? (me === p ? 'Bạn' : 'Online') : 'AFK'}
+          <span className={crowded ? 'max-lg:sr-only' : 'landscape:max-lg:sr-only'}>{connected(p) ? (me === p ? 'Bạn' : 'Online') : 'AFK'}</span>
         </span>} · {formatScore(p.chips)} lộc</small>}
         {playing && <span className="public-cards">{[playing.statusText, exposed?.join(' '),
           discards?.length && 'Rác ' + discards.join(' '), eaten?.length && 'Ăn ' + eaten.join(' '), melds?.join(' / ')].filter(Boolean).join(' · ')}</span>}
@@ -132,25 +140,31 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
           <span className="player-presence" data-online={connected(p)}>{connected(p) ? 'Online' : 'AFK'}</span>}
         </div>
       </div>}
-      {canManage && me !== p && <button type="button" className="seat-kick" aria-label={`Đuổi ${p.name}`}
+      {canManage && me !== p && <button type="button" className={`seat-kick ${atTable ? 'absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-[#621218] p-0 text-lg leading-none lg:size-7 landscape:max-lg:-top-2 landscape:max-lg:-right-2 landscape:max-lg:size-5' : 'rounded-lg bg-red-900/50 p-2 text-sm'}`} aria-label={`Đuổi ${p.name}`}
         title={p.isBot ? 'Cho nghỉ' : 'Đuổi ' + p.name}
         onClick={() => realtime.kick(p.id)}>{atTable ? '×' : 'Đuổi'}</button>}
     </div>;
   }
 
+  function start() {
+    // An older room server may still require the seated host's ready flag.
+    if (isHost && me?.position != null && !me.ready) realtime.setReady(true, false);
+    realtime.startGame();
+  }
+
   const hud = <>
     <div className="hud-left room-info">
-      <button type="button" className="btn-ghost btn-sm" id="btn-leave-room" onClick={() => realtime.leaveRoom()}>← Rời bàn</button>
+      <button type="button" className="icon-btn" id="btn-leave-room" aria-label="Rời bàn" title="Rời bàn" onClick={() => realtime.leaveRoom()}><TableIcon name="leave" /></button>
       <span className="hud-title">{meta.name}</span>
-      <span className="hud-meta">{startPair ? 'Bàn tại máy' : 'Bàn ' + r.code} · {formatChips(r.betAmount)} lộc · {seated.length}/{r.maxPlayers} ghế</span>
+      {live && <span className="hud-meta">{r.code} · {formatChips(r.betAmount)} lộc</span>}
     </div>
     {live?.turnEndsAt && <TurnClock deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
-      {game?.phase === 'gameover' && <button className="btn-ghost btn-sm waiting-results" type="button"
-        onClick={() => setPanel('results')}>Kết quả</button>}
+      {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
+        aria-label="Kết quả" title="Kết quả" onClick={() => setPanel('results')}><TableIcon name="results" /></button>}
       {chatHistory}
-      {!!watching.length && <button type="button" className="btn-ghost btn-sm" aria-label="Người đứng xem"
-        onClick={() => setPanel('people')}>Xem · {watching.length}</button>}
+      {!!watching.length && <button type="button" className="btn-ghost btn-sm" aria-label="Người đứng xem" title="Người đứng xem"
+        onClick={() => setPanel('people')}><TableIcon name="watchers" /> {watching.length}</button>}
       {hasSeat && <button type="button" className="icon-btn" id="btn-room-settings" aria-label="Cài đặt bàn"
         title="Cài đặt bàn" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
@@ -166,62 +180,60 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     hud={hud}
     chat={chatHistory} sendChat={sendChat}
     actions={<>
-      {!hasSeat && me && <div className="room-avatar"><RoomAvatar player={me} onChat={() => setPanel('chat')} /></div>}
+      {!hasSeat && me && <div className="room-avatar relative grid shrink-0 justify-items-center gap-0.5"><RoomAvatar player={me} onChat={() => setPanel('chat')} /></div>}
       {hasSeat && !isHost && <>
         <button type="button" className={me.ready && connected(me) ? 'btn-ghost' : 'btn-emerald'} id="btn-ready"
           onClick={() => realtime.setReady(!(me.ready && connected(me)), me.autoReady && !connected(me))}>
           {me.ready && connected(me) ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
         </button>
-        <label><input id="auto-ready" type="checkbox" checked={me.autoReady}
+        <label className="inline-flex cursor-pointer items-center gap-1 text-sm max-sm:text-xs"><input id="auto-ready" type="checkbox" checked={me.autoReady}
           onChange={event => realtime.setReady(true, event.currentTarget.checked)} /> Tự sẵn sàng</label>
       </>}
       {hasSeat && <button type="button" className="btn-ghost btn-sm" id="btn-stand-up" onClick={() => realtime.chooseSeat(null)}>Đứng lên</button>}
       {canManage ? (hasSeat || !startPair) && (
-        <button type="button" className="btn-gold" id="btn-start-online" onClick={() => realtime.startGame()} disabled={reviewing > 0 || ready < 2}>
+        <button type="button" className="btn-gold" id="btn-start-online" onClick={start} disabled={reviewing > 0 || ready < 2}>
           {reviewing ? 'Đang so bài · ' + reviewing : 'Bắt đầu · ' + ready}
         </button>
       ) : !live && (
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: 0 }}>Chờ chủ bàn…</p>
       )}
     </>}>
-    <div className="seat-grid room-felt" data-seats={r.maxPlayers}>
-      <div className="room-felt-mark">
-        {live ? <div id="watch-table"><CenterArena game={live} /></div> : <>
-          {startPair ? <button type="button" className="btn-ghost btn-sm" id="start-pair" onClick={startPair}>2 người cùng máy</button>
-            : <button type="button" className="btn-ghost btn-sm" id="btn-copy-room" title="Chép mã mời bạn" onClick={copyCode}>
-              <span className="room-code">{r.code}</span> ⧉
+    <div className="seat-grid room-felt relative z-3 w-full flex-1 text-[#fff0c6]" data-seats={r.maxPlayers}>
+      <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[44%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
+        {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>
+          {startPair ? <button type="button" className="btn-ghost btn-sm max-sm:p-1! max-sm:text-xs! max-sm:whitespace-normal!" id="start-pair" onClick={startPair}>2 người cùng máy</button>
+            : <button type="button" className="btn-ghost btn-sm px-2!" id="btn-copy-room" title="Chép mã mời bạn" onClick={copyCode}>
+              <span className="room-code font-mono text-base font-semibold tracking-wider text-(--brass-bright) max-sm:text-xs">{r.code}</span><TableIcon name="copy" />
             </button>}
-          <small>{formatChips(r.betAmount)} lộc · {seated.length}/{r.maxPlayers} ghế</small>
+          <small className="text-xs max-sm:text-[.67rem]">{formatChips(r.betAmount)} lộc · {seated.length}/{r.maxPlayers} ghế</small>
         </>}
       </div>
       {Array.from({ length: r.maxPlayers }, (_, i) => {
         const p = seated.find(p => p.position === i);
         return p ? member(p) :
-          <button type="button" className="seat-open" key={i} data-position={i} style={{ gridArea: spot(i) }}
+          <button type="button" className={`seat-open group border-0 bg-transparent p-0 font-semibold ${seatClass}`} key={i} data-position={i} style={spot(i)}
             onClick={() => inviteBot ? realtime.addBot(i) : realtime.chooseSeat(i)}>
-            <span aria-hidden="true">＋</span>{inviteBot ? 'Gọi bot' : 'Ngồi'} ghế {i + 1}
+            <span aria-hidden="true" className="grid size-[clamp(2rem,6dvh,3.875rem)] place-items-center rounded-full border-2 border-dashed border-[#ffde9b] bg-[#48120fe6] text-2xl shadow-lg group-hover:border-solid group-hover:bg-[#8d3024]">＋</span>{inviteBot ? 'Gọi bot' : 'Ngồi'} ghế {i + 1}
           </button>;
       })}
     </div>
-    <p className="panel-sub" role="status">{realtime.status !== 'connected' ? 'Đang kết nối lại…' :
-      !hasSeat ? (seated.length === r.maxPlayers ? 'Bạn đang đứng xem. Bàn đã đủ ghế.' : 'Bạn đang đứng xem. Chạm ghế trống để ngồi.') :
-      isHost ? (ready >= 2 ? 'Bấm Bắt đầu để chia bài.' : seated.length < r.maxPlayers ? 'Chạm ghế trống để gọi bot.' : 'Chờ người chơi sẵn sàng.') :
-      me.ready && connected(me) ? 'Bạn đã sẵn sàng cho ván tiếp theo.' : 'Bấm Sẵn sàng để được chia bài.'}</p>
+    {realtime.status !== 'connected' ? <p className={statusClass} role="status">Đang kết nối lại…</p>
+      : !hasSeat && <p className={statusClass} role="status">{seated.length === r.maxPlayers ? 'Bàn đã đủ ghế.' : 'Bạn đang đứng xem'}</p>}
     {hasSeat && settingsOpen && <FestivalDialog title="Cài đặt bàn" onClose={() => setSettingsOpen(false)}>
-      <div className="room-settings" id="room-settings">
-        <label>Trò chơi<select id="room-change-game" disabled={!canManage} aria-label="Thể loại bài" value={r.gameId}
+      <div className="room-settings flex flex-wrap items-end gap-3 max-sm:[&_.form-select]:px-2! max-sm:[&_.form-select]:text-sm!" id="room-settings">
+        <label className="min-w-0 flex-auto max-sm:basis-full">Trò chơi<select id="room-change-game" disabled={!canManage} aria-label="Thể loại bài" value={r.gameId}
           onChange={event => {
             const id = event.currentTarget.value;
             if (isGameId(id)) realtime.changeGame(id, r.betAmount);
           }} className="form-select">
           {GAME_LIST.map(g => <option key={g.id} value={g.id} disabled={seated.length > g.maxPlayers}>{g.name} · {g.minPlayers}–{g.maxPlayers} người</option>)}
         </select></label>
-        <label>Lộc mỗi ván<select id="room-bet" disabled={!canManage} className="form-select" value={r.betAmount}
+        <label className="min-w-0 flex-auto max-sm:basis-full">Lộc mỗi ván<select id="room-bet" disabled={!canManage} className="form-select" value={r.betAmount}
           onChange={event => realtime.changeGame(r.gameId, Number(event.currentTarget.value))}>
           {Array.from(new Set([50, 100, 250, 500, r.betAmount])).map(n => <option key={n} value={n}>{n}</option>)}
         </select></label>
-        {r.gameId === 'tienlen' && <details className="room-rules">
-          <summary>Luật Tiến Lên</summary>
+        {r.gameId === 'tienlen' && <details className="room-rules w-full min-w-0">
+          <summary className="cursor-pointer py-2 font-semibold text-(--brass-bright)">Luật Tiến Lên</summary>
           <TienLenSettings key={r.hostId} rules={r.tienLenRules} onClose={() => setSettingsOpen(false)}
             onSave={canManage ? value => realtime.setTienLenRules(value) : undefined} />
         </details>}

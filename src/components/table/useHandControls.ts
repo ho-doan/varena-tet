@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playSound, toast } from '../../game/components/fx';
 import { findValidTienLenPlays } from '../../game/engines';
+import { blocksLastPig } from '../../game/engines/tienlenRules';
 import { suggestSam } from '../../game/engines/sam';
 import { canQueueCards } from '../../game/turns';
 import type { TableFrame } from '../../game/table/TableSession';
@@ -21,6 +22,8 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
     ? (pending && pending.deadline === game.turnEndsAt ? pending.ids : viewer.queuedCardIds ?? [])
     : selection;
   const selected = visible.filter(id => viewer.hand.some(card => card.id === id));
+  const blocked = (ids: string[]) => game.gameId === 'tienlen' && blocksLastPig(
+    viewer.hand, viewer.hand.filter(c => ids.includes(c.id)), game.tienLenRules);
 
   useEffect(() => {
     if (disconnected || !queueable || (pending && (pending.deadline !== game.turnEndsAt || pending.ids.join() === (viewer.queuedCardIds ?? []).join()))) setPending(null);
@@ -30,7 +33,8 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
   function updateSelection(ids: string[]) {
     if (!queueable) return setSelection(ids);
     setPending({ ids, deadline: game.turnEndsAt });
-    ctx.preselect(ids);
+    // Clear any earlier queue while keeping the invalid selection lifted for correction.
+    ctx.preselect(blocked(ids) ? [] : ids);
   }
 
   useEffect(() => {
@@ -82,11 +86,10 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
 
   function hint() {
     const play = game.gameId === 'sam' ? suggestSam(game, viewer)
-      : findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId)[0];
-    if (!play) return toast('Không chặn được rồi, bấm “Nhường nha” để bỏ lượt.', true);
+      : findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId, game.tienLenRules)[0];
+    if (!play) return toast('Không có bài chặn.', true);
     setSelection(play.cards.map(card => card.id));
     playSound('select', true);
-    if (game.gameId === 'tienlen') toast(`Gợi ý: ${play.label}`);
   }
 
   function sort() {
@@ -94,6 +97,6 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
     setBySuit(value => !value);
   }
 
-  return { selected, select, queueable, disconnected, cancelQueue: () => updateSelection([]), hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
+  return { selected, select, queueable, blockedByPig: blocked(selected), disconnected, cancelQueue: () => updateSelection([]), hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
     flipping, flip, revealing, revealAll };
 }

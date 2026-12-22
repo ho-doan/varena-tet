@@ -4,6 +4,7 @@ import type { Room } from '../../game/network';
 import type { Player } from '../../game/gameTypes';
 import { getAvatarUrl } from '../../game/components/utils';
 import { FestivalDialog } from '../FestivalDialog';
+import { TableIcon } from '../icons/TableIcons';
 
 const phrases = [
   'Chúc cả nhà năm mới đỏ như son!', 'Chừa tui ghế với!', 'Đủ mặt rồi, triển thôi!',
@@ -86,8 +87,8 @@ export function QuickChat({ send, onClose, children }: {
 
   return <FestivalDialog title="Chat nhanh" onClose={onClose}>
     <div className="grid gap-3">
-      <div className="quick-phrases">
-        {phrases.map(text => <button type="button" key={text} className="btn-ghost"
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.75rem,100%),1fr))] gap-2">
+        {phrases.map(text => <button type="button" key={text} className="btn-ghost py-1.5! text-left! text-[.8125rem]! whitespace-normal!"
           onClick={() => post(text)}>{text}</button>)}
       </div>
       <form className="chat-form" onSubmit={e => {
@@ -111,13 +112,9 @@ export function ChatHistory({ chat, players, clockOffset }: { chat: Message[]; p
 
   return <>
     {recentMessages(chat, players, clockOffset)}
-    <button type="button" className="btn-ghost btn-sm chat-history-toggle" aria-haspopup="dialog"
+    <button type="button" className="icon-btn chat-history-toggle" aria-haspopup="dialog"
       aria-label="Lịch sử chat" title="Lịch sử chat" onClick={() => setOpen(true)}>
-      <svg aria-hidden="true" className="hidden max-[940px]:block" width="17" height="17" viewBox="0 0 24 24"
-        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM8 8h8m-8 5h5" />
-      </svg>
-      <span className="max-[940px]:hidden">Lịch sử chat</span>
+      <TableIcon name="chat" />
     </button>
     {open && <FestivalDialog title="Lịch sử chat" onClose={() => setOpen(false)}>
       <div className="chat-messages" ref={log} role="log">

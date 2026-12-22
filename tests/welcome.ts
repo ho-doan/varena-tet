@@ -5,7 +5,7 @@ export const testKey = process.env.PUBLIC_INVITE_KEY || 'TET2026';
 export async function unlock(page: Page) {
   await page.getByRole('button', { name: 'Chạm để mở lì xì' }).click();
   await page.getByLabel('Nhập key lì xì').fill(testKey);
-  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await page.getByLabel('Nhập key lì xì').press('Enter');
 }
 
 export async function enterLobby(page: Page, url: string, name = 'An') {

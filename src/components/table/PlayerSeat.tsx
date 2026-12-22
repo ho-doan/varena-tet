@@ -1,5 +1,5 @@
 import { isCard, type Seat, type TableState } from '../../game/gameTypes';
-import { getOpponentDisplayCards } from '../../game/table/seats';
+import { getOpponentDisplayCards, seatPoint } from '../../game/table/seats';
 import { formatScore, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
 import { CardBack, CardFace } from '../cards/PlayingCard';
@@ -39,6 +39,7 @@ interface SeatProps {
   game: TableState;
   player: Seat;
   anchor: string;
+  offset: number;
   connected?: boolean;
   onPick: (player: Seat, element: HTMLElement) => void;
 }
@@ -62,7 +63,7 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
     : <CardBack key={i} size="sm" />)}</>;
 }
 
-export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProps) {
+export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: SeatProps) {
   const effects = usePlayerEffects(player.id);
   const showAll = game.phase === 'gameover';
   const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
@@ -70,26 +71,33 @@ export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProp
   const count = player.handCount ?? player.hand.length;
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
   const stamp = getSeatStamp(player);
+  const poker = game.gameId === 'poker';
+  const tablePosition = poker ? seatPoint(offset, game.players.length) : undefined;
   return (
-    <div ref={effects.ref} className={`seat-box is-reactable ${effects.className} ${isTurn ? 'is-turn' : ''} ${player.folded ? 'is-folded' : ''}`}
+    <div ref={effects.ref} style={tablePosition}
+      className={`seat-box is-reactable ${poker ? 'w-[min(19%,11rem)]! min-w-0! rounded-xl! p-1! md:p-1.5!' : ''} ${effects.className} ${isTurn ? 'is-turn' : ''} ${player.folded ? 'is-folded' : ''}`}
       role="button" tabIndex={0} aria-label={`Tương tác với ${player.name}`} title="Chạm để ném vật phẩm hoặc gửi lì xì"
-      data-seat-id={player.id} data-anchor={anchor} onClick={e => onPick(player, e.currentTarget)}
+      data-seat-id={player.id} data-anchor={poker ? `ring-${offset}` : anchor} onClick={e => onPick(player, e.currentTarget)}
       onKeyDown={e => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         onPick(player, e.currentTarget);
       }}>
-      <div className="seat-main">
-        <div className="seat-avatar-wrap">
+      <div className={poker ? 'seat-main justify-center gap-1! max-md:flex-col!' : 'seat-main'}>
+        <div className={poker ? 'seat-avatar-wrap size-[clamp(1.75rem,5dvh,2.75rem)]! landscape:max-lg:hidden!' : 'seat-avatar-wrap'}>
           <div className="seat-turn-ring" aria-hidden="true" />
           <img className="seat-avatar" data-chat-avatar={player.id} src={getAvatarUrl(player, player.seat)} alt="" draggable={false} />
           {player.isDealer && <span className="seat-dealer-badge">CÁI</span>}
           <span className="seat-react-hint" aria-hidden="true">🧧</span>
-          {!open && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
+          {!open && !poker && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
         </div>
-        <div className="seat-info">
-          <span className="seat-name">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
-          {connected !== undefined && <span className="player-presence" data-online={connected}>{connected ? 'Online' : 'AFK'}</span>}
+        <div className={poker ? 'seat-info min-w-0! max-w-full gap-0! max-md:items-center! [&_*]:max-w-full [&_*]:truncate [&_*]:text-[clamp(.67rem,1.3vw,.875rem)]! [&_*]:leading-tight!' : 'seat-info'}>
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="seat-name">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
+            {connected !== undefined && <span className="player-presence" data-online={connected} title={connected ? 'Online' : 'AFK'}>
+              {!connected && 'AFK'}
+            </span>}
+          </div>
           <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatScore(tableScore(player, game))}</span></span>
           {status && <span className="seat-status">{status}</span>}
         </div>

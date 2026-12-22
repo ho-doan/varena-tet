@@ -73,11 +73,6 @@ export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, so
     handSummary = isMyTurn && !next.passed && next.hand.length === 1 ? 'Nhà sau còn 1 lá' : '';
   } else if (gs.gameId === 'cate') {
     handSummary = viewer.statusText || '0 tùng';
-  } else if (gs.gameId === 'phom' || gs.gameId === 'tala') {
-    handSummary = gs.turnStep === 'send' && isMyTurn ? 'Gửi bài hoặc kết thúc lượt'
-      : gs.turnStep === 'draw_or_eat' && isMyTurn
-      ? 'Hãy bốc bài hoặc ăn bài'
-      : gs.turnStep === 'discard' && isMyTurn ? 'Chọn 1 lá rác để đánh' : '';
   }
   return { displayHand, handSummary };
 }

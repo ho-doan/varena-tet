@@ -6,7 +6,7 @@ import { REACTION_MAP } from '../../game/components/constants';
 import { formatChips } from '../../game/components/utils';
 import { mapOpponentSeats } from '../../game/table/seats';
 import type { TableFrame } from '../../game/table/TableSession';
-import { Lantern } from '../icons/TableIcons';
+import { Lantern, TableIcon } from '../icons/TableIcons';
 import { ActionBar } from './ActionBar';
 import { PlayerSeat } from './PlayerSeat';
 import { CenterArena } from './CenterArena';
@@ -56,24 +56,22 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
   const shaking = useTableShake();
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
-  const name = GAME_META[gameId].name;
   const phase = frame ? 'playing' : watching ? 'watching' : 'ready';
-  return <div className="table-shell" data-table-phase={phase}>
-    <div className="table-hud" ref={setHeader}>{!frame && hud}</div>
-    <section className={`felt-table${shaking ? ' is-shaking' : ''}`} id="felt-table"
-      data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${name}`}>
+  return <div className="table-shell flex h-full min-h-0 flex-col gap-2" data-table-phase={phase}>
+    <div className="table-hud shrink-0" ref={setHeader}>{!frame && hud}</div>
+    <section className={`felt-table min-h-0 flex-1 ${!frame ? 'gap-0! px-2! py-1.5!' : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!' : 'pt-[clamp(6.25rem,14dvh,8.25rem)]'} ${shaking ? 'is-shaking' : ''}`} id="felt-table"
+      data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
       <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
       <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
       <div className="table-watermark" aria-hidden="true">
         <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
         <span className="table-wm-brand">TẾT TỤ TẬP</span>
-        <span className="table-wm-sub">{name}</span>
         <span className="table-wm-dir">↺</span>
       </div>
       {frame ? header && bar && <ActiveHand key={`${frame.round}-${frame.viewer.id}`} frame={frame}
         muted={muted} header={header} bar={bar} chat={chat} sendChat={sendChat} /> : children}
     </section>
-    <div className="action-bar" id="table-action-bar" ref={setBar}>{!frame && actions}</div>
+    <div className={`action-bar shrink-0 ${frame ? '' : 'flex-wrap! max-sm:gap-1! max-sm:p-1! max-sm:[&>button]:min-h-9! max-sm:[&>button]:px-1! max-sm:[&>button]:text-xs!'}`} id="table-action-bar" ref={setBar}>{!frame && actions}</div>
   </div>;
 }
 
@@ -91,7 +89,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
   const mode = room ? `Bàn ${room.code}` : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Chơi cùng bot';
   const controls = useHandControls(frame, disconnected);
   const [menu, setMenu] = useState<Menu>(null);
-  const opponents = mapOpponentSeats(game.players, viewer.seat, game.gameId === 'tala' || game.gameId === 'poker');
+  const opponents = mapOpponentSeats(game.players, viewer.seat);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
   const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
 
@@ -114,15 +112,17 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
     <>
       {createPortal(<>
         <div className="hud-left">
-          <button type="button" className="btn-ghost btn-sm" id="btn-back-lobby" onClick={ctx.leave}>← Rời bàn</button>
+          <button type="button" className="icon-btn" id="btn-back-lobby" title="Rời bàn" aria-label="Rời bàn" onClick={ctx.leave}><TableIcon name="leave" /></button>
           <span className="hud-title">{name}</span>
           <span className="hud-meta" id="hud-meta-text">{mode} · {formatChips(game.betAmount)} lộc</span>
         </div>
         {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
+          {game.phase === 'gameover' && <button type="button" className="icon-btn" id="btn-show-summary"
+            aria-label="Kết quả" title="Kết quả" onClick={ctx.showEndModal}><TableIcon name="results" /></button>}
           {chat}
-          <button type="button" className="icon-btn hud-mobile-only" id="btn-hud-mute" onClick={ctx.toggleMute}
+          <button type="button" className="icon-btn" id="btn-hud-mute" onClick={ctx.toggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -135,7 +135,8 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
               <span className="lbl-short">{appState.xidachAsDealer ? 'Làm Con' : 'Làm Cái'}</span>
             </button>
           )}
-          {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>Ván mới</button>}
+          {replay && game.phase !== 'gameover' && !(game.gameId === 'tienlen' && game.phase !== 'playing') && <button type="button" className="icon-btn" id="btn-redeal"
+            title="Ván mới" aria-label="Ván mới" onClick={replay}><TableIcon name="replay" /></button>}
         </div>
       </>, header)}
         {locked && <div className="privacy-veil" id="privacy-veil">
@@ -143,9 +144,9 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
           <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
           <button type="button" className="btn-gold" id="btn-unlock-veil" onClick={ctx.unlock}>Tôi sẵn sàng — Xem bài</button>
         </div>}
-        <div className="table-seats-layer" id="table-seats-layer">
-          {opponents.map(({ player, anchor }) => (
-            <PlayerSeat key={player.id} player={player} anchor={anchor} game={game}
+        <div className={`table-seats-layer ${game.gameId === 'poker' ? 'inset-x-2! top-1! bottom-[min(10rem,17dvh)]! portrait:bottom-[min(11rem,20dvh)]!' : ''}`} id="table-seats-layer">
+          {opponents.map(({ player, anchor }, index) => (
+            <PlayerSeat key={player.id} player={player} anchor={anchor} offset={index + 1} game={game}
               connected={player.isBot ? undefined : present(player.id)} onPick={(seat, element) => {
               if (menu?.type === 'target') send(menu.item, seat.id);
               else setMenu({ type: 'seat', seat, rect: element.getBoundingClientRect() });
@@ -158,8 +159,8 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         {!locked && <>
           <CenterArena game={game} viewer={viewer} dispatch={ctx.dispatchPlayerAction} />
           <ViewerHand frame={frame} controls={controls} onChat={() => setMenu({ type: 'dock' })}>
-            {room && <span className="player-presence" data-online={!disconnected && present(viewer.id)}>
-              {disconnected ? 'Đang kết nối lại…' : present(viewer.id) ? 'Online' : 'AFK'}
+            {room && !disconnected && <span className="player-presence" data-online={present(viewer.id)} title={present(viewer.id) ? 'Online' : 'AFK'}>
+              {!present(viewer.id) && 'AFK'}
             </span>}
           </ViewerHand>
           {menu?.type === 'dock' && <QuickChat send={sendChat} onClose={() => setMenu(null)}>

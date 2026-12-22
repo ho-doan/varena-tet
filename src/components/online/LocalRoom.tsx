@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { arenaActions, arenaStore } from '../../state/arenaStore';
 import { useArenaSelector } from '../../state/hooks';
 import { BOT_NAMES, GAME_META, type GameId } from '../../game/engines/meta';
@@ -19,7 +19,7 @@ export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
     name: profile.name, avatar: profile.avatar, chips: 0, id: 'human', position: 0, isBot: false,
     ready: true, autoReady: false, connected: true,
   }]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (setup) setPlayers(setup.players);
   }, [setup]);
   const room: Room = {

@@ -37,6 +37,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
     : samSelection.length === viewer.hand.length && samSelection.every(c => c.r === 2) && (game.samCaller ?? viewer.seat) === viewer.seat
       ? 'Thúi heo cuối!' : samCombo.label;
   const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
+  const poker = game.gameId === 'poker';
   const phom = game.gameId === 'phom' || game.gameId === 'tala';
   const canSelect = controls.queueable || (game.phase === 'playing' && isMyTurn &&
     (game.gameId === 'tienlen' || game.gameId === 'sam' || game.gameId === 'cate' || (phom && game.turnStep !== 'send')));
@@ -58,12 +59,12 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
         {binh && (binh.isFoul
           ? <span className="binh-foul-note">Binh lủng!</span>
           : <span style={{ color: 'var(--emerald-win)', fontWeight: 600 }}>Hợp lệ</span>)}
-        {(samLabel || handSummary) && <span className="player-hand-label">{samLabel || handSummary}</span>}
-        {turn && <span className="player-turn-label">Lượt bạn</span>}
+        {(samLabel || handSummary) && <span className={poker ? 'player-hand-label max-lg:sr-only' : 'player-hand-label'}>{samLabel || handSummary}</span>}
+        {turn && <span className="font-semibold text-(--brass-bright)">Lượt bạn</span>}
         {children}
       </div>
       {phom && <PhomCards seat={viewer} showAll={showAll || game.gameId === 'tala'} mine />}
-      <div className="flex w-full flex-col items-center" id="player-cards-stage"
+      <div className={`flex flex-col items-center ${poker ? 'w-fit' : 'w-full'}`} id="player-cards-stage"
         ref={node => { if (node) node.inert = controls.disconnected; }}>
         {binh ? (
           <div className={`binh-board ${showAll ? 'is-showdown' : ''}`}>
@@ -82,7 +83,8 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
             ))}
           </div>
         ) : (
-          <div className={`player-hand isolate grid w-max grid-flow-col items-end justify-items-end ${spacing}`}>
+          <div className={`player-hand isolate grid w-max grid-flow-col items-end justify-items-end
+            ${poker ? 'p-1! [&>.card-lg]:w-[min(5.5rem,14dvh,18vw)]!' : '[&>.card-lg]:w-[clamp(4.5rem,21dvh,5.5rem)]!'} [&>.card-lg]:h-auto! [&>.card-lg]:aspect-[12/17] ${spacing}`}>
             {displayHand.map((card, i) => {
               if (game.gameId === 'cao') return (
                 <FlipCard key={card.id} card={card} index={i} delay={deal ? i * 70 : undefined}

@@ -1,46 +1,29 @@
 import { isCard, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
 import { showPokerHand } from '../engines/poker.ts';
 
-export function mapOpponentSeats(players: Seat[], viewerIdx: number, clockwise = false) {
-  const n = players.length;
-  const order = [];
-  for (let i = 1; i < n; i++) {
-    order.push(players[(viewerIdx + i) % n]);
-  }
-  // Anchors below start on the right. Clockwise from the bottom starts on the left.
-  if (n > 6) return order.map((player, i) => ({ player, anchor: `ring-${i}` }));
-  if (clockwise) order.reverse();
-  if (n === 2) {
-    return [{ player: order[0], anchor: 'top' }];
-  }
-  if (n === 3) {
-    return [
-      { player: order[0], anchor: 'right-high' },
-      { player: order[1], anchor: 'left-high' },
-    ];
-  }
-  if (n === 4) {
-    return [
-      { player: order[0], anchor: 'right' },
-      { player: order[1], anchor: 'top' },
-      { player: order[2], anchor: 'left' },
-    ];
-  }
-  if (n === 5) {
-    return [
-      { player: order[0], anchor: 'right' },
-      { player: order[1], anchor: 'top-right' },
-      { player: order[2], anchor: 'top-left' },
-      { player: order[3], anchor: 'left' },
-    ];
-  }
-  return [
-    { player: order[0], anchor: 'right-low' },
-    { player: order[1], anchor: 'right-high' },
-    { player: order[2], anchor: 'top' },
-    { player: order[3], anchor: 'left-high' },
-    { player: order[4], anchor: 'left-low' },
-  ];
+// Starting at six o'clock, increasing seat numbers go left, up, then right.
+// Translate by the same fraction of each seat's size to keep it inside the felt.
+export function seatPoint(index: number, count: number) {
+  const angle = 2 * Math.PI * index / count;
+  const x = (50 - 50 * Math.sin(angle)).toFixed(3);
+  const y = (50 + 50 * Math.cos(angle)).toFixed(3);
+  return { left: x + '%', top: y + '%', translate: `-${x}% -${y}%` };
+}
+
+const anchors: Record<number, string[]> = {
+  2: ['top'],
+  3: ['left-high', 'right-high'],
+  4: ['left', 'top', 'right'],
+  5: ['left', 'top-left', 'top-right', 'right'],
+  6: ['left-low', 'left-high', 'top', 'right-high', 'right-low'],
+};
+
+export function mapOpponentSeats(players: Seat[], viewerIdx: number) {
+  const count = players.length;
+  return Array.from({ length: count - 1 }, (_, i) => ({
+    player: players[(viewerIdx + i + 1) % count],
+    anchor: anchors[count]?.[i] ?? `ring-${i}`,
+  }));
 }
 
 export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {
