@@ -1,4 +1,5 @@
-import { arenaActions, arenaStore, type PlayMode } from '../state/arenaStore';
+import { PlayMode } from '../state/arena';
+import { arenaActions, arenaStore } from '../state/arenaStore';
 import { playSound } from './components/fx.js';
 
 export function bindLobby(
@@ -27,7 +28,7 @@ export function bindLobby(
   modeButtons.forEach((button) => {
     button.addEventListener('click', () => {
       const mode = button.dataset.mode;
-      if (mode !== 'bot' && mode !== 'local2' && mode !== 'online') return;
+      if (mode !== PlayMode.Bot && mode !== PlayMode.LocalPair && mode !== PlayMode.Online) return;
       arenaStore.dispatch(arenaActions.modeChanged(mode));
       playSound('select');
     });

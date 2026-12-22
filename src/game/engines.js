@@ -3,7 +3,7 @@
  * Pure ESM JavaScript — runs identically in browser and Node.js WebSocket server.
  */
 
-import { GAME_META, GAME_LIST } from './engines/meta.js';
+import { GAME_META, GAME_LIST } from './engines/meta.ts';
 import { evaluatePokerHand, comparePokerEval } from './engines/shared.js';
 import {
   classifyTienLenCombo,

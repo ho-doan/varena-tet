@@ -6,8 +6,8 @@ import {
   createDeck,
   shuffleDeck,
   liengSuitValue,
-} from '../cards.js';
-import { GAME_META } from './meta.js';
+} from '../cards.ts';
+import { GAME_META } from './meta.ts';
 import { findPlayerIndex } from './shared.js';
 
 export function evaluateCaoHand(cards) {

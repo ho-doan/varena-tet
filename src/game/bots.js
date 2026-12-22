@@ -13,7 +13,7 @@ import {
   evaluatePokerHand,
   evaluateXiDachHand,
 } from './engines.js';
-import { tlRankValue } from './cards.js';
+import { tlRankValue } from './cards.ts';
 
 export function chooseBotAction(state, botId) {
   const player = state.players.find((p) => p.id === botId);

@@ -1,0 +1,57 @@
+import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY } from '../game/components/constants.js';
+import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } from './arena';
+
+function read(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isMatchResult(value: unknown): value is MatchResult {
+  return isRecord(value)
+    && typeof value.ts === 'number'
+    && typeof value.gameName === 'string'
+    && typeof value.mode === 'string'
+    && typeof value.winner === 'string'
+    && typeof value.summary === 'string'
+    && typeof value.delta === 'number';
+}
+
+export function loadProfile(): PlayerProfile {
+  const raw = read(STORAGE_PROFILE_KEY);
+  if (!isRecord(raw)) return DEFAULT_PROFILE;
+  return {
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : DEFAULT_PROFILE.name,
+    chips: typeof raw.chips === 'number' && Number.isFinite(raw.chips) && raw.chips >= 0 ? raw.chips : DEFAULT_PROFILE.chips,
+    wins: typeof raw.wins === 'number' && Number.isFinite(raw.wins) ? raw.wins : 0,
+    losses: typeof raw.losses === 'number' && Number.isFinite(raw.losses) ? raw.losses : 0,
+  };
+}
+
+export function loadHistory(): MatchResult[] {
+  const raw = read(STORAGE_HISTORY_KEY);
+  return Array.isArray(raw) ? raw.filter(isMatchResult).slice(0, HISTORY_LIMIT) : [];
+}
+
+export function saveProfile(profile: PlayerProfile) {
+  try {
+    localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    // Keep the session playable when browser storage is unavailable.
+  }
+}
+
+export function saveHistory(history: MatchResult[]) {
+  try {
+    if (history.length) localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(history));
+    else localStorage.removeItem(STORAGE_HISTORY_KEY);
+  } catch {
+    // The current history remains available in Redux.
+  }
+}

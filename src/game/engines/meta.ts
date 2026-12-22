@@ -2,6 +2,16 @@
  * Metadata registry for all 7 Vietnamese 52-card games.
  */
 
+export interface GameMetadata {
+  id: string;
+  name: string;
+  subtitle: string;
+  minPlayers: number;
+  maxPlayers: number;
+  defaultBet: number;
+  description: string;
+}
+
 export const GAME_META = {
   tienlen: {
     id: 'tienlen',
@@ -66,6 +76,7 @@ export const GAME_META = {
     defaultBet: 100,
     description: 'Rút bài sát 21 điểm, săn Xì Bàng, Xì Dách và Ngũ Linh đối đầu Nhà Cái.',
   },
-};
+} as const satisfies Record<string, GameMetadata>;
 
+export type GameId = keyof typeof GAME_META;
 export const GAME_LIST = Object.values(GAME_META);

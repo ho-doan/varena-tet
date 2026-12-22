@@ -2,7 +2,7 @@
  * Online Multiplayer View — WebSocket room directory, create/join forms, and waiting room.
  */
 
-import { escapeHtml } from '../cards.js';
+import { escapeHtml } from '../cards.ts';
 import { GAME_META, GAME_LIST } from '../engines.js';
 import { formatChips } from '../components/utils.js';
 import { arenaActions, arenaStore } from '../../state/arenaStore.ts';

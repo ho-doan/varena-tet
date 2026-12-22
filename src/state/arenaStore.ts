@@ -1,46 +1,20 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  clearStoredHistory,
-  loadHistory,
-  loadProfile,
-  saveHistory,
-  saveProfile,
-} from '../game/components/utils.js';
-
-export type ArenaView = 'lobby' | 'table' | 'online' | 'rules' | 'history';
-export type PlayMode = 'bot' | 'local2' | 'online';
-
-interface MatchResult {
-  ts: number;
-  gameName: string;
-  mode: string;
-  winner: string;
-  summary: string;
-  delta: number;
-}
-
-interface ArenaState {
-  view: ArenaView;
-  mode: PlayMode;
-  botCount: number;
-  betAmount: number;
-  onlineCreateGameId: string;
-  profile: ReturnType<typeof loadProfile>;
-  history: MatchResult[];
-}
+import type { GameId } from '../game/engines/meta';
+import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, type MatchResult } from './arena';
+import { loadHistory, loadProfile, saveHistory, saveProfile } from './playerStorage';
 
 export const lobbyDefaults = {
-  mode: 'bot',
+  mode: PlayMode.Bot,
   botCount: 3,
   betAmount: 100,
-} as const;
+};
 
-const initialState: ArenaState = {
+export const initialState: ArenaState = {
   ...lobbyDefaults,
-  view: 'lobby',
+  view: ArenaView.Lobby,
   onlineCreateGameId: 'tienlen',
-  profile: loadProfile(),
-  history: loadHistory(),
+  profile: DEFAULT_PROFILE,
+  history: [],
 };
 
 const arenaSlice = createSlice({
@@ -59,15 +33,15 @@ const arenaSlice = createSlice({
     betChanged(state, { payload }: PayloadAction<number>) {
       state.betAmount = payload;
     },
-    onlineGameSelected(state, { payload }: PayloadAction<string>) {
+    onlineGameSelected(state, { payload }: PayloadAction<GameId>) {
       state.onlineCreateGameId = payload;
-      state.view = 'online';
+      state.view = ArenaView.Online;
     },
     playerRenamed(state, { payload }: PayloadAction<string>) {
       state.profile.name = payload.trim().slice(0, 20) || 'Bạn';
     },
     chipsRefilled(state) {
-      state.profile.chips = 2000;
+      state.profile.chips = DEFAULT_PROFILE.chips;
     },
     matchRecorded(
       state,
@@ -79,7 +53,7 @@ const arenaSlice = createSlice({
         if (match.delta >= 0) state.profile.wins += 1;
         else state.profile.losses += 1;
       }
-      state.history = [match, ...state.history].slice(0, 40);
+      state.history = [match, ...state.history].slice(0, HISTORY_LIMIT);
     },
     historyCleared(state) {
       state.history = [];
@@ -88,15 +62,17 @@ const arenaSlice = createSlice({
 });
 
 export const arenaActions = arenaSlice.actions;
-export const arenaStore = configureStore({ reducer: arenaSlice.reducer });
+export const arenaStore = configureStore({
+  reducer: arenaSlice.reducer,
+  preloadedState: typeof window === 'undefined'
+    ? initialState
+    : { ...initialState, profile: loadProfile(), history: loadHistory() },
+});
 
 let previousState = arenaStore.getState();
 arenaStore.subscribe(() => {
   const state = arenaStore.getState();
   if (state.profile !== previousState.profile) saveProfile(state.profile);
-  if (state.history !== previousState.history) {
-    if (state.history.length) saveHistory(state.history);
-    else clearStoredHistory();
-  }
+  if (state.history !== previousState.history) saveHistory(state.history);
   previousState = state;
 });

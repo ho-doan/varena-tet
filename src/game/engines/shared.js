@@ -2,7 +2,7 @@
  * Shared state helpers and 5-card poker hand evaluator used across game engines.
  */
 
-import { suitValue, stdCardValue, RANK_LABEL } from '../cards.js';
+import { suitValue, stdCardValue, RANK_LABEL } from '../cards.ts';
 
 export function findPlayerIndex(state, playerId) {
   return state.players.findIndex((p) => p.id === playerId);

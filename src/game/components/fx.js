@@ -2,7 +2,7 @@
  * Shared visual FX, Tết blossoms, fireworks, audio dispatcher, and toast notifications.
  */
 
-import { audio } from '../audio.js';
+import { audio } from '../audio.ts';
 import { BLOSSOM_PETAL_SVG } from './icons.js';
 import { REACTION_MAP } from './constants.js';
 import { formatChips } from './utils.js';

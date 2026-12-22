@@ -2,8 +2,8 @@
  * Xì Dách (Vietnamese Blackjack) game engine.
  */
 
-import { createDeck, shuffleDeck } from '../cards.js';
-import { GAME_META } from './meta.js';
+import { createDeck, shuffleDeck } from '../cards.ts';
+import { GAME_META } from './meta.ts';
 import { findPlayerIndex, nextIndex } from './shared.js';
 
 export function evaluateXiDachHand(cards) {

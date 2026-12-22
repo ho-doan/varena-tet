@@ -1,8 +1,8 @@
 /**
- * Shared formatting, DOM diffing, avatar, stamp, and localStorage helpers.
+ * Shared formatting, DOM diffing, avatar, stamp helpers.
  */
 
-import { AVATAR_FILES, STORAGE_PROFILE_KEY, STORAGE_HISTORY_KEY } from './constants.js';
+import { AVATAR_FILES } from './constants.js';
 
 export function formatChips(num) {
   return Number(num || 0).toLocaleString('vi-VN');
@@ -50,47 +50,6 @@ export function computeIsMyTurn(gs, viewer) {
   if (gs.gameId === 'cao' && gs.phase === 'reveal') return !viewer.done;
   const viewerIdx = gs.players.findIndex((p) => p.id === viewer.id);
   return gs.currentTurn === viewerIdx;
-}
-
-export function loadProfile() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_PROFILE_KEY) || '{}');
-    return {
-      name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : 'Bạn',
-      chips: Number.isFinite(raw.chips) && raw.chips >= 0 ? raw.chips : 2000,
-      wins: Number.isFinite(raw.wins) ? raw.wins : 0,
-      losses: Number.isFinite(raw.losses) ? raw.losses : 0,
-    };
-  } catch {
-    return { name: 'Bạn', chips: 2000, wins: 0, losses: 0 };
-  }
-}
-
-export function saveProfile(profile) {
-  try {
-    localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
-  } catch { /* ignore */ }
-}
-
-export function loadHistory() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
-    return Array.isArray(arr) ? arr.slice(0, 40) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHistory(history) {
-  try {
-    localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(history));
-  } catch { /* ignore */ }
-}
-
-export function clearStoredHistory() {
-  try {
-    localStorage.removeItem(STORAGE_HISTORY_KEY);
-  } catch { /* ignore */ }
 }
 
 export function syncSelectionActionButtons(appState, viewer) {

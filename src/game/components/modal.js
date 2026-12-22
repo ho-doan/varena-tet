@@ -2,7 +2,7 @@
  * Reusable round-result modal component.
  */
 
-import { escapeHtml } from '../cards.js';
+import { escapeHtml } from '../cards.ts';
 import { GAME_META } from '../engines.js';
 import { formatChips } from './utils.js';
 

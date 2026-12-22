@@ -2,9 +2,10 @@
  * Table Event Bindings — static shell actions, card selection/swap/flip, and action bar handlers.
  */
 
+import { ArenaView } from '../../state/arena';
 import { arenaActions, arenaStore } from '../../state/arenaStore.ts';
 
-import { escapeHtml } from '../cards.js';
+import { escapeHtml } from '../cards.ts';
 import { findValidTienLenPlays } from '../engines.js';
 import { REACTION_ITEMS } from '../components/constants.js';
 import { formatChips, syncSelectionActionButtons } from '../components/utils.js';
@@ -91,7 +92,7 @@ export function bindTableStaticEvents(ctx) {
     if (appState.isOnlineGame) {
       realtime.leaveRoom();
     } else {
-      arenaStore.dispatch(arenaActions.viewChanged('lobby'));
+      arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
       appState.gameState = null;
       render();
     }

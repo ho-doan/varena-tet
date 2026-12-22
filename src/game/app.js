@@ -1,7 +1,7 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
-import { escapeHtml } from './cards.js';
-import { audio } from './audio.js';
+import { escapeHtml } from './cards.ts';
+import { audio } from './audio.ts';
 import { GAME_META, createGameState, applyAction } from './engines.js';
 import { chooseBotAction } from './bots.js';
 import { RealtimeClient } from './network.js';
@@ -25,6 +25,7 @@ import {
 } from './components/fx.js';
 import { REACTION_MAP } from './components/constants.js';
 import { showEndModal as openEndModal, closeModal as hideModal } from './components/modal.js';
+import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
 import { bindLobby } from './bindLobby.ts';
 import { renderOnline } from './views/online.js';
@@ -96,25 +97,25 @@ const realtime = new RealtimeClient({
   onStatus: (status, url) => {
     appState.wsStatus = status;
     appState.wsEffectiveUrl = url;
-    if (appState.view === 'online') render();
+    if (appState.view === ArenaView.Online) render();
   },
   onWelcome: (msg) => {
     appState.rooms = msg.rooms || [];
-    if (appState.view === 'online') render();
+    if (appState.view === ArenaView.Online) render();
   },
   onRoomList: (rooms) => {
     appState.rooms = rooms || [];
-    if (appState.view === 'online' && !appState.currentRoom) render();
+    if (appState.view === ArenaView.Online && !appState.currentRoom) render();
   },
   onRoomState: (room, gameState) => {
     appState.currentRoom = room;
     if (gameState) {
-      const wasActive = appState.isOnlineGame && appState.view === 'table';
+      const wasActive = appState.isOnlineGame && appState.view === ArenaView.Table;
       appState.isOnlineGame = true;
       appState.gameState = gameState;
       appState.raiseAmount = Math.max(gameState.betAmount, appState.raiseAmount || gameState.betAmount);
-      if (appState.view !== 'table') {
-        arenaStore.dispatch(arenaActions.viewChanged('table'));
+      if (appState.view !== ArenaView.Table) {
+        arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
         appState.selectedCardIds.clear();
         appState.binhSwapIdx = null;
         appState.recordedEndKey = null;
@@ -130,7 +131,7 @@ const realtime = new RealtimeClient({
       }
       if (gameState.phase === 'gameover') {
         recordIfNeeded(gameState, true);
-        if (wasActive || appState.view === 'table') showEndModal();
+        if (wasActive || appState.view === ArenaView.Table) showEndModal();
       } else {
         closeModal();
       }
@@ -138,7 +139,7 @@ const realtime = new RealtimeClient({
       appState.isOnlineGame = false;
       appState.gameState = null;
       closeModal();
-      if (appState.view === 'table') arenaStore.dispatch(arenaActions.viewChanged('online'));
+      if (appState.view === ArenaView.Table) arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
       render();
     }
   },
@@ -147,11 +148,11 @@ const realtime = new RealtimeClient({
     appState.isOnlineGame = false;
     appState.gameState = null;
     closeModal();
-    if (appState.view === 'table') arenaStore.dispatch(arenaActions.viewChanged('online'));
+    if (appState.view === ArenaView.Table) arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
     render();
   },
   onReaction: (msg) => {
-    if (appState.view !== 'table') return;
+    if (appState.view !== ArenaView.Table) return;
     playReactionVisual(msg.reactionId, msg.fromId, msg.targetId);
   },
   onSfx: (sound) => playSound(sound),
@@ -164,7 +165,7 @@ const realtime = new RealtimeClient({
 function updateHeaderUI() {
   headerChipsEl.textContent = `${formatChips(appState.profile.chips)} chip`;
   document.querySelectorAll('.nav-link').forEach((btn) => {
-    const active = btn.dataset.view === appState.view || (appState.view === 'table' && appState.isOnlineGame && btn.dataset.view === 'online');
+    const active = btn.dataset.view === appState.view || (appState.view === ArenaView.Table && appState.isOnlineGame && btn.dataset.view === ArenaView.Online);
     btn.classList.toggle('is-active', active);
   });
   for (const prefix of ['', 'hud-']) {
@@ -179,7 +180,7 @@ function getViewerPlayer() {
   if (appState.isOnlineGame) {
     return gs.players.find((p) => p.id === realtime.playerId) || gs.players[0];
   }
-  if (appState.mode === 'local2') {
+  if (appState.mode === PlayMode.LocalPair) {
     return gs.players[appState.activeLocalSeat] || gs.players[0];
   }
   return gs.players[0];
@@ -220,14 +221,14 @@ function sendReaction(reactionId, targetId = null) {
   playReactionVisual(reactionId, viewer.id, targetId);
 
   // Playful bot reaction back occasionally in Bot mode
-  if (appState.mode === 'bot' && targetId && targetId.startsWith('bot_') && REACTION_MAP[reactionId]) {
+  if (appState.mode === PlayMode.Bot && targetId && targetId.startsWith('bot_') && REACTION_MAP[reactionId]) {
     if (Math.random() < 0.6) {
       const replyPool = REACTION_MAP[reactionId].tone === 'lucky'
         ? ['lixi', 'flower', 'beer', 'kiss']
         : ['tomato', 'slipper', 'firecracker', 'ball'];
       const reply = replyPool[Math.floor(Math.random() * replyPool.length)];
       setTimeout(() => {
-        if (appState.view !== 'table' || !appState.gameState) return;
+        if (appState.view !== ArenaView.Table || !appState.gameState) return;
         playReactionVisual(reply, targetId, viewer.id);
       }, 950 + Math.floor(Math.random() * 500));
     }
@@ -242,7 +243,7 @@ function recordIfNeeded(gs, isOnline) {
   const meta = GAME_META[gs.gameId];
   const viewerId = isOnline ? realtime.playerId : 'human';
   const myRow = gs.results?.find((r) => r.playerId === viewerId) || gs.results?.[0];
-  const isLocal2 = appState.mode === 'local2';
+  const isLocal2 = appState.mode === PlayMode.LocalPair;
 
   arenaStore.dispatch(arenaActions.matchRecorded({
     affectsProfile: !isLocal2 && Boolean(myRow),
@@ -279,7 +280,7 @@ function startLocalGame(gameId, mode = appState.mode) {
   let players = [];
   let dealerIndex = null;
 
-  if (mode === 'local2') {
+  if (mode === PlayMode.LocalPair) {
     players = [
       { id: 'local_p1', name: 'Người chơi 1', chips: 2000, isBot: false },
       { id: 'local_p2', name: 'Người chơi 2', chips: 2000, isBot: false },
@@ -297,12 +298,12 @@ function startLocalGame(gameId, mode = appState.mode) {
 
   const state = createGameState(gameId, players, { betAmount: appState.betAmount, dealerIndex });
   appState.gameState = state;
-  arenaStore.dispatch(arenaActions.viewChanged('table'));
+  arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
   appState.dealAnimPending = true;
   appState.lastComboKey = '';
   appState.lastBombKey = '';
   appState.lastPot = state.pot || 0;
-  if (mode === 'local2') {
+  if (mode === PlayMode.LocalPair) {
     appState.activeLocalSeat = (gameId === 'binh' || gameId === 'cao') ? 0 : state.currentTurn;
     appState.privacyLocked = true;
     appState.privacyNextSeat = appState.activeLocalSeat;
@@ -312,11 +313,11 @@ function startLocalGame(gameId, mode = appState.mode) {
 
   playSound('deal');
   render();
-  if (mode === 'bot') scheduleLocalBotTurn();
+  if (mode === PlayMode.Bot) scheduleLocalBotTurn();
 }
 
 function maybeHandOffLocal2(prevSeat) {
-  if (appState.mode !== 'local2' || appState.isOnlineGame) return;
+  if (appState.mode !== PlayMode.LocalPair || appState.isOnlineGame) return;
   const gs = appState.gameState;
   if (!gs || gs.phase === 'gameover') return;
 
@@ -379,7 +380,7 @@ function dispatchPlayerAction(action) {
 
   if (gs.phase === 'gameover') {
     setTimeout(showEndModal, gs.gameId === 'cao' ? 520 : 280);
-  } else if (appState.mode === 'bot') {
+  } else if (appState.mode === PlayMode.Bot) {
     scheduleLocalBotTurn();
   }
 }
@@ -387,7 +388,7 @@ function dispatchPlayerAction(action) {
 function scheduleLocalBotTurn() {
   clearBotTimer();
   const gs = appState.gameState;
-  if (!gs || appState.isOnlineGame || appState.mode !== 'bot' || gs.phase === 'gameover') return;
+  if (!gs || appState.isOnlineGame || appState.mode !== PlayMode.Bot || gs.phase === 'gameover') return;
 
   let botPlayer = null;
   if (gs.gameId === 'binh' && gs.phase === 'arranging') {
@@ -425,8 +426,8 @@ const showEndModal = () => openEndModal(appCtx);
 
 function render() {
   updateHeaderUI();
-  const inLobby = appState.view === 'lobby';
-  const inTable = appState.view === 'table';
+  const inLobby = appState.view === ArenaView.Lobby;
+  const inTable = appState.view === ArenaView.Table;
   const wasTable = document.body.classList.contains('is-table-mode');
   mainEl.classList.toggle('is-table-mode', inTable);
   document.documentElement.classList.toggle('is-table-mode', inTable);
@@ -437,15 +438,15 @@ function render() {
   rootEl.hidden = inLobby;
   if (inLobby) rootEl.replaceChildren();
   else if (inTable) renderTable();
-  else if (appState.view === 'online') renderOnline(appCtx);
-  else if (appState.view === 'rules') renderRules(appCtx);
-  else if (appState.view === 'history') renderHistory(appCtx);
+  else if (appState.view === ArenaView.Online) renderOnline(appCtx);
+  else if (appState.view === ArenaView.Rules) renderRules(appCtx);
+  else if (appState.view === ArenaView.History) renderHistory(appCtx);
 }
 
 function renderTable() {
   const gs = appState.gameState;
   if (!gs) {
-    arenaStore.dispatch(arenaActions.viewChanged('lobby'));
+    arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
     render();
     return;
   }
@@ -457,7 +458,7 @@ function renderTable() {
   const showAll = gs.phase === 'gameover';
   const modeLabel = appState.isOnlineGame
     ? `Phòng ${appState.currentRoom?.code || ''}`
-    : appState.mode === 'local2' ? '2 người cùng máy' : 'Đấu Bot thông minh';
+    : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Đấu Bot thông minh';
 
   const shellKey = `${gs.gameId}_${appState.isOnlineGame ? appState.currentRoom?.code : appState.mode}`;
   let shell = rootEl.querySelector('.table-shell');
@@ -523,7 +524,7 @@ function renderTable() {
   if (metaEl && metaEl.textContent !== nextMeta) metaEl.textContent = nextMeta;
 
   const hudRight = document.getElementById('hud-right-actions');
-  const canDealerToggle = !appState.isOnlineGame && appState.mode === 'bot' && gs.gameId === 'xidach';
+  const canDealerToggle = !appState.isOnlineGame && appState.mode === PlayMode.Bot && gs.gameId === 'xidach';
   const canRedeal = !appState.isOnlineGame || (appState.currentRoom?.hostId === realtime.playerId && gs.phase === 'gameover');
   const hudSig = `${canDealerToggle}_${appState.xidachAsDealer}_${canRedeal}_${audio.muted}`;
   if (setHtmlIfChanged(hudRight, hudSig, () => `
@@ -562,7 +563,7 @@ function renderTable() {
   }
 
   const veil = document.getElementById('privacy-veil');
-  const showVeil = appState.mode === 'local2' && !appState.isOnlineGame && appState.privacyLocked && gs.phase !== 'gameover';
+  const showVeil = appState.mode === PlayMode.LocalPair && !appState.isOnlineGame && appState.privacyLocked && gs.phase !== 'gameover';
   if (veil) {
     veil.hidden = !showVeil;
     if (showVeil) {
@@ -634,15 +635,15 @@ const appCtx = {
 document.getElementById('nav-home')?.addEventListener('click', () => {
   clearBotTimer();
   closeModal();
-  arenaStore.dispatch(arenaActions.viewChanged('lobby'));
+  arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
   render();
 });
 
 document.querySelectorAll('.nav-link').forEach((btn) => {
   btn.addEventListener('click', () => {
     const next = btn.dataset.view;
-    if (next !== 'lobby' && next !== 'online' && next !== 'rules' && next !== 'history') return;
-    if (next === 'online') realtime.connect();
+    if (next !== ArenaView.Lobby && next !== ArenaView.Online && next !== ArenaView.Rules && next !== ArenaView.History) return;
+    if (next === ArenaView.Online) realtime.connect();
     clearBotTimer();
     closeModal();
     arenaStore.dispatch(arenaActions.viewChanged(next));
@@ -674,7 +675,7 @@ document.addEventListener('click', () => {
 });
 
 bindLobby(lobbyEl, (gameId, mode) => {
-  if (mode === 'online') {
+  if (mode === PlayMode.Online) {
     arenaStore.dispatch(arenaActions.onlineGameSelected(gameId));
     realtime.connect();
     render();

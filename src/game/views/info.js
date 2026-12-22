@@ -2,7 +2,7 @@
  * Rules & Match History Views.
  */
 
-import { escapeHtml } from '../cards.js';
+import { escapeHtml } from '../cards.ts';
 import { RULES_TEXT } from '../components/constants.js';
 import { formatChips } from '../components/utils.js';
 import { arenaActions, arenaStore } from '../../state/arenaStore.ts';

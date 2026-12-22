@@ -7,8 +7,8 @@ import {
   shuffleDeck,
   liengSuitValue,
   RANK_LABEL,
-} from '../cards.js';
-import { GAME_META } from './meta.js';
+} from '../cards.ts';
+import { GAME_META } from './meta.ts';
 import { findPlayerIndex, nextIndex, distributeSidePots } from './shared.js';
 
 export function evaluateLiengHand(cards) {

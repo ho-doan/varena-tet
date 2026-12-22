@@ -5,9 +5,11 @@
 
 const STORAGE_KEY = 'songbai52_muted';
 
-class CardAudio {
+export class CardAudio {
+  private ctx: AudioContext | null = null;
+  muted: boolean;
+
   constructor() {
-    this.ctx = null;
     try {
       this.muted = localStorage.getItem(STORAGE_KEY) === '1';
     } catch {
@@ -18,7 +20,7 @@ class CardAudio {
   ensureCtx() {
     if (this.muted) return null;
     if (!this.ctx && typeof window !== 'undefined') {
-      const AC = window.AudioContext || window.webkitAudioContext;
+      const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
     }
@@ -28,7 +30,7 @@ class CardAudio {
     return this.ctx;
   }
 
-  setMuted(muted) {
+  setMuted(muted: boolean) {
     this.muted = Boolean(muted);
     try {
       localStorage.setItem(STORAGE_KEY, this.muted ? '1' : '0');
@@ -71,7 +73,14 @@ class CardAudio {
     src.stop(now + duration);
   }
 
-  tone(freq, duration = 0.14, type = 'triangle', gainAmt = 0.09, delay = 0, freqEnd = null) {
+  tone(
+    freq: number,
+    duration = 0.14,
+    type: OscillatorType = 'triangle',
+    gainAmt = 0.09,
+    delay = 0,
+    freqEnd: number | null = null,
+  ) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
@@ -151,7 +160,7 @@ class CardAudio {
     this.tone(180, 0.11, 'square', 0.035, 0, 150);
   }
 
-  playReaction(reactionId) {
+  playReaction(reactionId: string) {
     switch (reactionId) {
       case 'ball':
         this.tone(240, 0.12, 'sine', 0.09, 0, 95);

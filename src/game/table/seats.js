@@ -2,7 +2,7 @@
  * Table Opponent Seats — counter-clockwise polar oval anchors and zero-flicker DOM patching.
  */
 
-import { escapeHtml, renderCardFaceHtml, renderCardBackHtml } from '../cards.js';
+import { escapeHtml, renderCardFaceHtml, renderCardBackHtml } from '../cards.ts';
 import { COIN_SVG } from '../components/icons.js';
 import { formatChips, getAvatarUrl, getSeatStamp } from '../components/utils.js';
 

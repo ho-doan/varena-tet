@@ -7,8 +7,8 @@ import {
   shuffleDeck,
   sortCardsStandard,
   formatCardText,
-} from '../cards.js';
-import { GAME_META } from './meta.js';
+} from '../cards.ts';
+import { GAME_META } from './meta.ts';
 import { findPlayerIndex, removeCardsByIds, groupByRank } from './shared.js';
 
 export function isPhomMeld(cards) {

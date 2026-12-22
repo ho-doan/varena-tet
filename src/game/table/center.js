@@ -2,7 +2,7 @@
  * Table Center Arena — zero-flicker patching for Tiến Lên plays, Phỏm stock/discard, and pot displays.
  */
 
-import { renderCardFaceHtml, renderCardBackHtml } from '../cards.js';
+import { renderCardFaceHtml, renderCardBackHtml } from '../cards.ts';
 import { canEatForPhom } from '../engines.js';
 import { CHIP_STACK_SVG } from '../components/icons.js';
 import { formatChips, setHtmlIfChanged, computeIsMyTurn } from '../components/utils.js';

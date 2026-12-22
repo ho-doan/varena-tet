@@ -9,7 +9,7 @@ import {
   escapeHtml,
   renderCardFaceHtml,
   renderFlipCardHtml,
-} from '../cards.js';
+} from '../cards.ts';
 import {
   canEatForPhom,
   validateBinhArrangement,

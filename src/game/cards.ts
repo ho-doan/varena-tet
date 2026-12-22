@@ -7,8 +7,47 @@
  * preventing lifted cards from occluding neighboring cards or causing mis-taps.
  */
 
-export const SUITS = ['S', 'C', 'D', 'H']; // ♠ < ♣ < ♦ < ♥ (Tiến Lên order)
-export const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]; // 11=J, 12=Q, 13=K, 14=A
+export const SUITS = ['S', 'C', 'D', 'H'] as const; // ♠ < ♣ < ♦ < ♥ (Tiến Lên order)
+export const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const; // 11=J, 12=Q, 13=K, 14=A
+
+export type Suit = typeof SUITS[number];
+export type Rank = typeof RANKS[number];
+
+export interface Card {
+  readonly r: Rank;
+  readonly s: Suit;
+  readonly id: string;
+}
+
+interface CardOptions {
+  size?: string;
+  interactive?: boolean;
+  dataAttrs?: string;
+  animate?: boolean;
+  dealDelay?: number;
+}
+
+interface CardBackOptions extends CardOptions {
+  label?: string;
+  extraClass?: string;
+  animClass?: string;
+  zIndex?: number;
+}
+
+interface CardFaceOptions extends CardOptions {
+  selected?: boolean;
+  playable?: boolean;
+  badge?: string;
+  extraClass?: string;
+  animClass?: string;
+  zIndex?: number;
+  tilt?: number;
+}
+
+interface FlipCardOptions extends CardOptions {
+  label?: string;
+  flipped?: boolean;
+}
 
 export const SUIT_SYMBOL = {
   S: '♠',
@@ -47,32 +86,32 @@ export const RANK_LABEL = {
   14: 'A',
 };
 
-export function tlRankValue(rank) {
+export function tlRankValue(rank: Rank) {
   return rank === 2 ? 12 : rank - 3;
 }
 
-export function suitValue(suit) {
+export function suitValue(suit: Suit) {
   return SUITS.indexOf(suit);
 }
 
-export function liengSuitValue(suit) {
+export function liengSuitValue(suit: Suit) {
   return ['S', 'C', 'H', 'D'].indexOf(suit);
 }
 
-export function tlCardValue(card) {
+export function tlCardValue(card: Card) {
   return tlRankValue(card.r) * 4 + suitValue(card.s);
 }
 
-export function stdCardValue(card) {
+export function stdCardValue(card: Card) {
   return card.r * 4 + suitValue(card.s);
 }
 
-export function cardId(card) {
+export function cardId(card: Pick<Card, 'r' | 's'>) {
   return `${card.r}${card.s}`;
 }
 
 export function createDeck() {
-  const deck = [];
+  const deck: Card[] = [];
   for (const s of SUITS) {
     for (const r of RANKS) {
       deck.push({ r, s, id: `${r}${s}` });
@@ -81,7 +120,7 @@ export function createDeck() {
   return deck;
 }
 
-export function shuffleDeck(deck) {
+export function shuffleDeck(deck: readonly Card[]) {
   const arr = deck.slice();
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -90,11 +129,11 @@ export function shuffleDeck(deck) {
   return arr;
 }
 
-export function sortCardsTienLen(cards) {
+export function sortCardsTienLen(cards: readonly Card[]) {
   return cards.slice().sort((a, b) => tlCardValue(a) - tlCardValue(b));
 }
 
-export function sortCardsBySuit(cards) {
+export function sortCardsBySuit(cards: readonly Card[]) {
   return cards.slice().sort((a, b) => {
     const ds = suitValue(a.s) - suitValue(b.s);
     if (ds !== 0) return ds;
@@ -102,18 +141,18 @@ export function sortCardsBySuit(cards) {
   });
 }
 
-export function sortCardsStandard(cards) {
+export function sortCardsStandard(cards: readonly Card[]) {
   return cards.slice().sort((a, b) => {
     if (a.r !== b.r) return a.r - b.r;
     return suitValue(a.s) - suitValue(b.s);
   });
 }
 
-export function formatCardText(card) {
+export function formatCardText(card: Card) {
   return `${RANK_LABEL[card.r]}${SUIT_SYMBOL[card.s]}`;
 }
 
-export function escapeHtml(str) {
+export function escapeHtml(str: unknown) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -122,7 +161,7 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-const PIP_LAYOUTS = {
+const PIP_LAYOUTS: Partial<Record<Rank, [number, number, boolean?][]>> = {
   2: [[50, 22], [50, 78, true]],
   3: [[50, 20], [50, 50], [50, 80, true]],
   4: [[28, 22], [72, 22], [28, 78, true], [72, 78, true]],
@@ -134,7 +173,7 @@ const PIP_LAYOUTS = {
   10: [[28, 18], [72, 18], [50, 29], [28, 39], [72, 39], [28, 61, true], [72, 61, true], [50, 71, true], [28, 82, true], [72, 82, true]],
 };
 
-function renderSuitSvg(suit, className = '') {
+function renderSuitSvg(suit: Suit, className = '') {
   if (suit === 'S') {
     return `<svg viewBox="0 0 24 24" class="${className}" aria-hidden="true"><path fill="currentColor" d="M12 2.2C10.2 5.4 4.2 10 4.2 14.3c0 2.5 2 4.3 4.3 4.3 1.2 0 2.2-.5 2.9-1.2-.2 1.8-.9 3.3-2.1 4.4h5.4c-1.2-1.1-1.9-2.6-2.1-4.4.7.7 1.7 1.2 2.9 1.2 2.3 0 4.3-1.8 4.3-4.3 0-4.3-6-8.9-7.8-12.1z"/></svg>`;
   }
@@ -147,7 +186,7 @@ function renderSuitSvg(suit, className = '') {
   return `<svg viewBox="0 0 24 24" class="${className}" aria-hidden="true"><path fill="currentColor" d="M12 2.6c-2.2 0-3.9 1.7-3.9 3.8 0 1 .4 1.9 1 2.6-.5-.2-1-.3-1.6-.3-2.2 0-3.9 1.7-3.9 3.8 0 2.1 1.7 3.8 3.9 3.8 1.5 0 2.7-.8 3.4-2-.2 2.4-.9 4.5-2.1 6.1h6.4c-1.2-1.6-1.9-3.7-2.1-6.1.7 1.2 1.9 2 3.4 2 2.2 0 3.9-1.7 3.9-3.8 0-2.1-1.7-3.8-3.9-3.8-.6 0-1.1.1-1.6.3.6-.7 1-1.6 1-2.6 0-2.1-1.7-3.8-3.9-3.8z"/></svg>`;
 }
 
-function renderCourtArt(rank, suit) {
+function renderCourtArt(rank: Rank, suit: Suit) {
   const isRed = suit === 'H' || suit === 'D';
   const primary = isRed ? '#a31c24' : '#1b2024';
   const gold = '#c29b48';
@@ -194,7 +233,7 @@ function renderCourtArt(rank, suit) {
   </div>`;
 }
 
-function buildFaceContent(card, badge = '') {
+function buildFaceContent(card: Card, badge = '') {
   const label = RANK_LABEL[card.r];
   const sym = SUIT_SYMBOL[card.s];
   let centerHtml = '';
@@ -230,7 +269,7 @@ function buildBackContent() {
   `;
 }
 
-export function renderCardFaceHtml(card, opts = {}) {
+export function renderCardFaceHtml(card: Card, opts: CardFaceOptions = {}) {
   const {
     selected = false,
     playable = true,
@@ -278,7 +317,7 @@ export function renderCardFaceHtml(card, opts = {}) {
   </${tag}>`;
 }
 
-export function renderCardBackHtml(opts = {}) {
+export function renderCardBackHtml(opts: CardBackOptions = {}) {
   const {
     size = 'md',
     extraClass = '',
@@ -319,7 +358,7 @@ export function renderCardBackHtml(opts = {}) {
 /**
  * 3D flippable card for Bài Cào "Nặn bài" and dramatic reveals.
  */
-export function renderFlipCardHtml(card, opts = {}) {
+export function renderFlipCardHtml(card: Card, opts: FlipCardOptions = {}) {
   const {
     flipped = false,
     size = 'lg',
