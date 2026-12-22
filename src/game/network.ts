@@ -3,18 +3,82 @@
  * Auto-detects same-origin /ws, supports custom server URL for static deployments (e.g. ChatGPT Sites).
  */
 
+import type { GameId } from './engines/meta';
+import type { Player, PlayerAction, TableState } from './gameTypes';
+
 const WS_URL_KEY = 'songbai52_ws_url';
 
+export enum ConnectionStatus {
+  Disconnected = 'disconnected',
+  Connecting = 'connecting',
+  Connected = 'connected',
+}
+
+interface RoomInfo {
+  code: string;
+  gameId: GameId;
+  betAmount: number;
+  maxPlayers: number;
+}
+
+export interface RoomSummary extends RoomInfo {
+  gameName: string;
+  hostName: string;
+  playerCount: number;
+  status: 'waiting' | 'playing';
+}
+
+export interface Room extends RoomInfo {
+  hostId: string;
+  players: (Player & { ready: boolean; connected: boolean })[];
+  chat: { id: string; sender: string; text: string; ts: number }[];
+}
+
+interface WelcomeMessage {
+  type: 'welcome';
+  playerId: string;
+  rooms: RoomSummary[];
+}
+
+interface ReactionMessage {
+  type: 'room:reaction';
+  fromId: string;
+  targetId: string | null;
+  reactionId: string;
+}
+
+type ServerMessage =
+  | WelcomeMessage
+  | ReactionMessage
+  | { type: 'room:list'; rooms: RoomSummary[] }
+  | { type: 'room:state'; room: Room; gameState: TableState | null }
+  | { type: 'room:left' | 'pong' }
+  | { type: 'sfx'; sound: string }
+  | { type: 'error'; error: string };
+
+interface RealtimeHandlers {
+  onStatus?(status: ConnectionStatus, url: string): void;
+  onWelcome?(msg: WelcomeMessage): void;
+  onRoomList?(rooms: RoomSummary[]): void;
+  onRoomState?(room: Room, game: TableState | null): void;
+  onRoomLeft?(): void;
+  onReaction?(msg: ReactionMessage): void;
+  onSfx?(sound: string): void;
+  onError?(message: string): void;
+}
+
 export class RealtimeClient {
-  constructor(handlers = {}) {
+  private readonly handlers: RealtimeHandlers;
+  private ws: WebSocket | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private manualClose = false;
+  playerId: string | null = null;
+  status = ConnectionStatus.Disconnected;
+  rooms: RoomSummary[] = [];
+
+  constructor(handlers: RealtimeHandlers = {}) {
     this.handlers = handlers;
-    this.ws = null;
-    this.playerId = null;
-    this.status = 'disconnected'; // disconnected | connecting | connected
-    this.reconnectTimer = null;
-    this.pingTimer = null;
-    this.manualClose = false;
-    this.rooms = [];
   }
 
   getSavedUrl() {
@@ -25,7 +89,7 @@ export class RealtimeClient {
     }
   }
 
-  saveCustomUrl(url) {
+  saveCustomUrl(url: string) {
     try {
       const clean = String(url || '').trim();
       if (clean) localStorage.setItem(WS_URL_KEY, clean);
@@ -43,7 +107,7 @@ export class RealtimeClient {
     return `${proto}//${window.location.host}/ws`;
   }
 
-  setStatus(status) {
+  private setStatus(status: ConnectionStatus) {
     this.status = status;
     this.handlers.onStatus?.(status, this.getEffectiveUrl());
   }
@@ -54,13 +118,13 @@ export class RealtimeClient {
       return;
     }
     this.clearTimers();
-    this.setStatus('connecting');
+    this.setStatus(ConnectionStatus.Connecting);
 
     let socket;
     try {
       socket = new WebSocket(this.getEffectiveUrl());
     } catch {
-      this.setStatus('disconnected');
+      this.setStatus(ConnectionStatus.Disconnected);
       this.scheduleReconnect();
       return;
     }
@@ -69,7 +133,7 @@ export class RealtimeClient {
 
     socket.onopen = () => {
       if (this.ws !== socket) return;
-      this.setStatus('connected');
+      this.setStatus(ConnectionStatus.Connected);
       this.pingTimer = setInterval(() => {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
           this.ws.send(JSON.stringify({ type: 'ping' }));
@@ -78,12 +142,14 @@ export class RealtimeClient {
     };
 
     socket.onmessage = (ev) => {
-      let msg;
+      if (this.ws !== socket) return;
+      let msg: ServerMessage;
       try {
         msg = JSON.parse(ev.data);
       } catch {
         return;
       }
+      if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'welcome') {
         this.playerId = msg.playerId;
         this.rooms = msg.rooms || [];
@@ -119,7 +185,7 @@ export class RealtimeClient {
     socket.onclose = () => {
       if (this.ws !== socket) return;
       this.clearTimers();
-      this.setStatus('disconnected');
+      this.setStatus(ConnectionStatus.Disconnected);
       if (!this.manualClose) this.scheduleReconnect();
     };
 
@@ -135,7 +201,7 @@ export class RealtimeClient {
       try { this.ws.close(); } catch { /* ignore */ }
       this.ws = null;
     }
-    this.setStatus('disconnected');
+    this.setStatus(ConnectionStatus.Disconnected);
   }
 
   scheduleReconnect() {
@@ -151,7 +217,7 @@ export class RealtimeClient {
     if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
   }
 
-  send(payload) {
+  private send(payload: { type: string; [key: string]: unknown }) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       this.handlers.onError?.('Chưa kết nối tới máy chủ WebSocket.');
       return false;
@@ -164,11 +230,11 @@ export class RealtimeClient {
     this.send({ type: 'room:list' });
   }
 
-  createRoom({ gameId, name, betAmount }) {
+  createRoom({ gameId, name, betAmount }: { gameId: GameId; name: string; betAmount: number }) {
     return this.send({ type: 'room:create', gameId, name, betAmount });
   }
 
-  joinRoom({ code, name }) {
+  joinRoom({ code, name }: { code: string; name: string }) {
     return this.send({ type: 'room:join', code, name });
   }
 
@@ -184,7 +250,7 @@ export class RealtimeClient {
     return this.send({ type: 'room:remove_bot' });
   }
 
-  changeGame(gameId, betAmount) {
+  changeGame(gameId: GameId, betAmount: number) {
     return this.send({ type: 'room:change_game', gameId, betAmount });
   }
 
@@ -192,15 +258,15 @@ export class RealtimeClient {
     return this.send({ type: 'room:start' });
   }
 
-  sendAction(action) {
+  sendAction(action: PlayerAction) {
     return this.send({ type: 'game:action', action });
   }
 
-  sendChat(text) {
+  sendChat(text: string) {
     return this.send({ type: 'room:chat', text });
   }
 
-  sendReaction(reactionId, targetId = null) {
+  sendReaction(reactionId: string, targetId: string | null = null) {
     return this.send({ type: 'room:reaction', reactionId, targetId });
   }
 }

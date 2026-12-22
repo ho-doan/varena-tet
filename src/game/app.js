@@ -4,7 +4,7 @@ import { escapeHtml } from './cards.ts';
 import { audio } from './audio.ts';
 import { GAME_META, createGameState, applyAction } from './engines.js';
 import { chooseBotAction } from './bots.js';
-import { RealtimeClient } from './network.js';
+import { RealtimeClient } from './network.ts';
 import { TET_LANTERN_SVG } from './components/icons.js';
 import {
   formatChips,
