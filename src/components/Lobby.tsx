@@ -6,6 +6,7 @@ import { playSound } from '../game/components/fx.ts';
 import { PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore';
 import { useArenaSelector } from '../state/hooks';
+import { TienLenSettings } from './TienLenSettings';
 
 const modes = [
   { id: PlayMode.Bot, label: 'Bot' },
@@ -21,6 +22,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
   const mode = useArenaSelector(state => state.mode);
   const botCount = useArenaSelector(state => state.botCount);
   const betAmount = useArenaSelector(state => state.betAmount);
+  const rules = useArenaSelector(state => state.tienLenRules);
   const playerName = useArenaSelector(state => state.profile.name);
   const [draftName, setDraftName] = useState<string | null>(null);
 
@@ -62,6 +64,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
             >{label}</button>
           ))}
         </div>
+        <TienLenSettings rules={rules} onSave={value => arenaStore.dispatch(arenaActions.tienLenRulesChanged(value))} />
         <div className="setup-fields">
           <label className="inline-field">
             <span>Tên</span>

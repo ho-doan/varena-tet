@@ -2,7 +2,7 @@
 
 import { audio } from './audio.ts';
 import { GAME_META, createGameState, applyAction } from './engines.ts';
-import { chooseBotAction } from './bots.ts';
+import { chooseBotAction, interruptingBot } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient } from './network';
@@ -12,6 +12,7 @@ import { REACTION_MAP } from './components/constants.ts';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
 import { computeIsMyTurn } from './table/selectors';
+import { tienLenOpeningOrder } from './engines/tienlen';
 
 interface GameEvents {
   onOnline(rooms: OnlineSession | null): void;
@@ -23,6 +24,7 @@ interface GameEvents {
 export function mountGame(events: GameEvents) {
   const { onOnline, onTable, onMutedChange, onResult } = events;
   const appState = new TableSession();
+  let localOpeningOrder: string[] = [];
   const closeModal = () => onResult(null);
 
   const clearBotTimer = () => {
@@ -159,6 +161,7 @@ export function mountGame(events: GameEvents) {
     const key = `${gs.gameId}_${gs.log}_${gs.players.map((p) => p.delta).join(',')}`;
     if (appState.recordedEndKey === key) return;
     appState.recordedEndKey = key;
+    if (!isOnline) localOpeningOrder = tienLenOpeningOrder(gs);
 
     const meta = GAME_META[gs.gameId];
     const viewerId = isOnline ? realtime.playerId : 'human';
@@ -213,7 +216,10 @@ export function mountGame(events: GameEvents) {
       dealerIndex = gameId === 'xidach' ? (appState.xidachAsDealer ? 0 : players.length - 1) : players.length - 1;
     }
 
+    if (gameId !== 'tienlen') localOpeningOrder = [];
     const state = createGameState(gameId, players, {
+      tienLenOpeningOrder: localOpeningOrder,
+      tienLenRules: arenaStore.getState().tienLenRules,
       betAmount: appState.betAmount,
       dealerIndex,
     });
@@ -230,7 +236,11 @@ export function mountGame(events: GameEvents) {
 
     playSound('deal');
     render();
-    if (mode === PlayMode.Bot) scheduleLocalBotTurn();
+    if (state.phase === 'gameover') {
+      appState.privacyLocked = false;
+      recordIfNeeded(state, false);
+      showEndModal();
+    } else if (mode === PlayMode.Bot) scheduleLocalBotTurn();
   }
 
   function maybeHandOffLocal2(prevSeat: number) {
@@ -307,7 +317,7 @@ export function mountGame(events: GameEvents) {
     } else if (gs.gameId === 'cao' && gs.phase === 'reveal') {
       botPlayer = gs.players.find((p) => p.isBot && !p.done);
     } else {
-      const cur = gs.players[gs.currentTurn];
+      const cur = interruptingBot(gs) ?? gs.players[gs.currentTurn];
       if (cur && cur.isBot) botPlayer = cur;
     }
     if (!botPlayer) return;

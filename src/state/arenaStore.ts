@@ -1,9 +1,11 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { GameId } from '../game/engines/meta';
 import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, type MatchResult } from './arena';
-import { loadHistory, loadProfile, saveHistory, saveProfile } from './playerStorage';
+import { loadHistory, loadProfile, saveHistory, saveProfile, loadTienLenRules, saveTienLenRules } from './playerStorage';
+import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 export const initialState: ArenaState = {
+  tienLenRules: normalizeTienLenRules(),
   mode: PlayMode.Bot,
   botCount: 3,
   betAmount: 100,
@@ -17,6 +19,9 @@ const arenaSlice = createSlice({
   name: 'arena',
   initialState,
   reducers: {
+    tienLenRulesChanged(state, { payload }: PayloadAction<TienLenRules>) {
+      state.tienLenRules = payload;
+    },
     viewChanged(state, { payload }: PayloadAction<ArenaView>) {
       state.view = payload;
     },
@@ -62,12 +67,13 @@ export const arenaStore = configureStore({
   reducer: arenaSlice.reducer,
   preloadedState: typeof window === 'undefined'
     ? initialState
-    : { ...initialState, profile: loadProfile(), history: loadHistory() },
+    : { ...initialState, profile: loadProfile(), history: loadHistory(), tienLenRules: loadTienLenRules() },
 });
 
 let previousState = arenaStore.getState();
 arenaStore.subscribe(() => {
   const state = arenaStore.getState();
+  if (state.tienLenRules !== previousState.tienLenRules) saveTienLenRules(state.tienLenRules);
   if (state.profile !== previousState.profile) saveProfile(state.profile);
   if (state.history !== previousState.history) saveHistory(state.history);
   previousState = state;

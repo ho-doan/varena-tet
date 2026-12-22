@@ -15,6 +15,12 @@ import {
   evaluateXiDachHand,
 } from './engines.ts';
 import { tlRankValue } from './cards.ts';
+import { findFourPairsInterrupt } from './engines/tienlen.ts';
+
+export function interruptingBot(state: GameState) {
+  if (state.gameId !== 'tienlen' || state.phase !== 'playing' || !state.lastCombo) return;
+  return state.players.find(p => p.isBot && p.seat !== state.currentTurn && findFourPairsInterrupt(state, p));
+}
 
 export function chooseBotAction(state: GameState, botId: string): PlayerAction | null {
   const index = state.players.findIndex((p) => p.id === botId);
@@ -33,6 +39,23 @@ export function chooseBotAction(state: GameState, botId: string): PlayerAction |
 }
 
 function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen']['players'][number]): PlayerAction {
+  if (state.phase === 'declaring') {
+    return { type: player.hand.some(c => c.r === 2) ? 'declare_pigs' : 'skip_pigs' };
+  }
+  if (state.phase === 'catching') {
+    const candidates = state.players.filter(p => p !== player && state.pigTargets.includes(p.id));
+    const target = candidates.sort((a, b) => b.hand.length - a.hand.length)[0];
+    // Use public hand sizes and known cards only.
+    const seen = [...state.playedCards, ...player.hand].filter(c => c.r === 2).length;
+    if (target && seen < 4 && (target.hand.length >= 5 || (state.players.length === 4 && candidates.length === 1))) {
+      return { type: 'catch_pigs', targetId: target.id };
+    }
+    return { type: 'skip_pigs' };
+  }
+  if (state.currentTurn !== player.seat) {
+    const interrupt = findFourPairsInterrupt(state, player);
+    if (interrupt) return { type: 'play', cardIds: interrupt.cards.map(c => c.id) };
+  }
   const plays = findValidTienLenPlays(player.hand, state.lastCombo, state.mustIncludeCardId);
   if (plays.length === 0) return { type: 'pass' };
 
@@ -55,6 +78,7 @@ function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen'][
       const isBomb = combo.type === 'four' || combo.type === '3pairs' || combo.type === '4pairs';
       let score = -avgRank * 3 + combo.length * 4.5;
       if (usesTwo) score -= 24;
+      if (state.tienLenRules.threeSpades && combo.cards.some(c => c.id === '3S')) score -= 35;
       if (isBomb) score -= 30;
       if (minOppCards <= 2 && combo.length === 1) score += avgRank * 2.5;
       return { combo, score };

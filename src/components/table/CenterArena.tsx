@@ -14,6 +14,11 @@ interface Props {
 function CenterStage({ game, viewer, dispatch }: Props) {
   const potEffects = usePotEffects();
   if (game.gameId === 'tienlen') {
+    if (game.phase === 'catching' || game.phase === 'declaring') {
+      return <div className="center-cards" role="status" style={{ textAlign: 'center' }}>
+        {game.phase === 'declaring' ? 'Tự khai thúi heo' : `Bắt thúi heo · Bắt sai đền ${formatChips(game.betAmount)} chip`}
+      </div>;
+    }
     const cards = game.lastCombo?.cards ?? [];
     const len = cards.length;
     return (

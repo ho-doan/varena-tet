@@ -2,7 +2,8 @@
  * Tiến Lên Miền Nam game engine.
  */
 
-import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TienLenCombo } from '../gameTypes.ts';
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo } from '../gameTypes.ts';
+import { countKhap, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
 import type { Card, Rank } from '../cards.ts';
 import {
   createDeck,
@@ -111,7 +112,7 @@ export function checkTienLenInstantWin(hand: Card[]) {
   const counts = new Map<Rank, number>();
   for (const c of hand) counts.set(c.r, (counts.get(c.r) || 0) + 1);
   if (counts.get(2) === 4) return 'Tứ quý Heo';
-  if (counts.size === 13) return 'Sảnh rồng (3–A)';
+  if (counts.size === 13) return 'Sảnh rồng (3–2)';
 
   const pairRanks = Array.from(counts.entries())
     .filter(([r, cnt]) => r !== 2 && cnt >= 2)
@@ -134,18 +135,26 @@ export function checkTienLenInstantWin(hand: Card[]) {
   return null;
 }
 
-function calcTienLenThoiPenalty(hand: Card[]) {
+export function canInterruptTienLen(state: TableState, seat: number, combo: TienLenCombo | null) {
+  return state.gameId === 'tienlen' && state.phase === 'playing' && !!state.lastCombo &&
+    state.lastPlayerIndex !== seat && !state.players[seat]?.finishedRank &&
+    combo?.type === '4pairs' && canBeatTienLen(combo, state.lastCombo);
+}
+
+export function findFourPairsInterrupt(state: TableState, player: { seat: number; hand: Card[] }) {
+  if (!state.lastCombo || player.hand.length < 8 || state.lastPlayerIndex === player.seat) return;
+  return findValidTienLenPlays(player.hand, state.lastCombo).find(combo => canInterruptTienLen(state, player.seat, combo));
+}
+
+function calcTienLenThoiPenalty(hand: Card[], rules: TienLenRules) {
   if (!hand || hand.length === 0) return { mult: 0, labels: [] };
   const labels = [];
-  let mult = 0;
+  const autoPigs = !rules.declarePigs && !rules.catchPigs;
+  let mult = autoPigs ? pigUnits(hand, rules) : 0;
   const counts = new Map<Rank, number>();
   for (const c of hand) {
     counts.set(c.r, (counts.get(c.r) || 0) + 1);
-    if (c.r === 2) {
-      const isRed = c.s === 'D' || c.s === 'H';
-      mult += isRed ? 2 : 1;
-      labels.push(isRed ? 'heo đỏ' : 'heo đen');
-    }
+    if (autoPigs && c.r === 2) labels.push(formatCardText(c));
   }
   for (const [r, cnt] of counts.entries()) {
     if (r !== 2 && cnt === 4) {
@@ -261,7 +270,20 @@ export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | nu
   return results.sort((a, b) => a.length - b.length || a.highVal - b.highVal);
 }
 
+// The next higher seat is on the right of the bottom player. Clockwise goes left.
+function clockwiseFrom(players: Player[], first: number) {
+  const n = players.length;
+  return players.map((_, offset) => (first + n - offset) % n);
+}
+
+export function tienLenOpeningOrder(state: TableState) {
+  if (state.gameId !== 'tienlen' || state.phase !== 'gameover') return [];
+  const first = state.players.findIndex(p => p.id === state.results?.[0]?.playerId);
+  return first < 0 ? [] : clockwiseFrom(state.players, first).map(i => state.players[i].id);
+}
+
 export function createTienLenState(players: Player[], options: GameOptions): GameStates['tienlen'] {
+  const tienLenRules = normalizeTienLenRules(options.tienLenRules);
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.tienlen.defaultBet;
   const pStates: GameStates['tienlen']['players'] = players.map((p, idx) => ({
@@ -290,15 +312,22 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
       }
     }
   });
-  const isFirstTurn3Spade = mustInclude === '3S';
+  const returning = options.tienLenOpeningOrder?.find(id => players.some(p => p.id === id));
+  if (returning) starter = players.findIndex(p => p.id === returning);
+  const isFirstTurn3Spade = !returning && mustInclude === '3S';
 
   const state: GameStates['tienlen'] = {
+    tienLenRules,
+    khapCounts: pStates.map(p => countKhap(p.hand)),
+    pigQueue: [],
+    pigTargets: [],
+    settlements: [],
     gameId: 'tienlen',
     phase: 'playing',
     betAmount,
     players: pStates,
     currentTurn: starter,
-    mustIncludeCardId: isFirstTurn3Spade ? '3S' : null,
+    mustIncludeCardId: isFirstTurn3Spade && !tienLenRules.threeSpades ? '3S' : null,
     lastCombo: null,
     lastPlayerIndex: null,
     trickHistory: [],
@@ -314,8 +343,9 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
   };
 
   // Instant win (Tới trắng) check
-  const instantWinnerIdx = pStates.findIndex((p) => Boolean(checkTienLenInstantWin(p.hand)));
-  if (instantWinnerIdx !== -1) {
+  const instantWinnerIdx = tienLenRules.allowInstantWin
+    ? clockwiseFrom(players, starter).find(i => checkTienLenInstantWin(pStates[i].hand)) : undefined;
+  if (instantWinnerIdx !== undefined) {
     const winner = pStates[instantWinnerIdx];
     const reason = checkTienLenInstantWin(winner.hand);
     state.phase = 'gameover';
@@ -336,21 +366,30 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
       return { playerId: p.id, name: p.name, rank: 2, handLabel: `Thua tới trắng`, delta: p.delta };
     }).sort((a, b) => a.rank - b.rank);
     state.log = `${winner.name} Tới trắng (${reason})!`;
+    settleKhap(state);
+    for (const row of state.results) row.delta = pStates.find(p => p.id === row.playerId)!.delta;
   }
 
   return state;
 }
 
 export function applyTienLenAction(state: GameStates['tienlen'], playerId: string, action: PlayerAction): ActionResult {
-  if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx === -1) return { ok: false, error: 'Không tìm thấy người chơi.' };
-  if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
+  if (state.phase === 'declaring' || state.phase === 'catching') return reviewPigs(state, idx, action);
+  if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
+  if (idx !== state.currentTurn && action.type !== 'play') return { ok: false, error: 'Chưa đến lượt của bạn.' };
   const player = state.players[idx];
-  state.bombEvent = null;
+  if (player.finishedRank !== null) return { ok: false, error: 'Bạn đã về.' };
 
   if (action.type === 'pass') {
     if (!state.lastCombo || state.lastPlayerIndex === null) return { ok: false, error: 'Bạn đang giữ cái, phải đánh ít nhất 1 lá.' };
+    // Only an untouched player can be liable for declining a block in a two-cóng finish.
+    if (state.players.length === 4 && !state.finishOrder.length && player.hand.length === 13 &&
+        findValidTienLenPlays(player.hand, state.lastCombo).length) {
+      state.skippedBlocker = idx;
+    }
+    state.bombEvent = null;
     player.passed = true;
     player.statusText = 'Bỏ lượt';
     state.log = `${player.name} bỏ lượt.`;
@@ -369,6 +408,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       state.players.forEach((p) => { p.passed = false; if (p.statusText === 'Bỏ lượt') p.statusText = ''; });
       state.lastCombo = null;
       state.lastPlayerIndex = null;
+      state.skippedBlocker = undefined;
       state.trickHistory = [];
       state.currentTurn = leader;
       state.log = `Vòng mới — ${state.players[leader].name} ra bài.`;
@@ -386,6 +426,9 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     const combo = classifyTienLenCombo(removed);
     if (!combo) return { ok: false, error: 'Tổ hợp bài không hợp lệ.' };
+    if (idx !== state.currentTurn && !canInterruptTienLen(state, idx, combo)) {
+      return { ok: false, error: 'Ngoài lượt chỉ được chặt bằng 4 đôi thông.' };
+    }
 
     if (state.mustIncludeCardId && !combo.cards.some((c) => c.id === state.mustIncludeCardId)) {
       return { ok: false, error: 'Lượt đầu tiên phải có lá 3♠.' };
@@ -395,7 +438,11 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       return { ok: false, error: 'Bài đánh ra không chặn được bài trên bàn.' };
     }
 
-    const isBomb = state.lastCombo && (
+    state.bombEvent = null;
+    player.passed = false;
+    const doublePigChop = state.tienLenRules.doublePigChop && combo.type === 'pair' && combo.cards[0].r === 2 &&
+      state.lastCombo?.type === 'pair' && state.lastCombo.cards[0].r === 2;
+    const isBomb = doublePigChop || state.lastCombo && (
       (combo.type === '3pairs' || combo.type === 'four' || combo.type === '4pairs') &&
       ((state.lastCombo.type === 'single' && state.lastCombo.cards[0].r === 2) ||
        (state.lastCombo.type === 'pair' && state.lastCombo.cards[0].r === 2) ||
@@ -405,17 +452,17 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     if (isBomb && state.lastCombo && state.lastPlayerIndex !== null) {
       const victim = state.players[state.lastPlayerIndex];
-      const penalty = state.betAmount * (combo.type === '4pairs' ? 3 : combo.type === 'four' ? 2 : 1);
-      victim.chips -= penalty;
-      victim.delta -= penalty;
-      player.chips += penalty;
-      player.delta += penalty;
+      const penalty = state.betAmount * (combo.type === '4pairs' ? 3 : combo.type === 'four' || doublePigChop ? 2 : 1);
+      transfer(state, victim, player, penalty, 'Chặt ' + state.lastCombo.label);
       state.bombEvent = `${player.name} chặt ${state.lastCombo.label} của ${victim.name} (+${penalty})!`;
       state.log = state.bombEvent;
     } else {
       state.log = `${player.name} đánh ${combo.label}.`;
     }
 
+    const beatenSeat = state.lastPlayerIndex;
+    const skippedBlocker = state.skippedBlocker;
+    state.skippedBlocker = undefined;
     player.hand = remaining;
     player.statusText = combo.label;
     state.mustIncludeCardId = null;
@@ -431,16 +478,29 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       player.statusText = player.finishedRank === 1 ? 'Về nhất!' : `Về thứ ${player.finishedRank}`;
       state.log = `${player.name} đã hết bài (${player.statusText})!`;
 
-      const stillPlaying = state.players.filter((p) => p.finishedRank === null);
-      if (stillPlaying.length <= 1) {
-        if (stillPlaying.length === 1) {
-          const lastP = stillPlaying[0];
-          lastP.finishedRank = state.finishOrder.length + 1;
-          state.finishOrder.push(lastP.id);
-          lastP.statusText = 'Về bét';
+      if (player.finishedRank === 1) {
+        state.wonWithThreeSpades = state.tienLenRules.threeSpades && combo.type === 'single' && removed[0].id === '3S';
+        // Freeze untouched hands when the first player finishes, before playing for lower ranks.
+        const untouched = state.players.filter(p => p.hand.length === 13);
+        state.congSeats = untouched.map(p => p.seat);
+        if (state.players.length === 4 && untouched.length === 2 && beatenSeat !== null) {
+          state.liableSeat = skippedBlocker ?? beatenSeat;
         }
-        finalizeTienLen(state);
-        return { ok: true, sound: isBomb ? 'bomb' : 'win', finished: true };
+        for (const p of untouched) {
+          p.finishedRank = state.players.length - untouched.length + 1;
+          p.statusText = 'Cóng';
+        }
+      }
+      const stillPlaying = state.players.filter(p => p.finishedRank === null);
+      const endAtFirst = state.tienLenRules.payout !== 'rank';
+      if (endAtFirst || stillPlaying.length <= 1) {
+        for (const other of stillPlaying) {
+          other.finishedRank = endAtFirst ? 2 : state.finishOrder.length + 1;
+          state.finishOrder.push(other.id);
+          other.statusText = 'Còn bài';
+        }
+        for (const seat of state.congSeats ?? []) state.finishOrder.push(state.players[seat].id);
+        return startSettlement(state);
       }
     }
 
@@ -462,51 +522,146 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function finalizeTienLen(state: GameStates['tienlen']) {
-  state.phase = 'gameover';
-  const n = state.players.length;
-  const payouts = n === 2 ? [1, -1] : n === 3 ? [2, 0, -2] : [2, 1, -1, -2];
-  const byId = new Map(state.players.map((p) => [p.id, p]));
-  const winnerPlayer = byId.get(state.finishOrder[0]);
-  const thoiNotes = new Map<string, string>();
+type Match = GameStates['tienlen'];
+type Seat = Match['players'][number];
 
-  // Base finish payouts
-  state.finishOrder.forEach((pid, rankIdx) => {
-    const p = byId.get(pid)!;
-    const mult = payouts[rankIdx] ?? 0;
-    const change = mult * state.betAmount;
-    p.chips += change;
-    p.delta += change;
+function transfer(state: Match, from: Seat, to: Seat, amount: number, reason: string) {
+  if (!amount) return;
+  from.delta -= amount;
+  from.chips -= amount;
+  to.delta += amount;
+  to.chips += amount;
+  state.settlements.push(`${reason} · ${from.name} → ${to.name} · ${amount} chip`);
+}
+
+function settleKhap(state: Match) {
+  if (!state.tienLenRules.countKhap) return;
+  const max = Math.max(...state.khapCounts);
+  const winners = state.players.filter(p => state.khapCounts[p.seat] === max);
+  state.players.forEach(p => {
+    const diff = max - state.khapCounts[p.seat];
+    if (!diff) return;
+    const amount = diff * state.betAmount;
+    const share = Math.floor(amount / winners.length);
+    winners.forEach((winner, i) => {
+      const part = share + (i < amount % winners.length ? 1 : 0);
+      transfer(state, p, winner, part, `Khạp (${max} − ${max - diff})`);
+    });
   });
+}
 
-  // Zero-sum thối 2 / thối hàng transfer from losers to rank-1 winner
-  if (winnerPlayer) {
-    state.finishOrder.slice(1).forEach((pid) => {
-      const p = byId.get(pid)!;
-      const thoi = calcTienLenThoiPenalty(p.hand);
-      if (thoi.mult > 0) {
-        const penalty = thoi.mult * state.betAmount;
-        p.chips -= penalty;
-        p.delta -= penalty;
-        winnerPlayer.chips += penalty;
-        winnerPlayer.delta += penalty;
-        thoiNotes.set(p.id, `Thối ${thoi.labels.join(', ')}`);
-      }
+function startSettlement(state: Match): ActionResult {
+  if (state.liableSeat !== undefined) {
+    finalizeTienLen(state);
+    return { ok: true, sound: 'win', finished: true };
+  }
+  const remaining = state.players.filter(p => p.hand.length && !state.congSeats?.includes(p.seat));
+  state.pigTargets = remaining.map(p => p.id);
+  if (state.tienLenRules.declarePigs) {
+    state.phase = 'declaring';
+    state.pigQueue = remaining.map(p => p.seat);
+  }
+  return advanceReview(state);
+}
+
+function advanceReview(state: Match): ActionResult {
+  if (!state.pigQueue.length && state.phase !== 'catching' && state.tienLenRules.catchPigs) {
+    state.phase = 'catching';
+    state.pigQueue = state.finishOrder.map(id => findPlayerIndex(state, id))
+      .filter(i => !state.congSeats?.includes(i));
+  }
+  if (state.phase === 'catching') {
+    state.pigQueue = state.pigQueue.filter(i => state.pigTargets.some(id => id !== state.players[i].id));
+  }
+  if (!state.pigQueue.length) {
+    finalizeTienLen(state);
+    return { ok: true, sound: 'win', finished: true };
+  }
+  state.bombEvent = null;
+  state.currentTurn = state.pigQueue[0];
+  const verb = state.phase === 'declaring' ? 'khai heo' : 'bắt thúi heo';
+  state.log = `Đến lượt ${state.players[state.currentTurn].name} ${verb}.`;
+  return { ok: true, sound: 'play' };
+}
+
+function reviewPigs(state: Match, idx: number, action: PlayerAction): ActionResult {
+  if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
+  const actor = state.players[idx];
+  if (state.phase === 'declaring' && action.type === 'declare_pigs') {
+    const amount = pigUnits(actor.hand, state.tienLenRules) * state.betAmount;
+    if (!amount) return { ok: false, error: 'Bạn không còn heo để khai.' };
+    const winner = state.players[findPlayerIndex(state, state.finishOrder[0])];
+    transfer(state, actor, winner, amount, 'Tự khai thúi heo');
+    state.pigTargets = state.pigTargets.filter(id => id !== actor.id);
+  } else if (state.phase === 'catching' && action.type === 'catch_pigs') {
+    if (action.targetId === actor.id || !state.pigTargets.includes(action.targetId)) {
+      return { ok: false, error: 'Không thể bắt người này.' };
+    }
+    const target = state.players[findPlayerIndex(state, action.targetId)];
+    const amount = pigUnits(target.hand, state.tienLenRules) * state.betAmount;
+    if (amount) transfer(state, target, actor, amount, 'Bắt thúi heo');
+    else transfer(state, actor, target, state.betAmount, 'Đền bắt sai');
+    state.pigTargets = state.pigTargets.filter(id => id !== target.id);
+  } else if (action.type !== 'skip_pigs') {
+    return { ok: false, error: 'Hãy hoàn tất lượt kiểm tra heo.' };
+  }
+  state.pigQueue.shift();
+  return advanceReview(state);
+}
+
+function finalizeTienLen(state: Match) {
+  state.phase = 'gameover';
+  const { players, tienLenRules: rules, betAmount: bet } = state;
+  const ranked = state.finishOrder.map(id => players[findPlayerIndex(state, id)]);
+  const winner = ranked[0];
+  const payouts = players.length === 2 ? [1, -1] : players.length === 3 ? [2, 0, -2] : [2, 1, -1, -2];
+  // Replace each untouched player's normal loss. Preserve the other ranked players' payouts.
+  if (rules.payout === 'rank' && state.liableSeat === undefined) {
+    ranked.forEach((p, i) => {
+      if (!state.congSeats?.includes(p.seat)) return;
+      payouts[0] += payouts[i] + 3;
+      payouts[i] = -3;
     });
   }
-
-  const results = state.finishOrder.map((pid, rankIdx) => {
-    const p = byId.get(pid)!;
-    const baseLabel = p.hand.length ? `Còn ${p.hand.length} lá` : 'Hết bài';
-    const thoiText = thoiNotes.get(p.id);
-    return {
-      playerId: p.id,
-      name: p.name,
-      rank: rankIdx + 1,
-      handLabel: thoiText ? `${baseLabel} · ${thoiText}` : baseLabel,
-      delta: p.delta,
-    };
+  const labels = ranked.map((p, i) => {
+    const notes = [p.hand.length ? `Còn ${p.hand.length} lá` : 'Hết bài'];
+    const cong = state.congSeats?.includes(p.seat);
+    if (state.liableSeat !== undefined) {
+      if (p.seat === state.liableSeat) {
+        const reason = cong ? 'Đền ×5 vì bỏ lượt khi có thể chặn' : 'Đền cóng ×5';
+        transfer(state, p, winner, 5 * bet, reason);
+        notes.push(reason);
+      } else if (cong) notes.push('Cóng · miễn trả');
+    } else if (rules.payout === 'rank') {
+      p.chips += payouts[i] * bet;
+      p.delta += payouts[i] * bet;
+      notes.push(cong ? 'Cóng ×3' : `Hạng ${i + 1} (${payouts[i] * bet})`);
+    } else if (cong) {
+      notes.push('Cóng ×3');
+      transfer(state, p, winner, 3 * bet, 'Cóng ×3');
+    } else if (i) {
+      const byCards = rules.payout === 'cards';
+      transfer(state, p, winner, byCards ? p.hand.length * bet : bet,
+        byCards ? `${p.hand.length} điểm` : 'Nhất ăn tất');
+    }
+    if (state.wonWithThreeSpades) {
+      if (i) transfer(state, p, winner, bet, 'Tới 3♠');
+      else notes.push('Tới 3♠');
+    }
+    if (rules.countKhap) notes.push(`${state.khapCounts[p.seat]} khạp`);
+    const thoi = calcTienLenThoiPenalty(p.hand, rules);
+    if (i && !cong && state.liableSeat === undefined && thoi.mult) {
+      const label = `Thối ${thoi.labels.join(', ')}`;
+      transfer(state, p, winner, thoi.mult * bet, label);
+      notes.push(label);
+    }
+    return notes.join(' · ');
   });
-  state.results = results;
-  state.log = `Kết thúc ván! ${results[0].name} giành hạng Nhất.`;
+  settleKhap(state);
+  state.results = ranked.map((p, i) => ({
+    playerId: p.id, name: p.name, rank: p.finishedRank!, handLabel: labels[i], delta: p.delta,
+  }));
+  state.log = state.liableSeat !== undefined
+    ? `${players[state.liableSeat].name} đền 5 cược cho ${winner.name}. Hai người còn lại được miễn.`
+    : state.wonWithThreeSpades ? `${winner.name} về nhất bằng 3♠!` : `${winner.name} giành hạng Nhất.`;
 }

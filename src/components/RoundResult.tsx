@@ -24,7 +24,7 @@ export function RoundResult({ game, online, onReplay, onClose }: RoundSummary) {
           {game.results?.map((row, i) => (
             <div key={row.playerId} className={i === 0 ? 'result-row is-first' : 'result-row'}>
               <div>
-                <strong>{i + 1}. {row.name}</strong>
+                <strong>{game.gameId === 'tienlen' ? row.rank : i + 1}. {row.name}</strong>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{row.handLabel}</div>
               </div>
               <span className={`tabular-nums ${row.delta >= 0 ? 'text-win' : 'text-loss'}`}>
@@ -33,6 +33,11 @@ export function RoundResult({ game, online, onReplay, onClose }: RoundSummary) {
             </div>
           ))}
         </div>
+        {!!game.settlements?.length && (
+          <div className="tl-settlements">
+            {game.settlements.map((line, i) => <div key={i}>{line}</div>)}
+          </div>
+        )}
         {game.gameId === 'binh' && !!game.chiComparisons?.length && (
           <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
             {game.chiComparisons.map((line, i) => <div key={i}>{line}</div>)}

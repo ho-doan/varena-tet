@@ -27,7 +27,7 @@ export function ViewerHand({ frame, controls, children }: Props) {
   const showAll = game.phase === 'gameover';
   const { displayHand, handSummary } = selectHand(game, viewer, isMyTurn, controls.bySuit);
   const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
-  const canSelect = !showAll && (game.gameId === 'tienlen' || game.gameId === 'phom');
+  const canSelect = game.phase === 'playing' && (game.gameId === 'tienlen' || game.gameId === 'phom');
   const layout = displayHand.length <= 5 ? 'is-spread' : displayHand.length >= 11 ? 'is-compact' : '';
   const turn = isMyTurn && !binh;
   return (

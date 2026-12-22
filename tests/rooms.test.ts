@@ -47,7 +47,7 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   const started = await request(host, { type: 'room:start' });
   assert.equal(started.room.players.length, 5);
   assert.equal(started.gameState?.phase, 'betting');
-  for (const type of ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game']) {
+  for (const type of ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules']) {
     const reply = await request(host, { type, gameId: 'cao' }, 'error');
     assert.match(reply.error!, /đang diễn ra/);
   }
@@ -57,4 +57,7 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   const waiting = await request(host, { type: 'room:change_game', gameId: 'to' });
   assert.equal(waiting.gameState, null);
   assert.deepEqual(waiting.room.players.map(p => p.chips), [2000, 2000, 2000, 2000]);
+  await request(host, { type: 'room:change_game', gameId: 'tienlen' });
+  const rejected = await request(clients[1], { type: 'room:tienlen_rules', tienLenRules: { payout: 'cards' } }, 'error');
+  assert.match(rejected.error!, /chủ phòng/);
 });

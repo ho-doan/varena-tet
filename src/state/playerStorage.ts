@@ -1,5 +1,16 @@
 import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY } from '../game/components/constants.ts';
 import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } from './arena';
+import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
+
+const rulesKey = 'songbai52_tienlen_v1';
+export const loadTienLenRules = () => normalizeTienLenRules(read(rulesKey));
+export function saveTienLenRules(rules: TienLenRules) {
+  try {
+    localStorage.setItem(rulesKey, JSON.stringify(rules));
+  } catch {
+    // The current session still retains the rules.
+  }
+}
 
 function read(key: string): unknown {
   try {

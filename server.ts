@@ -11,7 +11,9 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GAME_META, createGameState, applyAction, sanitizeStateForPlayer } from './src/game/engines.ts';
-import { chooseBotAction } from './src/game/bots.ts';
+import { chooseBotAction, interruptingBot } from './src/game/bots.ts';
+import { normalizeTienLenRules, type TienLenRules } from './src/game/engines/tienlenRules.ts';
+import { tienLenOpeningOrder } from './src/game/engines/tienlen.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,6 +41,8 @@ interface ChatMessage {
 }
 
 interface Room {
+  tienLenOpeningOrder?: string[];
+  tienLenRules: TienLenRules;
   code: string;
   gameId: GameId;
   hostId: string;
@@ -117,6 +121,7 @@ function broadcastRoomState(room: Room) {
     sendJson(p.ws, {
       type: 'room:state',
       room: {
+        tienLenRules: room.tienLenRules,
         code: room.code,
         gameId: room.gameId,
         hostId: room.hostId,
@@ -133,6 +138,7 @@ function broadcastRoomState(room: Room) {
 function syncChipsFromGame(room: Room) {
   // Keep the pre-deal balance until settlement. Aborting a hand must not burn the pot.
   if (room.gameState?.phase !== 'gameover') return;
+  room.tienLenOpeningOrder = tienLenOpeningOrder(room.gameState);
   for (const gp of room.gameState.players) {
     const rp = room.players.find((x) => x.id === gp.id);
     if (rp) rp.chips = gp.chips;
@@ -160,7 +166,7 @@ function scheduleBotTurn(room: Room) {
   } else if (room.gameId === 'cao' && room.gameState.phase === 'reveal') {
     botPlayer = room.gameState.players.find((p) => p.isBot && !p.done);
   } else {
-    const cur = room.gameState.players[room.gameState.currentTurn];
+    const cur = interruptingBot(room.gameState) ?? room.gameState.players[room.gameState.currentTurn];
     if (cur && cur.isBot) botPlayer = cur;
   }
 
@@ -279,6 +285,7 @@ wss.on('connection', (ws: WebSocket) => {
         ws,
       };
       const room: Room = {
+        tienLenRules: normalizeTienLenRules(msg.tienLenRules),
         code,
         gameId,
         hostId: player.id,
@@ -340,8 +347,18 @@ wss.on('connection', (ws: WebSocket) => {
     if (!room) return;
 
     if (typeof msg.type === 'string' && room.gameState && !isGameOver(room.gameState) &&
-        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game'].includes(msg.type)) {
+        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules'].includes(msg.type)) {
       sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
+      return;
+    }
+
+    if (msg.type === 'room:tienlen_rules') {
+      if (room.hostId !== meta.playerId || room.gameId !== 'tienlen') {
+        sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Tiến Lên được đổi luật.' });
+        return;
+      }
+      room.tienLenRules = normalizeTienLenRules(msg.tienLenRules);
+      broadcastRoomState(room);
       return;
     }
 
@@ -385,6 +402,7 @@ wss.on('connection', (ws: WebSocket) => {
         sendJson(ws, { type: 'error', error: `${nextGame.name} chỉ hỗ trợ tối đa ${nextGame.maxPlayers} người.` });
         return;
       }
+      if (room.gameId !== nextGame.id) room.tienLenOpeningOrder = undefined;
       room.gameId = nextGame.id;
       room.maxPlayers = nextGame.maxPlayers;
       room.betAmount = Math.max(50, Math.min(5000, Number(msg.betAmount) || nextGame.defaultBet));
@@ -405,6 +423,8 @@ wss.on('connection', (ws: WebSocket) => {
         if (p.chips < room.betAmount * 2) p.chips = 2000;
       });
       room.gameState = createGameState(room.gameId, room.players, {
+        tienLenOpeningOrder: room.tienLenOpeningOrder,
+        tienLenRules: room.tienLenRules,
         betAmount: room.betAmount,
         dealerIndex: room.players.length - 1,
       });

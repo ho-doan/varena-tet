@@ -125,6 +125,11 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     assert.equal(await clients[1].page.locator('#modal-play-again').count(), 0);
     const replay = await update(clients, () => host.locator('#modal-play-again').click());
     checkViews(replay, count);
+    if (id === 'tienlen' && replay[0].gameState?.phase === 'playing') {
+      const next = replay[0].gameState;
+      assert.equal(next.players[next.currentTurn].id, results[0].playerId);
+      assert.equal(next.mustIncludeCardId, null);
+    }
     if (replay[0].gameState?.phase !== 'gameover') {
       await Promise.all(clients.map(c => c.page.getByRole('dialog').waitFor({ state: 'hidden' })));
     }
@@ -156,6 +161,66 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Tiến Lên settings persist and only the host can edit room rules', async t => {
+    const host = new Client(await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' }));
+    const guest = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
+    t.after(() => Promise.all([host.page.close(), guest.page.close()]));
+    const page = host.page;
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Cài đặt Tiến Lên' }).click();
+    const settings = page.getByRole('dialog', { name: 'Luật Tiến Lên' });
+    await settings.getByRole('combobox', { name: 'Cách tính tiền' }).selectOption('cards');
+    await settings.getByLabel('Cho phép tới trắng').uncheck();
+    await settings.getByLabel('Chặt đôi heo chồng').check();
+    await settings.getByLabel('Tính khạp').check();
+    await settings.screenshot({ path: output + '/tienlen-settings.png' });
+    await settings.getByRole('button', { name: 'Lưu luật' }).click();
+    await Promise.all([host.connect(url, 0), guest.connect(url, 1)]);
+    const [created] = await update([host], () => page.locator('#form-create-room button').click());
+    await guest.page.locator('#ws-join-code').fill(created.room.code);
+    await update([host, guest], () => guest.page.locator('#form-join-room button').click());
+    await guest.page.getByRole('button', { name: 'Xem luật Tiến Lên' }).click();
+    const instant = guest.page.getByLabel('Cho phép tới trắng');
+    assert.ok(await instant.isDisabled());
+    assert.equal(await instant.isChecked(), false);
+    assert.equal(await guest.page.getByRole('combobox', { name: 'Cách tính tiền' }).inputValue(), 'cards');
+    await page.getByRole('button', { name: 'Cài đặt Tiến Lên' }).click();
+    await settings.getByLabel('Tới 3 bích').check();
+    await settings.getByLabel('Thúi heo (tự khai)').check();
+    await settings.getByLabel('Bắt thúi heo').check();
+    await update([host, guest], () => settings.getByRole('button', { name: 'Lưu luật' }).click());
+    await guest.page.getByRole('button', { name: 'Đóng' }).click();
+    const snapshots = await update([host, guest], () => page.locator('#btn-start-online').click());
+    for (const { gameState } of snapshots) {
+      assert.equal(gameState?.tienLenRules?.threeSpades, true);
+      assert.equal(gameState?.tienLenRules?.doublePigChop, true);
+      assert.equal(gameState?.tienLenRules?.countKhap, true);
+      assert.equal(gameState?.mustIncludeCardId, null);
+    }
+    const clients = [host, guest];
+    let game = snapshots[0].gameState!;
+    for (let step = 0; game.phase !== 'gameover'; step++) {
+      assert.ok(step < 90);
+      const actor = clients[game.currentTurn];
+      const own = actor.state!.gameState!;
+      let button = '#btn-tl-skip';
+      if (game.phase === 'playing') {
+        const me = own.players[game.currentTurn];
+        assert.ok(isViewer(me));
+        const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null);
+        if (plays.length) await actor.page.locator('#btn-tl-hint').click();
+        button = plays.length ? '#btn-tl-play' : '#btn-tl-pass';
+      } else if (game.phase === 'catching') {
+        button = '[data-catch]';
+      }
+      const [next] = await update(clients, () => actor.page.locator(button).click());
+      game = next.gameState!;
+    }
+    assert.equal(game.results!.reduce((sum, r) => sum + r.delta, 0), 0);
+    assert.ok(game.settlements?.some(s => /Bắt thúi heo|Đền bắt sai|Cóng ×3/.test(s)));
+    await page.getByRole('dialog', { name: 'Kết quả ván Tiến Lên' }).waitFor();
+    assert.deepEqual([...host.errors, ...guest.errors], []);
+  });
   await t.test('Keeping the system setting remembers the answer and follows live changes', async t => {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     t.after(() => page.close());

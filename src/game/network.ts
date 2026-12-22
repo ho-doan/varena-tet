@@ -4,6 +4,7 @@
  */
 
 import type { GameId } from './engines/meta';
+import type { TienLenRules } from './engines/tienlenRules';
 import type { Player, PlayerAction, OnlineState } from './gameTypes';
 
 const WS_URL_KEY = 'songbai52_ws_url';
@@ -29,6 +30,7 @@ export interface RoomSummary extends RoomInfo {
 }
 
 export interface Room extends RoomInfo {
+  tienLenRules: TienLenRules;
   hostId: string;
   players: (Player & { ready: boolean; connected: boolean })[];
   chat: { id: string; sender: string; text: string; ts: number }[];
@@ -230,8 +232,12 @@ export class RealtimeClient {
     this.send({ type: 'room:list' });
   }
 
-  createRoom({ gameId, name, betAmount }: { gameId: GameId; name: string; betAmount: number }) {
-    return this.send({ type: 'room:create', gameId, name, betAmount });
+  createRoom(options: { gameId: GameId; name: string; betAmount: number; tienLenRules: TienLenRules }) {
+    return this.send({ type: 'room:create', ...options });
+  }
+
+  setTienLenRules(tienLenRules: TienLenRules) {
+    return this.send({ type: 'room:tienlen_rules', tienLenRules });
   }
 
   joinRoom({ code, name }: { code: string; name: string }) {

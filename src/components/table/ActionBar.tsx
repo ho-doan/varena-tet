@@ -2,6 +2,8 @@ import { formatChips } from '../../game/components/utils';
 import { selectBet, selectPhomActions, selectXiDachActions } from '../../game/table/selectors';
 import type { TableFrame } from '../../game/table/TableSession';
 import type { HandControls } from './useHandControls';
+import { canInterruptTienLen, classifyTienLenCombo, findFourPairsInterrupt } from '../../game/engines/tienlen';
+import { pigUnits } from '../../game/engines/tienlenRules';
 
 export function ActionBar({ frame, controls, replay }: {
   frame: TableFrame;
@@ -20,8 +22,30 @@ export function ActionBar({ frame, controls, replay }: {
   }
 
   if (gs.gameId === 'tienlen') {
+    if (gs.phase === 'declaring' || gs.phase === 'catching') {
+      if (!isMyTurn) return <span>{gs.log}</span>;
+      const units = pigUnits(viewer.hand, gs.tienLenRules!);
+      return <>
+        {gs.phase === 'declaring'
+          ? <button type="button" id="btn-tl-declare" className="btn-gold" disabled={!units} onClick={() => dispatch({ type: 'declare_pigs' })}>
+              {units ? `Khai heo (−${formatChips(units * gs.betAmount)})` : 'Không có heo'}
+            </button>
+          : gs.players.filter(p => p.id !== viewer.id && gs.pigTargets?.includes(p.id)).map(p =>
+              <button key={p.id} type="button" data-catch={p.id} className="btn-gold" onClick={() => dispatch({ type: 'catch_pigs', targetId: p.id })}>
+                Bắt <span className="tl-catch-name">{p.name}</span>
+              </button>)}
+        <button type="button" id="btn-tl-skip" className="btn-ghost" onClick={() => dispatch({ type: 'skip_pigs' })}>Bỏ qua</button>
+      </>;
+    }
+    const interrupt = !isMyTurn && findFourPairsInterrupt(gs, viewer);
+    const canPlay = isMyTurn || (selected.length === 8 &&
+      canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id)))));
+    if (interrupt && !selected.length) {
+      return <button type="button" className="btn-gold" onClick={() =>
+        dispatch({ type: 'play', cardIds: interrupt.cards.map(c => c.id) })}>Chặt ngay · 4 đôi thông</button>;
+    }
     return <>
-      <button type="button" className="btn-gold" id="btn-tl-play" onClick={() => dispatch({ type: 'play', cardIds: selected })} disabled={!isMyTurn || selected.length === 0}>
+      <button type="button" className="btn-gold" id="btn-tl-play" onClick={() => dispatch({ type: 'play', cardIds: selected })} disabled={!canPlay || selected.length === 0}>
         <span className="lbl-full">Đánh bài ({selected.length})</span>
         <span className="lbl-short">Đánh ({selected.length})</span>
       </button>

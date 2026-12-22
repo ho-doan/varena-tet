@@ -52,8 +52,8 @@ export const RULES_TEXT = [
   {
     id: 'tienlen',
     title: 'Tiến Lên Miền Nam',
-    body: 'Chia 13 lá mỗi người. Ván đầu người giữ 3♠ đánh trước. Các bộ hợp lệ gồm Rác, Đôi, Sám, Sảnh (tối thiểu 3 lá, không có 2), 3 đôi thông, 4 đôi thông và Tứ quý.',
-    extra: 'Luật chặt heo: 3 đôi thông chặt 1 heo; Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông; 4 đôi thông chặt được cả Tứ quý.',
+    body: 'Mỗi người 13 lá. Ván đầu, người có lá thấp nhất đi trước và phải đánh 3♠ nếu có, trừ khi bật Tới 3 bích. Ván sau người thắng mở bài. Nếu họ rời bàn, ưu tiên ghế kế tiếp theo chiều kim đồng hồ. Sảnh từ 3 lá và đôi thông không chứa 2.',
+    extra: '3 đôi thông chặt 1 heo. Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và không cần đúng lượt. Cóng trả 3 cược. Nếu có hai nhà cóng khi người chặn về nhất, người đánh bị chặn đền 5 cược. Nếu có người chặn được nhưng bỏ lượt ở giữa, người đó đền thay.',
   },
   {
     id: 'phom',

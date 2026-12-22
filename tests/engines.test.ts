@@ -9,6 +9,8 @@ import { getOpponentDisplayCards, mapOpponentSeats } from '../src/game/table/sea
 import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
+import { countKhap, normalizeTienLenRules, type TienLenRules } from '../src/game/engines/tienlenRules.ts';
+import { tienLenOpeningOrder } from '../src/game/engines/tienlen.ts';
 import assert from 'node:assert/strict';
 
 import {
@@ -60,6 +62,168 @@ function assertZeroSum(state: GameState, msg = 'Chip deltas must sum to 0') {
 /* ============================================================================
  * 1. TIẾN LÊN MIỀN NAM
  * ========================================================================== */
+
+function tienLenDeal(hands: string[], rules: Partial<TienLenRules> = {}) {
+  const game = createGameState('tienlen', makePlayers(hands.length), {
+    tienLenRules: { allowInstantWin: false, ...rules },
+  });
+  game.currentTurn = 0;
+  game.mustIncludeCardId = null;
+  game.players.forEach((p, i) => { p.hand = cards(...hands[i].split(' ')); });
+  game.khapCounts = game.players.map(p => countKhap(p.hand));
+  return game;
+}
+
+test('Tiến Lên: the same six pairs win instantly only when allowed', t => {
+  let seed = 27;
+  t.mock.method(Math, 'random', () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const enabled = createGameState('tienlen', makePlayers(4));
+  assert.equal(checkTienLenInstantWin(enabled.players[0].hand), '6 đôi');
+  assert.equal(enabled.phase, 'gameover');
+  seed = 27;
+  const disabled = createGameState('tienlen', makePlayers(4), { tienLenRules: { allowInstantWin: false } });
+  assert.deepEqual(disabled.players[0].hand, enabled.players[0].hand);
+  assert.equal(disabled.phase, 'playing');
+  assert.equal(disabled.mustIncludeCardId, '3S');
+  assert.ok(disabled.players.every(p => !p.delta));
+});
+
+test('Tiến Lên: previous winner opens without 3♠, then clockwise survivors take priority', () => {
+  const g = tienLenDeal(['4S', '5C', '6S', '9C'], { payout: 'winner' });
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['4S'] }).ok);
+  const order = tienLenOpeningOrder(g);
+  assert.deepEqual(order, ['p0', 'p3', 'p2', 'p1']);
+  const options = { tienLenOpeningOrder: order, tienLenRules: { allowInstantWin: false } };
+  const next = createGameState('tienlen', makePlayers(4), options);
+  assert.equal(next.currentTurn, 0);
+  assert.equal(next.mustIncludeCardId, null);
+  const survivors = createGameState('tienlen', makePlayers(4).slice(1), options);
+  assert.equal(survivors.players[survivors.currentTurn].id, 'p3');
+  assert.equal(survivors.mustIncludeCardId, null);
+});
+
+test('Tiến Lên: a skipped legal block shifts the five-bet liability from A to B', () => {
+  for (const payout of ['rank', 'winner', 'cards'] as const) {
+    for (const scenario of ['direct', 'cannotBlock', 'canBlock']) {
+      const b = scenario === 'canBlock' ? '3H 4H 5H 6H 7H 8H 9H 10H JH QH KH AH 2H'
+        : '3H 4H 5H 6H 7H 8H 9H 10H JH QH 3C 4C 5C';
+      const d = '3D 4D 5D 6D 7D 8D 9D 10D JD QD KD AD 2D';
+      const direct = scenario === 'direct';
+      const g = tienLenDeal(['KS 2S', ...(direct ? ['AS', b] : [b, 'AS']), d],
+        { payout, declarePigs: true, catchPigs: true });
+      assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['13S'] }).ok);
+      if (!direct) {
+        assert.ok(applyAction(g, 'p1', { type: 'pass' }).ok);
+        assert.ok(!('skippedBlocker' in sanitizeStateForPlayer(g, 'p2')));
+      }
+      assert.ok(applyAction(g, direct ? 'p1' : 'p2', { type: 'play', cardIds: ['14S'] }).ok);
+      assert.equal(g.phase, 'gameover');
+      assert.equal(g.liableSeat, scenario === 'canBlock' ? 1 : 0);
+      assert.deepEqual(g.players.map(p => p.delta), direct ? [-500, 500, 0, 0] :
+        scenario === 'canBlock' ? [0, -500, 500, 0] : [-500, 0, 500, 0]);
+      assert.equal(g.settlements.length, 1);
+      assertZeroSum(g);
+    }
+  }
+});
+
+test('Tiến Lên: passing a beatable play cannot cause liability on a later play', () => {
+  const g = tienLenDeal(['3S 5S 9S', '3H 4H 5H 6H 7H 8H 9H 10H JH QH KH AH 2H',
+    '4S 6S', '3D 4D 5D 6D 7D 8D 9D 10D JD QD KD AD 2D']);
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3S'] }).ok);
+  assert.ok(applyAction(g, 'p1', { type: 'pass' }).ok);
+  assert.equal(g.skippedBlocker, 1);
+  assert.ok(applyAction(g, 'p2', { type: 'play', cardIds: ['4S'] }).ok);
+  assert.equal(g.skippedBlocker, undefined);
+  assert.ok(applyAction(g, 'p3', { type: 'pass' }).ok);
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['5S'] }).ok);
+  assert.ok(applyAction(g, 'p2', { type: 'play', cardIds: ['6S'] }).ok);
+  assert.deepEqual(g.players.map(p => p.delta), [-500, 0, 500, 0]);
+});
+
+test('Tiến Lên: one untouched seat pays three bets, no liability in any payout mode', () => {
+  for (const payout of ['rank', 'winner', 'cards'] as const) {
+    const g = tienLenDeal(['3S 7S', '4S 8S', '6S', '3D 4D 5D 6D 7D 8D 9D 10D JD QD KD AD 2D'], { payout });
+    for (const [seat, card] of ['3S', '4S', '6S'].entries()) {
+      assert.ok(applyAction(g, 'p' + seat, { type: 'play', cardIds: [card] }).ok);
+    }
+    assert.equal(g.liableSeat, undefined);
+    if (payout === 'rank') {
+      assert.equal(g.currentTurn, 0);
+      assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['7S'] }).ok);
+    }
+    assert.equal(g.phase, 'gameover');
+    assert.equal(g.players[3].delta, -300);
+    assertZeroSum(g);
+  }
+});
+
+test('Tiến Lên: only four pairs can interrupt, including after a pass', () => {
+  const g = tienLenDeal(['2H 9S', '6H', '3S 3C 4S 4C 5S 5C 6S 6C 7D']);
+  g.players[2].passed = true;
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['2H'] }).ok);
+  const ids = g.players[2].hand.slice(0, 8).map(c => c.id);
+  assert.equal(applyAction(g, 'p2', { type: 'play', cardIds: ids.slice(0, 6) }).ok, false);
+  assert.equal(applyAction(g, 'p2', { type: 'pass' }).ok, false);
+  assert.ok(applyAction(g, 'p2', { type: 'play', cardIds: ids }).ok);
+  assert.equal(g.currentTurn, 0);
+  assert.equal(g.players[2].passed, false);
+  assert.deepEqual(g.players.map(p => p.delta), [-300, 0, 300]);
+});
+
+test('Tiến Lên: a higher pair of twos charges exactly two bets only when enabled', () => {
+  for (const doublePigChop of [false, true]) {
+    const g = tienLenDeal(['2S 2C 5S', '2D 2H 7C', '9D'], { doublePigChop, pigScoring: 'suit' });
+    assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['2S', '2C'] }).ok);
+    assert.ok(applyAction(g, 'p1', { type: 'play', cardIds: ['2D', '2H'] }).ok);
+    assert.deepEqual(g.players.map(p => p.delta), doublePigChop ? [-200, 200, 0] : [0, 0, 0]);
+  }
+});
+
+test('Tiến Lên: equal losses, per-card scoring and single 3♠ bonus', () => {
+  for (const payout of ['winner', 'cards'] as const) {
+    const g = tienLenDeal(['3S', '4S', '5C 7H', '6C 8C 9D'], { payout, threeSpades: true });
+    assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3S'] }).ok);
+    assert.equal(g.phase, 'gameover');
+    assert.deepEqual(g.players.map(p => p.delta), payout === 'cards' ? [900, -200, -300, -400] : [600, -200, -200, -200]);
+    assertZeroSum(g);
+  }
+  const g = tienLenDeal(['3S 3D', '4S'], { payout: 'winner', threeSpades: true });
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3S', '3D'] }).ok);
+  assert.equal(g.players[0].delta, 100);
+});
+
+test('Tiến Lên: khạp counts at deal, only the leader collects each difference', () => {
+  const g = tienLenDeal(['3S 3C 3H 4S 4C 4H 4D', '5S 5C 5H 5D', '6S 6C 6H', '9C'], { countKhap: true, payout: 'winner' });
+  assert.deepEqual(g.khapCounts, [3, 2, 1, 0]);
+  g.players.forEach(p => { p.hand = p.hand.slice(-1); });
+  assert.equal(applyAction(g, 'p3', { type: 'play', cardIds: ['9C'] }).ok, false);
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['4D'] }).ok);
+  assert.deepEqual(g.players.map(p => p.delta), [900, -200, -300, -400]);
+  assert.equal(g.settlements.filter(x => x.startsWith('Khạp')).length, 3);
+  assertZeroSum(g);
+});
+
+test('Tiến Lên: declare before catching, protect hidden cards, charge correct and false calls once', () => {
+  const g = tienLenDeal(['3C', '2H', '2S 2D', '8D'], { payout: 'winner', declarePigs: true, catchPigs: true, pigScoring: 'suit' });
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3C'] }).ok);
+  assert.equal(g.phase, 'declaring');
+  const view = sanitizeStateForPlayer(g, 'p0');
+  assert.deepEqual(view.players[1].hand, [{ hidden: true }]);
+  assert.ok(!('khapCounts' in view) && !view.results);
+  assert.ok(applyAction(g, 'p1', { type: 'declare_pigs' }).ok);
+  assert.ok(applyAction(g, 'p2', { type: 'skip_pigs' }).ok);
+  assert.equal(applyAction(g, 'p3', { type: 'declare_pigs' }).ok, false);
+  assert.ok(applyAction(g, 'p3', { type: 'skip_pigs' }).ok);
+  assert.equal(g.phase, 'catching');
+  assert.equal(applyAction(g, 'p0', { type: 'catch_pigs', targetId: 'p1' }).ok, false);
+  assert.ok(applyAction(g, 'p0', { type: 'catch_pigs', targetId: 'p2' }).ok);
+  assert.equal(applyAction(g, 'p1', { type: 'catch_pigs', targetId: 'p2' }).ok, false);
+  assert.ok(applyAction(g, 'p1', { type: 'catch_pigs', targetId: 'p3' }).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.deepEqual(g.players.map(p => p.delta), [1100, -600, -500, 0]);
+  assertZeroSum(g);
+});
 
 test('Tiến Lên: combo classification covers singles, pairs, triples, straights, quads, and đôi thông', () => {
   assert.equal(classifyTienLenCombo(cards('3S'))?.type, 'single');
@@ -142,6 +306,7 @@ test('Tiến Lên: thối 2 & thối tứ quý penalty applied zero-sum on gameo
   // A random deal can end immediately, before the last play under test.
   const gs: GameStates['tienlen'] = {
     gameId: 'tienlen', phase: 'playing', betAmount: 100, currentTurn: 0,
+    tienLenRules: normalizeTienLenRules(), khapCounts: [], pigQueue: [], pigTargets: [], settlements: [],
     log: '', results: null, lastCombo: null, lastPlayerIndex: null, mustIncludeCardId: null,
     trickHistory: [], playedCards: [], finishOrder: [], roundNumber: 1, bombEvent: null,
     players: makePlayers(2).map((player, seat) => ({
@@ -167,7 +332,7 @@ test('Tiến Lên: Tới trắng (tứ quý 2, sảnh rồng, 5 đôi thông, 6 
   );
   assert.equal(
     checkTienLenInstantWin(cards('3S', '4C', '5D', '6H', '7S', '8C', '9D', '10H', 'JS', 'QC', 'KD', 'AH', '2S')),
-    'Sảnh rồng (3–A)',
+    'Sảnh rồng (3–2)',
   );
   assert.equal(
     checkTienLenInstantWin(cards('3S', '3C', '4S', '4C', '5S', '5C', '6S', '6C', '7S', '7C', '9D', 'JH', 'KS')),

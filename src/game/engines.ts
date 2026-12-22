@@ -103,6 +103,11 @@ export function applyAction(state: GameState, playerId: string, action: PlayerAc
 export function sanitizeStateForPlayer(state: GameState, viewerId: string): OnlineState {
   const showAll = state.phase === 'gameover';
   const clone: OnlineState = {
+    ...(state.gameId === 'tienlen' && {
+      tienLenRules: state.tienLenRules,
+      pigTargets: state.pigTargets.slice(),
+      settlements: showAll ? state.settlements : undefined,
+    }),
     players: [],
     gameId: state.gameId,
     phase: state.phase,

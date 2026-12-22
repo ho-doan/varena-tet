@@ -1,6 +1,7 @@
 import type { GameId } from './engines/meta.ts';
 import type { Card } from './cards.ts';
 import type { validateBinhArrangement } from './engines/binh.ts';
+import type { TienLenRules } from './engines/tienlenRules.ts';
 
 export interface TienLenCombo {
   type: 'single' | 'pair' | 'triple' | 'four' | 'straight' | '3pairs' | '4pairs';
@@ -68,7 +69,10 @@ export interface PlayerResult {
 export interface TableState {
   gameId: GameId;
   players: Seat[];
-  phase: 'playing' | 'betting' | 'arranging' | 'reveal' | 'gameover';
+  phase: 'playing' | 'betting' | 'arranging' | 'reveal' | 'declaring' | 'catching' | 'gameover';
+  tienLenRules?: TienLenRules;
+  pigTargets?: string[];
+  settlements?: string[];
   betAmount: number;
   currentTurn: number;
   log: string;
@@ -90,6 +94,8 @@ export interface TableState {
 }
 
 export type PlayerAction =
+  | { type: 'declare_pigs' | 'skip_pigs' }
+  | { type: 'catch_pigs'; targetId: string }
   | { type: 'play'; cardIds: string[] }
   | { type: 'submit'; cardIds?: string[] }
   | { type: 'discard'; cardId: string }
@@ -105,6 +111,8 @@ function isCardIds(value: unknown): value is string[] {
 export function isPlayerAction(value: unknown): value is PlayerAction {
   if (!value || typeof value !== 'object' || !('type' in value)) return false;
   switch (value.type) {
+    case 'catch_pigs': return 'targetId' in value && typeof value.targetId === 'string';
+    case 'declare_pigs': case 'skip_pigs': return true;
     case 'play': return 'cardIds' in value && isCardIds(value.cardIds);
     case 'submit': return !('cardIds' in value) || isCardIds(value.cardIds);
     case 'discard': return 'cardId' in value && typeof value.cardId === 'string';
@@ -119,6 +127,8 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
 }
 
 export interface GameOptions {
+  tienLenRules?: Partial<TienLenRules>;
+  tienLenOpeningOrder?: string[];
   betAmount?: number;
   dealerIndex?: number;
 }
@@ -143,6 +153,15 @@ interface BettingSeat {
 
 export interface GameStates {
   tienlen: Match<'tienlen', { passed: boolean; finishedRank: number | null }> & {
+    tienLenRules: TienLenRules;
+    khapCounts: number[];
+    wonWithThreeSpades?: boolean;
+    congSeats?: number[];
+    liableSeat?: number;
+    skippedBlocker?: number;
+    pigQueue: number[];
+    pigTargets: string[];
+    settlements: string[];
     mustIncludeCardId: string | null;
     lastCombo: TienLenCombo | null;
     lastPlayerIndex: number | null;
