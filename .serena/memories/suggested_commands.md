@@ -1,3 +1,3 @@
 - PowerShell: `npm.cmd install`, `npm.cmd run dev`, `npm.cmd run build`, `npm.cmd run preview`.
 - `npm.cmd start` serves `dist` and `/ws` with the optional Node service. Run beside Astro dev for local online play.
-- `npm.cmd test` runs engine cases. Use `node --test --experimental-test-isolation=none tests/engines.test.js` in sandboxes that prohibit the test runner from spawning Node.
+- `npm.cmd test` runs engine cases. Use `node --experimental-strip-types --test --experimental-test-isolation=none tests/engines.test.js` in sandboxes that prohibit the test runner from spawning Node.
