@@ -2,6 +2,7 @@ import { isCard, type Seat, type TableState } from '../../game/gameTypes';
 import { getOpponentDisplayCards } from '../../game/table/seats';
 import { formatChips, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
 import { CardBack, CardFace } from '../cards/PlayingCard';
+import { usePlayerEffects } from './TableEffects';
 import { CoinIcon } from '../icons/TableIcons';
 
 export function PhomCards({ seat, showAll, mine = false }: { seat: Seat; showAll: boolean; mine?: boolean }) {
@@ -60,6 +61,7 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
 }
 
 export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
+  const effects = usePlayerEffects(player.id);
   const showAll = game.phase === 'gameover';
   const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
   const isTurn = !showAll && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
@@ -67,7 +69,7 @@ export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
   const stamp = getSeatStamp(player);
   return (
-    <div className={`seat-box is-reactable ${isTurn ? 'is-turn' : ''} ${player.folded ? 'is-folded' : ''}`}
+    <div ref={effects.ref} className={`seat-box is-reactable ${effects.className} ${isTurn ? 'is-turn' : ''} ${player.folded ? 'is-folded' : ''}`}
       role="button" tabIndex={0} aria-label={`Tương tác với ${player.name}`} title="Chạm để ném vật phẩm hoặc gửi lì xì"
       data-seat-id={player.id} data-anchor={anchor} onClick={e => onPick(player, e.currentTarget)}
       onKeyDown={e => {

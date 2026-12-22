@@ -2,6 +2,7 @@ import type { PlayerAction, TableState, Viewer } from '../../game/gameTypes';
 import { formatChips } from '../../game/components/utils';
 import { selectPhomActions } from '../../game/table/selectors';
 import { CardBack, CardFace } from '../cards/PlayingCard';
+import { usePotEffects } from './TableEffects';
 import { ChipStack } from '../icons/TableIcons';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 }
 
 function CenterStage({ game, viewer, dispatch }: Props) {
+  const potEffects = usePotEffects();
   if (game.gameId === 'tienlen') {
     const cards = game.lastCombo?.cards ?? [];
     const len = cards.length;
@@ -58,7 +60,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
   const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
     : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
   return <>
-    <div className="pot-display tabular-nums"><ChipStack /><span id="center-pot-text">{pot}</span></div>
+    <div ref={potEffects.ref} className={`pot-display tabular-nums${potEffects.bump ? ' is-bump' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>
     {detail && <div id="center-pot-sub" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{detail}</div>}
   </>;
 }

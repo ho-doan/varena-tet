@@ -5,6 +5,7 @@ import type { TableFrame } from '../../game/table/TableSession';
 import { selectHand } from '../../game/table/selectors';
 import { CardFace, FlipCard } from '../cards/PlayingCard';
 import { CoinIcon } from '../icons/TableIcons';
+import { usePlayerEffects } from './TableEffects';
 import { PhomCards } from './PlayerSeat';
 import type { HandControls } from './useHandControls';
 
@@ -22,6 +23,7 @@ interface Props {
 
 export function ViewerHand({ frame, controls, children }: Props) {
   const { game, viewer, isMyTurn, deal } = frame;
+  const effects = usePlayerEffects(viewer.id);
   const showAll = game.phase === 'gameover';
   const { displayHand, handSummary } = selectHand(game, viewer, isMyTurn, controls.bySuit);
   const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
@@ -30,7 +32,7 @@ export function ViewerHand({ frame, controls, children }: Props) {
   const turn = isMyTurn && !binh;
   return (
     <div id="table-player-zone" className="player-zone">
-      <div className="player-info-strip" id="player-info-strip">
+      <div ref={effects.ref} className={`player-info-strip ${effects.className}`} id="player-info-strip">
         <div className={`player-badge-pill ${turn ? 'is-turn' : ''}`}>
           <span className={`mini-avatar-wrap ${turn ? 'is-turn' : ''}`}>
             <span className="seat-turn-ring" aria-hidden="true" />

@@ -50,7 +50,6 @@ export class TableSession {
   botTimer: ReturnType<typeof setTimeout> | null = null;
   recordedEndKey: string | null = null;
   round = 0;
-  lastPot = 0;
   lastBombKey = '';
 
   activeLocalSeat = 0;

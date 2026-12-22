@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { BlossomPetal, TomatoSplat } from './icons/Decorations';
+import { BlossomPetal } from './icons/Decorations';
 import { subscribeEffects, type Effect } from '../game/components/fx';
 
 function Petals() {
@@ -40,17 +40,18 @@ function Toast({ text, isError }: { text: string; isError: boolean }) {
 }
 
 export function Effects() {
-  const [items, setItems] = useState<(Effect & { id: number })[]>([]);
+  const [items, setItems] = useState<(Extract<Effect, { kind: 'toast' }> & { id: number })[]>([]);
   useEffect(() => {
     const timers = new Set<number>();
     let nextId = 0;
     const unsubscribe = subscribeEffects(effect => {
+      if (effect.kind !== 'toast') return;
       const id = ++nextId;
       setItems(current => [...current, { ...effect, id }]);
       const timer = window.setTimeout(() => {
         timers.delete(timer);
         setItems(current => current.filter(item => item.id !== id));
-      }, effect.kind === 'toast' ? 2840 : 1500);
+      }, 2840);
       timers.add(timer);
     });
     return () => {
@@ -61,14 +62,8 @@ export function Effects() {
   return (
     <>
       <Petals />
-      <div id="fx-layer" className="fx-layer" aria-hidden="true" />
-      <div className="fx-layer" aria-hidden="true">
-        {items.map(item => item.kind === 'splat' && (
-          <div key={item.id} className="fx-splat-decal" style={{ left: item.x, top: item.y }}><TomatoSplat /></div>
-        ))}
-      </div>
       <div id="toast-layer" className="toast-layer" aria-live="polite">
-        {items.map(item => item.kind === 'toast' && <Toast key={item.id} text={item.text} isError={item.isError} />)}
+        {items.map(item => <Toast key={item.id} text={item.text} isError={item.isError} />)}
       </div>
     </>
   );

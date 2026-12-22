@@ -1775,6 +1775,7 @@ button:disabled {
   to { filter: brightness(1.22); }
 }
 
+.player-info-strip.is-hit-wobble .player-badge-pill,
 .seat-box.is-hit-wobble .seat-main {
   animation: seatHitWobble 0.58s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
@@ -1788,6 +1789,7 @@ button:disabled {
   100% { transform: translateX(0) rotate(0deg) scale(1); }
 }
 
+.player-info-strip.is-blessed-glow .player-badge-pill,
 .seat-box.is-blessed-glow .seat-main {
   animation: seatBlessed 0.72s ease-out both;
 }
@@ -1798,7 +1800,14 @@ button:disabled {
   100% { filter: drop-shadow(0 0 0 rgba(253, 224, 71, 0)); transform: scale(1); }
 }
 
+@keyframes throwReaction {
+  0% { transform: translate(-50%, -50%) scale(0.75) rotate(0deg); }
+  48% { transform: translate(-50%, -50%) translate(calc(var(--dx) / 2), var(--arc)) scale(1.22) rotate(calc(var(--spin) / 2)); }
+  100% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.05) rotate(var(--spin)); }
+}
+
 .fx-projectile {
+  animation: throwReaction 500ms cubic-bezier(0.22, 0.72, 0.32, 1) both;
   position: fixed;
   z-index: 260;
   font-size: 34px;
@@ -2534,7 +2543,7 @@ button:disabled {
   }
 }
 
-body.is-table-mode .tet-petals-layer {
+body:has(.app-main.is-table-mode) .tet-petals-layer {
   opacity: 0.34;
 }
 
@@ -3067,8 +3076,8 @@ body.is-table-mode .tet-petals-layer {
 
 /* Landscape Mobile & Short-Height Viewports (iPhone 15/SE Landscape, Android Landscape) */
 @media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (max-height: 520px) {
-  html.is-table-mode,
-  body.is-table-mode {
+  html:has(.app-main.is-table-mode),
+  body:has(.app-main.is-table-mode) {
     height: 100%;
     height: 100svh;
     height: 100dvh;
@@ -3076,11 +3085,11 @@ body.is-table-mode .tet-petals-layer {
     overscroll-behavior: none;
   }
 
-  body.is-table-mode .topbar {
+  body:has(.app-main.is-table-mode) .topbar {
     display: none;
   }
 
-  body.is-table-mode .app-main.is-table-mode {
+  .app-main.is-table-mode {
     height: 100%;
     height: 100svh;
     height: 100dvh;
@@ -3091,7 +3100,7 @@ body.is-table-mode .tet-petals-layer {
     overflow: hidden;
   }
 
-  body.is-table-mode .table-shell {
+  .app-main.is-table-mode .table-shell {
     flex: 1 1 0;
     min-height: 0;
     height: 100%;
@@ -3490,8 +3499,8 @@ body.is-table-mode .tet-petals-layer {
 
 @media (max-width: 680px) {
   /* Lock viewport in active game table mode so iPhone Safari never scrolls or clips buttons */
-  html.is-table-mode,
-  body.is-table-mode {
+  html:has(.app-main.is-table-mode),
+  body:has(.app-main.is-table-mode) {
     height: 100%;
     height: 100svh;
     height: 100dvh;
@@ -3499,11 +3508,11 @@ body.is-table-mode .tet-petals-layer {
     overscroll-behavior: none;
   }
 
-  body.is-table-mode .topbar {
+  body:has(.app-main.is-table-mode) .topbar {
     display: none;
   }
 
-  body.is-table-mode .app-main.is-table-mode {
+  .app-main.is-table-mode {
     height: 100%;
     height: 100svh;
     height: 100dvh;
@@ -3514,7 +3523,7 @@ body.is-table-mode .tet-petals-layer {
     overflow: hidden;
   }
 
-  body.is-table-mode .table-shell {
+  .app-main.is-table-mode .table-shell {
     flex: 1 1 0;
     min-height: 0;
     height: 100%;

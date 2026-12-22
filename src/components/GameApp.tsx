@@ -20,12 +20,10 @@ export function GameApp() {
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState<TableFrame | null>(null);
   const [online, setOnline] = useState<OnlineSession | null>(null);
-  const tableRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<GameController | null>(null);
 
   useEffect(() => {
-    if (!tableRoot.current) return;
-    const game = mountGame(tableRoot.current, {
+    const game = mountGame({
       onOnline: setOnline,
       onTable: setFrame,
       onMutedChange: setMuted,
@@ -39,6 +37,10 @@ export function GameApp() {
   }, []);
 
   const inTable = view === ArenaView.Table;
+  useEffect(() => {
+    if (inTable) window.scrollTo(0, 0);
+  }, [inTable]);
+
   return (
     <>
       <Header
@@ -50,9 +52,9 @@ export function GameApp() {
         {view === ArenaView.Lobby && <Lobby onLaunch={id => controller.current?.launchGame(id)} />}
         {view === ArenaView.Rules && <Rules />}
         {view === ArenaView.History && <History />}
-        <div id="app-root" ref={tableRoot} className="contents">
+        <div id="app-root" className="contents">
           {view === ArenaView.Online && online && <OnlineLobby {...online} />}
-          {inTable && frame && <GameTable key={frame.round + '-' + frame.viewer.id} frame={frame} muted={muted} />}
+          {inTable && frame && <GameTable key={frame.round} frame={frame} muted={muted} />}
         </div>
       </main>
       <Effects />

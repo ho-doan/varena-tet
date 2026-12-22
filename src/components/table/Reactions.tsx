@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { EMOTE_LIST, REACTION_ITEMS } from '../../game/components/constants';
 import type { Seat } from '../../game/gameTypes';
 
@@ -50,18 +50,21 @@ export function SeatMenu({ menu, onClose, onPick }: {
   onPick: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const { rect } = menu;
     const left = rect.left + (rect.width - el.offsetWidth) / 2;
-    el.style.left = `${Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, left))}px`;
-    el.style.top = `${rect.bottom + el.offsetHeight + 18 > innerHeight
-      ? Math.max(10, rect.top - el.offsetHeight - 8) : rect.bottom + 8}px`;
+    setPosition({
+      left: Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, left)),
+      top: rect.bottom + el.offsetHeight + 18 > innerHeight
+        ? Math.max(10, rect.top - el.offsetHeight - 8) : rect.bottom + 8,
+    });
   }, [menu]);
 
   return (
-    <div ref={ref} id="seat-react-popover" className="seat-react-popover">
+    <div ref={ref} style={position} id="seat-react-popover" className="seat-react-popover">
       <div className="seat-react-head">
         <span>Tương tác với <strong>{menu.seat.name}</strong></span>
         <button type="button" className="seat-react-close" aria-label="Đóng" onClick={onClose}>×</button>

@@ -11,9 +11,24 @@ import { PlayerSeat } from './PlayerSeat';
 import { CenterArena } from './CenterArena';
 import { ViewerHand } from './ViewerHand';
 import { EmoteDock, SeatMenu, type Menu } from './Reactions';
+import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 
-export function GameTable({ frame, muted }: { frame: TableFrame; muted: boolean }) {
+interface GameTableProps {
+  frame: TableFrame;
+  muted: boolean;
+}
+
+export function GameTable(props: GameTableProps) {
+  return (
+    <TableEffects>
+      <TableLayout key={props.frame.viewer.id} {...props} />
+    </TableEffects>
+  );
+}
+
+function TableLayout({ frame, muted }: GameTableProps) {
+  const shaking = useTableShake();
   const { game, viewer, ctx } = frame;
   const { appState, realtime } = ctx;
   const room = appState.isOnlineGame ? appState.currentRoom : null;
@@ -66,7 +81,7 @@ export function GameTable({ frame, muted }: { frame: TableFrame; muted: boolean 
           {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>Ván mới</button>}
         </div>
       </div>
-      <section className={`felt-table${menu?.type === 'target' ? ' is-picking-target' : ''}`} id="felt-table"
+      <section className={`felt-table${shaking ? ' is-shaking' : ''}${menu?.type === 'target' ? ' is-picking-target' : ''}`} id="felt-table"
         data-game-id={game.gameId} data-player-count={game.players.length} aria-label={`Bàn chơi ${name}`}>
         <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
         <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>

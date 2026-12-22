@@ -7,17 +7,7 @@ import type { GameId } from './engines/meta';
 import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient } from './network';
 import { TableSession, type TableFrame, type RoundSummary, type OnlineSession } from './table/TableSession';
-import {
-  initFx,
-  playSound,
-  fxCallout,
-  fxShake,
-  fxChipFloat,
-  fxEmote,
-  fxThrowReaction,
-  triggerSpecialEffects,
-  toast,
-} from './components/fx.ts';
+import { emitEffect, playSound, emitResultEffect, toast } from './components/fx.ts';
 import { REACTION_MAP } from './components/constants.ts';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
@@ -30,9 +20,8 @@ interface GameEvents {
   onResult(result: RoundSummary | null): void;
 }
 
-export function mountGame(rootEl: HTMLElement, events: GameEvents) {
+export function mountGame(events: GameEvents) {
   const { onOnline, onTable, onMutedChange, onResult } = events;
-  initFx({ rootEl, fxLayerEl: document.getElementById('fx-layer') });
   const appState = new TableSession();
   const closeModal = () => onResult(null);
 
@@ -74,11 +63,7 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
           appState.lastBombKey = '';
         }
         render();
-        if (gameState.bombEvent && gameState.bombEvent !== appState.lastBombKey) {
-          appState.lastBombKey = gameState.bombEvent;
-          fxShake();
-          fxCallout(gameState.bombEvent, 'danger');
-        }
+        notifyTable(gameState);
         if (gameState.phase === 'gameover') {
           recordIfNeeded(gameState, true);
           showEndModal();
@@ -127,23 +112,16 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
     return viewer && isViewer(viewer) ? viewer : null;
   }
 
-  function getPlayerAnchorEl(playerId: string) {
-    const viewer = getViewerPlayer();
-    if (viewer && playerId === viewer.id) {
-      return document.getElementById('player-info-strip');
+  function notifyTable(game: TableState) {
+    if (game.bombEvent && game.bombEvent !== appState.lastBombKey) {
+      appState.lastBombKey = game.bombEvent;
+      emitEffect({ kind: 'callout', text: game.bombEvent, tone: 'danger', fireworks: !appState.isOnlineGame });
     }
-    return document.querySelector(`#table-seats-layer .seat-box[data-seat-id="${playerId}"]`);
+    if (!appState.isOnlineGame) emitResultEffect(game, getViewerPlayer()?.id);
   }
 
   function playReactionVisual(reactionId: string, fromId: string, targetId: string | null) {
-    const fromEl = getPlayerAnchorEl(fromId);
-    const toEl = targetId ? getPlayerAnchorEl(targetId) : null;
-    if (REACTION_MAP[reactionId]) {
-      fxThrowReaction(reactionId, fromEl, toEl || fromEl);
-    } else {
-      fxEmote(reactionId, fromEl || toEl);
-      playSound('select', true);
-    }
+    emitEffect({ kind: 'reaction', reactionId, fromId, targetId });
   }
 
   function sendReaction(reactionId: string, targetId: string | null = null) {
@@ -168,8 +146,9 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
           ? ['lixi', 'flower', 'beer', 'kiss']
           : ['tomato', 'slipper', 'firecracker', 'ball'];
         const reply = replyPool[Math.floor(Math.random() * replyPool.length)];
+        const round = appState.round;
         setTimeout(() => {
-          if (listeners.signal.aborted || appState.view !== ArenaView.Table || !appState.gameState) return;
+          if (listeners.signal.aborted || appState.view !== ArenaView.Table || appState.round !== round || !appState.gameState) return;
           playReactionVisual(reply, targetId, viewer.id);
         }, 950 + Math.floor(Math.random() * 500));
       }
@@ -242,7 +221,6 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
     arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
     appState.round++;
     appState.lastBombKey = '';
-    appState.lastPot = state.pot || 0;
     if (mode === PlayMode.LocalPair) {
       appState.activeLocalSeat = (gameId === 'binh' || gameId === 'cao') ? 0 : state.currentTurn;
       appState.privacyLocked = true;
@@ -288,6 +266,7 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
 
     if ('stockCount' in gs) return;
     const prevSeat = appState.activeLocalSeat;
+    const previousPot = gs.pot ?? 0;
     const res = applyAction(gs, viewer.id, action);
     if (!res.ok) {
       playSound('error');
@@ -300,14 +279,9 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
     else maybeHandOffLocal2(prevSeat);
 
     render();
-    triggerSpecialEffects(gs, appState, realtime);
+    notifyTable(gs);
     if (action.type === 'raise' || action.type === 'call' || action.type === 'allin') {
-      const potEl = rootEl.querySelector('.pot-display');
-      if (potEl) {
-        potEl.classList.add('is-bump');
-        if (gs.pot !== undefined && gs.pot > appState.lastPot) fxChipFloat(gs.pot - appState.lastPot, potEl);
-        appState.lastPot = gs.pot ?? 0;
-      }
+      emitEffect({ kind: 'chips', amount: Math.max(0, (gs.pot ?? 0) - previousPot) });
     }
 
     if (gs.phase === 'gameover') {
@@ -349,11 +323,11 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
       if (isGameOver(gs)) {
         recordIfNeeded(gs, false);
         render();
-        triggerSpecialEffects(gs, appState, realtime);
+        notifyTable(gs);
         setTimeout(showEndModal, 340);
       } else {
         render();
-        triggerSpecialEffects(gs, appState, realtime);
+        notifyTable(gs);
         scheduleLocalBotTurn();
       }
     }, 720);
@@ -377,10 +351,6 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
   function render() {
     if (listeners.signal.aborted) return;
     const inTable = appState.view === ArenaView.Table;
-    const wasTable = document.body.classList.contains('is-table-mode');
-    document.documentElement.classList.toggle('is-table-mode', inTable);
-    document.body.classList.toggle('is-table-mode', inTable);
-    if (inTable && !wasTable) window.scrollTo(0, 0);
 
     if (inTable && !appState.gameState) {
       arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
@@ -447,8 +417,6 @@ export function mountGame(rootEl: HTMLElement, events: GameEvents) {
     clearBotTimer();
     realtime.disconnect();
     closeModal();
-    document.documentElement.classList.remove('is-table-mode');
-    document.body.classList.remove('is-table-mode');
   }
 
   onMutedChange(audio.muted);
