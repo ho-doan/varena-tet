@@ -59,10 +59,8 @@ export function MotionProvider({ children }: { children: ReactNode }) {
         {children}
         {panel && (
           <dialog ref={dialog} className="modal-panel motion-dialog" aria-labelledby="motion-title"
-            aria-describedby="motion-description" onClose={event => {
-              if (asking) choose(event.currentTarget.returnValue === 'full' ? 'full' : 'system');
-              setPanel(null);
-            }}>
+            aria-describedby="motion-description" onClose={() => setPanel(null)}
+            onCancel={() => { if (asking) choose('system'); }}>
             <h2 id="motion-title">{asking ? 'Bật hiệu ứng chuyển động?' : 'Hiệu ứng chuyển động'}</h2>
             <p id="motion-description">
               {asking
@@ -79,8 +77,10 @@ export function MotionProvider({ children }: { children: ReactNode }) {
                 </select>
               )}
               <div className="modal-actions">
-                {asking && <button className="btn-ghost" value="system">Giữ nguyên</button>}
-                <button className="btn-gold" value="full">{asking ? 'Bật hiệu ứng' : 'Xong'}</button>
+                {asking && <button className="btn-ghost" onClick={() => choose('system')}>Giữ nguyên</button>}
+                <button className="btn-gold" onClick={() => { if (asking) choose('full'); }}>
+                  {asking ? 'Bật hiệu ứng' : 'Xong'}
+                </button>
               </div>
             </form>
           </dialog>
