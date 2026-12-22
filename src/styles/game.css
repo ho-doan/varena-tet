@@ -1338,6 +1338,78 @@ button:disabled {
   margin-left: -34px;
 }
 
+.felt-table[data-game-id='cate'] .table-watermark {
+  display: none;
+}
+
+.cate-round {
+  background: rgba(35, 5, 8, 0.76);
+  border: 1px solid rgba(253, 224, 71, 0.38);
+  border-radius: 24px;
+  padding: 5px 14px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  text-align: center;
+}
+
+.cate-hint, .cate-cards > span {
+  font-size: 13px;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+
+.cate-cards > span {
+  padding: 14px 18px;
+  border: 1px dashed rgba(253, 224, 71, 0.4);
+  border-radius: var(--radius-md);
+}
+
+.cate-high .card-inner {
+  box-shadow: 0 0 0 2px var(--brass-bright), 0 0 14px #facc1570;
+}
+
+@media (max-width: 700px) {
+  .felt-table .cate-cards .card + .card {
+    margin-left: -24px;
+  }
+  .cate-round, .cate-hint {
+    font-size: 12px;
+  }
+}
+
+.phom-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 13px;
+}
+
+.phom-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.phom-options input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brass);
+}
+
+.phom-center:has(.phom-fish) {
+  gap: clamp(8px, 2vw, 22px);
+}
+
+.phom-fish strong {
+  color: var(--brass-bright);
+}
+
 .phom-center {
   display: flex;
   align-items: center;
@@ -2924,7 +2996,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 }
 
 .tl-settings,
-.modal-panel:has(.tl-settlements) {
+.modal-panel:has(.round-settlements) {
   max-height: 90dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2980,7 +3052,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 }
 
 .tl-settings small,
-.tl-settlements {
+.round-settlements {
   display: block;
   color: var(--ink-secondary);
   font-size: 12.5px;

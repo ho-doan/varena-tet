@@ -1,5 +1,7 @@
-import type { PlayerAction, TableState, Viewer } from '../../game/gameTypes';
+import { isCard, type PlayerAction, type TableState, type Viewer } from '../../game/gameTypes';
 import { formatChips } from '../../game/components/utils';
+import { RANK_LABEL, formatCardText } from '../../game/cards';
+import { cateHigh } from '../../game/engines/cate';
 import { selectPhomActions } from '../../game/table/selectors';
 import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePotEffects } from './TableEffects';
@@ -34,11 +36,38 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     );
   }
 
-  if (game.gameId === 'phom') {
+  if (game.gameId === 'cate') {
+    const tricks = game.cateTricks!;
+    const round = tricks.length;
+    const trick = tricks.at(-1)!;
+    const high = cateHigh(trick);
+    const phase = round === 6 ? 'Lá cuối' : round === 5 ? 'Chưng bài' : `Vòng ${round}/4`;
+    const instruction = high ? `${game.players[high.seat].name} · ${formatCardText(high.card)}`
+      : game.phase === 'gameover' ? 'Thắng trắng' : round === 1 ? 'Giành tùng' : `${game.players[game.currentTurn].name} mở vòng`;
+    return <>
+      <div className="cate-round" id="cate-round">{phase} · {instruction}</div>
+      <div className="center-cards cate-cards" key={round}>
+        {!trick.length && game.phase !== 'gameover' && <span>{game.currentTurn === viewer.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
+        {trick.map(({ seat, card, down }) => down || !isCard(card)
+          ? <CardBack key={seat} />
+          : <CardFace key={seat} card={card} extraClass={seat === high?.seat ? 'cate-high' : ''} delay={0} tilt={0} />)}
+      </div>
+      {!!high && game.phase === 'playing' && game.currentTurn === viewer.seat &&
+        <span className="cate-hint">Đè bằng lá lớn hơn cùng chất hoặc úp bài</span>}
+    </>;
+  }
+
+  if (game.gameId === 'phom' || game.gameId === 'tala') {
     const { canDraw, canEat } = selectPhomActions(game, viewer, 0);
     const discard = game.lastDiscard;
     return (
       <div className="phom-center">
+        {game.fishCard && (
+          <div className="phom-pile phom-fish" title="Tính cá theo hạng, không phân biệt chất">
+            <CardFace id="phom-fish-card" card={game.fishCard} size="sm" />
+            <strong>Cá {RANK_LABEL[game.fishCard.r]}</strong>
+          </div>
+        )}
         <div className="phom-pile">
           <div className="phom-stock-stack">
             <CardBack id="center-draw-stock" disabled={!canDraw} onClick={() => dispatch({ type: 'draw' })} />

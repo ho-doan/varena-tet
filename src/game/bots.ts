@@ -1,5 +1,5 @@
 /**
- * Smart AI Bot controllers for all 7 Vietnamese 52-card games.
+ * Smart AI Bot controllers for Vietnamese 52-card games.
  * Shared between client-side Bot mode and Node.js WebSocket server bot seats.
  */
 
@@ -16,6 +16,8 @@ import {
 } from './engines.ts';
 import { tlRankValue } from './cards.ts';
 import { findFourPairsInterrupt } from './engines/tienlen.ts';
+import { activeEaten, talaSends } from './engines/phom.ts';
+import { canPlayCate } from './engines/cate.ts';
 
 export function interruptingBot(state: GameState) {
   if (state.gameId !== 'tienlen' || state.phase !== 'playing' || !state.lastCombo) return;
@@ -28,7 +30,15 @@ export function chooseBotAction(state: GameState, botId: string): PlayerAction |
 
   switch (state.gameId) {
     case 'tienlen': return botTienLen(state, state.players[index]);
-    case 'phom': return botPhom(state, state.players[index]);
+    case 'phom': case 'tala': return botPhom(state, state.players[index]);
+    case 'cate': {
+      const hand = state.players[index].hand;
+      const trick = state.cateTricks.at(-1)!;
+      const legal = hand.filter(card => canPlayCate(trick, card));
+      // Lead high to secure a tùng, follow cheaply and save the stronger last card.
+      const card = trick.length || state.cateTricks.length === 5 ? legal[0] : legal.at(-1);
+      return card ? { type: 'play', cardIds: [card.id] } : { type: 'discard', cardId: hand[0].id };
+    }
     case 'binh': return botBinh(state.players[index]);
     case 'lieng': return botLieng(state, state.players[index]);
     case 'cao': return { type: 'reveal_all' };
@@ -107,23 +117,25 @@ function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen'][
   return { type: 'play', cardIds: best.combo.cards.map((c) => c.id) };
 }
 
-function botPhom(state: GameStates['phom'], player: GameStates['phom']['players'][number]): PlayerAction {
+function botPhom(state: GameStates['phom' | 'tala'], player: GameStates['phom']['players'][number]): PlayerAction {
+  if (state.turnStep === 'send') return talaSends(state, player)[0] ?? { type: 'finish_send' };
+  const eaten = activeEaten(player);
   if (state.turnStep === 'draw_or_eat') {
-    if (state.lastDiscard && canEatForPhom(player.hand, state.lastDiscard.card, player.eaten || [])) {
+    if (state.lastDiscard && canEatForPhom(player.hand, state.lastDiscard.card, eaten)) {
       return { type: 'eat' };
     }
     return { type: 'draw' };
   }
 
   // Discard step: keep cards belonging to melds or connectors/pairs; drop highest isolated rác
-  const part = findBestPhomPartition(player.hand, player.eaten);
-  const eatenIds = new Set((player.eaten || []).map((c) => c.id));
+  const part = findBestPhomPartition(player.hand, eaten);
+  const eatenIds = new Set(eaten.map((c) => c.id));
   const protectedIds = new Set([...part.melds.flat().map((c) => c.id), ...eatenIds]);
   const candidates = player.hand.filter((c) => {
     if (eatenIds.has(c.id)) return false;
-    if (player.eaten && player.eaten.length > 0) {
+    if (eaten.length > 0) {
       const rem = player.hand.filter((x) => x.id !== c.id);
-      return canCoverPhomEaten(rem, player.eaten);
+      return canCoverPhomEaten(rem, eaten);
     }
     return true;
   });

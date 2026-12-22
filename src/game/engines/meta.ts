@@ -1,5 +1,5 @@
 /**
- * Metadata registry for all 7 Vietnamese 52-card games.
+ * Metadata registry for Vietnamese 52-card games.
  */
 
 export interface GameMetadata {
@@ -25,11 +25,29 @@ export const GAME_META = {
   phom: {
     id: 'phom',
     name: 'Phỏm',
-    subtitle: 'Tá Lả · Ù & gửi bài',
+    subtitle: 'Hạ phỏm · Ù',
     minPlayers: 2,
     maxPlayers: 4,
     defaultBet: 100,
     description: 'Ăn bài tạo phỏm, lọc rác 4 vòng, hạ phỏm so điểm và săn Ù tròn.',
+  },
+  tala: {
+    id: 'tala',
+    name: 'Tá Lả',
+    subtitle: 'Tái vòng · Gửi bài',
+    minPlayers: 2,
+    maxPlayers: 4,
+    defaultBet: 100,
+    description: 'Ăn chốt để tái vòng, hạ phỏm và gửi bài rác vào phỏm đã hạ.',
+  },
+  cate: {
+    id: 'cate',
+    name: 'Cát Tê',
+    subtitle: '6 lá · Chưng bài',
+    minPlayers: 2,
+    maxPlayers: 6,
+    defaultBet: 100,
+    description: 'Giành tùng trong 4 vòng đầu, chưng bài và tranh lá cuối.',
   },
   binh: {
     id: 'binh',

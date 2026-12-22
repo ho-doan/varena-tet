@@ -49,7 +49,7 @@ export function useHandControls({ game, viewer, ctx }: TableFrame) {
     const lifting = !selected.includes(id);
     playSound('select', lifting);
     if (!lifting) setSelection(selected.filter(item => item !== id));
-    else setSelection(game.gameId === 'phom' ? [id] : [...selected, id]);
+    else setSelection(game.gameId === 'tienlen' ? [...selected, id] : [id]);
   }
 
   function swap(index: number) {

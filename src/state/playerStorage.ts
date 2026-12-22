@@ -3,6 +3,20 @@ import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } 
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 const rulesKey = 'songbai52_tienlen_v1';
+const fishKey = 'songbai52_phom_fish_v1';
+const progressiveKey = 'songbai52_phom_progressive_v1';
+export const loadPhomProgressive = () => read(progressiveKey) === true;
+export const loadPhomFish = () => read(fishKey) === true;
+export const savePhomFish = (enabled: boolean) => saveOption(fishKey, enabled);
+export const savePhomProgressive = (enabled: boolean) => saveOption(progressiveKey, enabled);
+function saveOption(key: string, enabled: boolean) {
+  try {
+    localStorage.setItem(key, JSON.stringify(enabled));
+  } catch {
+    // Keep the option in Redux when storage is unavailable.
+  }
+}
+
 export const loadTienLenRules = () => normalizeTienLenRules(read(rulesKey));
 export function saveTienLenRules(rules: TienLenRules) {
   try {

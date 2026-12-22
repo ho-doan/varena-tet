@@ -1,11 +1,13 @@
 import { isCard, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
 
-export function mapOpponentSeats(players: Seat[], viewerIdx: number) {
+export function mapOpponentSeats(players: Seat[], viewerIdx: number, clockwise = false) {
   const n = players.length;
   const order = [];
   for (let i = 1; i < n; i++) {
     order.push(players[(viewerIdx + i) % n]);
   }
+  // Anchors below start on the right. Clockwise from the bottom starts on the left.
+  if (clockwise) order.reverse();
   if (n === 2) {
     return [{ player: order[0], anchor: 'top' }];
   }

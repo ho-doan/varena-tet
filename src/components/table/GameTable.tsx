@@ -36,7 +36,7 @@ function TableLayout({ frame, muted }: GameTableProps) {
   const mode = room ? `Phòng ${room.code}` : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Đấu Bot thông minh';
   const controls = useHandControls(frame);
   const [menu, setMenu] = useState<Menu>(null);
-  const opponents = mapOpponentSeats(game.players, viewer.seat);
+  const opponents = mapOpponentSeats(game.players, viewer.seat, game.gameId === 'tala');
   const last = room?.chat?.at(-1);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
   const replay = !room || (room.hostId === realtime.playerId && game.phase === 'gameover') ? ctx.replay : undefined;

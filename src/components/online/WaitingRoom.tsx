@@ -4,6 +4,7 @@ import type { Room, RealtimeClient } from '../../game/network';
 import { formatChips } from '../../game/components/utils';
 import { toast } from '../../game/components/fx';
 import { TienLenSettings } from '../TienLenSettings';
+import { PhomSettings } from '../PhomSettings';
 
 export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: RealtimeClient }) {
   const isHost = r.hostId === realtime.playerId;
@@ -39,6 +40,9 @@ export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: Realt
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {r.gameId === 'tienlen' && <TienLenSettings rules={r.tienLenRules}
             onSave={isHost ? value => realtime.setTienLenRules(value) : undefined} />}
+          {(r.gameId === 'phom' || r.gameId === 'tala') && <PhomSettings fish={r.phomFish} progressive={r.phomProgressive}
+            onFish={isHost ? value => realtime.setPhomFish(value) : undefined}
+            onProgressive={isHost ? value => realtime.setPhomProgressive(value) : undefined} />}
           <button type="button" className="btn-ghost btn-sm" id="btn-copy-room" onClick={copyCode}>Sao chép mã</button>
           <button type="button" className="btn-danger btn-sm" id="btn-leave-room" onClick={() => realtime.leaveRoom()}>Rời phòng</button>
         </div>

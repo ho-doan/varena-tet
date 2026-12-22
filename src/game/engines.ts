@@ -1,5 +1,5 @@
 /**
- * Unified barrel & dispatcher for all 7 Vietnamese 52-card game engines.
+ * Unified barrel & dispatcher for Vietnamese 52-card game engines.
  * Pure ESM TypeScript — runs identically in browser and Node.js WebSocket server.
  */
 
@@ -40,6 +40,7 @@ import {
   applyCaoAction,
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
+import { createCateState, applyCateAction } from './engines/cate.ts';
 import {
   evaluateXiDachHand,
   createXiDachState,
@@ -74,7 +75,8 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
   }
   switch (gameId) {
     case 'tienlen': return createTienLenState(players, options);
-    case 'phom': return createPhomState(players, options);
+    case 'phom': case 'tala': return createPhomState(players, options, gameId);
+    case 'cate': return createCateState(players, options);
     case 'binh': return createBinhState(players, options);
     case 'lieng': return createLiengState(players, options);
     case 'cao': return createCaoState(players, options);
@@ -87,7 +89,8 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
 export function applyAction(state: GameState, playerId: string, action: PlayerAction): ActionResult {
   switch (state.gameId) {
     case 'tienlen': return applyTienLenAction(state, playerId, action);
-    case 'phom': return applyPhomAction(state, playerId, action);
+    case 'phom': case 'tala': return applyPhomAction(state, playerId, action);
+    case 'cate': return applyCateAction(state, playerId, action);
     case 'binh': return applyBinhAction(state, playerId, action);
     case 'lieng': return applyLiengAction(state, playerId, action);
     case 'cao': return applyCaoAction(state, playerId, action);
@@ -106,8 +109,19 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     ...(state.gameId === 'tienlen' && {
       tienLenRules: state.tienLenRules,
       pigTargets: state.pigTargets.slice(),
-      settlements: showAll ? state.settlements : undefined,
     }),
+    ...((state.gameId === 'phom' || state.gameId === 'tala') && {
+      phomProgressive: state.phomProgressive,
+      ...(state.fishCard && { fishCard: state.fishCard }),
+    }),
+    ...(state.gameId === 'cate' && {
+      cateTricks: state.cateTricks.map(trick => trick.map(play => ({
+        ...play,
+        card: play.down && !showAll && state.players[play.seat].id !== viewerId
+          ? { hidden: true as const } : { ...play.card },
+      }))),
+    }),
+    ...(showAll && state.settlements && { settlements: state.settlements }),
     players: [],
     gameId: state.gameId,
     phase: state.phase,
@@ -167,8 +181,10 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       statusText,
       finishedRank: p.finishedRank ?? null,
       discards: p.discards ? p.discards.map((c) => ({ ...c })) : [],
+      ...(state.gameId === 'tala' && { discardCount: p.discardCount }),
+      ...(state.gameId === 'cate' && { tung: p.tung }),
       eaten: p.eaten ? p.eaten.map((c) => ({ ...c })) : [],
-      melds: showAll && p.melds ? p.melds : [],
+      melds: (showAll || state.gameId === 'tala') && p.melds ? p.melds.map(meld => meld.slice()) : [],
       deadwood: p.deadwood ?? 0,
       submitted: p.submitted ?? false,
       chiEval: showAll ? p.chiEval : (isSelf && p.hand.length === 13 && state.gameId === 'binh' ? validateBinhArrangement(p.hand) : null),

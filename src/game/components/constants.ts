@@ -8,6 +8,8 @@ export const STORAGE_HISTORY_KEY = 'songbai52_history_v1';
 export const GAME_BADGE_MARK = {
   tienlen: { sym: '2♥', crimson: true },
   phom: { sym: '♣', crimson: false },
+  tala: { sym: '3♥', crimson: true },
+  cate: { sym: '6♠', crimson: false },
   binh: { sym: '♠', crimson: false },
   lieng: { sym: '♦', crimson: true },
   cao: { sym: '9', crimson: true },
@@ -17,7 +19,9 @@ export const GAME_BADGE_MARK = {
 
 export const GAME_SHORT_TAG = {
   tienlen: 'Chặt heo',
-  phom: 'Tá lả · Ù',
+  phom: 'Hạ phỏm · Ù',
+  tala: 'Tái vòng · Gửi bài',
+  cate: '6 lá · Chưng bài',
   binh: 'Xếp 3 chi',
   lieng: '3 lá tố',
   cao: 'Nặn so nút',
@@ -57,9 +61,21 @@ export const RULES_TEXT = [
   },
   {
     id: 'phom',
-    title: 'Phỏm (Tá Lả)',
-    body: 'Người đi đầu cầm 10 lá, các người còn lại 9 lá. Mỗi lượt được bốc 1 lá từ nọc hoặc ăn lá rác đối phương vừa đánh nếu tạo thành phỏm, sau đó đánh bỏ 1 lá rác.',
-    extra: 'Phỏm gồm 3+ lá đồng hạng hoặc 3+ lá đồng chất liên tiếp. Sau 4 vòng sẽ hạ phỏm tính điểm rác (thấp nhất thắng; Móm thua người có phỏm; Ù thắng ngay).',
+    title: 'Phỏm',
+    body: 'Người đi đầu cầm 10 lá, mỗi người còn lại 9 lá. Bốc hoặc ăn rồi đánh 1 lá. Mặc định mỗi cây ăn được 1 cược. Khi bật Ăn tăng dần, ba cây ăn lần lượt tính ×1, ×2, ×3 và người bị ăn cây thứ ba đền thêm 4 cược. Các nhà khác chỉ được miễn tiền ù. Mọi lá đã ăn hoặc bị ăn vẫn tính tiền.',
+    extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Cuối ván, ai giữ nhiều lá cùng hạng cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
+  },
+  {
+    id: 'tala',
+    title: 'Tá Lả',
+    body: 'Dùng luật và tùy chọn của Phỏm. Khi đánh cây thứ tư, bạn tự động hạ phỏm. Chọn Gửi để ghép từng lá rác hợp lệ vào phỏm người khác đã hạ hoặc chọn Xong. Gửi hết rác thì ù.',
+    extra: 'Nếu B ăn chốt của A, tìm người đầu tiên đã đánh đủ 4 cây sau B theo chiều kim đồng hồ. Người đó chuyển cây vừa đánh sang A và được tái lượt. Nếu chưa ai khác đủ 4 cây, A tái lượt.',
+  },
+  {
+    id: 'cate',
+    title: 'Cát Tê (Sắc Tê)',
+    body: '2–6 người, mỗi người 6 lá. Đánh lá lớn hơn cùng chất hoặc úp một lá. A cao nhất, 2 thấp nhất. Người thắng vòng được 1 tùng và mở vòng sau. Hết vòng 4, ai chưa có tùng bị loại. Nếu chỉ một người có tùng, người đó thắng ngay.',
+    extra: 'Vòng 5 chưng bài. Người thắng chưng mở lá cuối, lá cao nhất cùng chất với lá mở thắng ván. Tứ quý, 6 lá đồng chất hoặc cả 6 lá dưới 6 được thắng trắng. Mỗi nhà thua trả 1 cược.',
   },
   {
     id: 'binh',

@@ -1,10 +1,15 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { GameId } from '../game/engines/meta';
 import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, type MatchResult } from './arena';
-import { loadHistory, loadProfile, saveHistory, saveProfile, loadTienLenRules, saveTienLenRules } from './playerStorage';
+import {
+  loadHistory, loadProfile, saveHistory, saveProfile, loadTienLenRules, saveTienLenRules, loadPhomFish, savePhomFish,
+  loadPhomProgressive, savePhomProgressive,
+} from './playerStorage';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 export const initialState: ArenaState = {
+  phomFish: false,
+  phomProgressive: false,
   tienLenRules: normalizeTienLenRules(),
   mode: PlayMode.Bot,
   botCount: 3,
@@ -19,6 +24,12 @@ const arenaSlice = createSlice({
   name: 'arena',
   initialState,
   reducers: {
+    phomProgressiveChanged(state, { payload }: PayloadAction<boolean>) {
+      state.phomProgressive = payload;
+    },
+    phomFishChanged(state, { payload }: PayloadAction<boolean>) {
+      state.phomFish = payload;
+    },
     tienLenRulesChanged(state, { payload }: PayloadAction<TienLenRules>) {
       state.tienLenRules = payload;
     },
@@ -67,12 +78,15 @@ export const arenaStore = configureStore({
   reducer: arenaSlice.reducer,
   preloadedState: typeof window === 'undefined'
     ? initialState
-    : { ...initialState, profile: loadProfile(), history: loadHistory(), tienLenRules: loadTienLenRules() },
+    : { ...initialState, profile: loadProfile(), history: loadHistory(), tienLenRules: loadTienLenRules(),
+        phomFish: loadPhomFish(), phomProgressive: loadPhomProgressive() },
 });
 
 let previousState = arenaStore.getState();
 arenaStore.subscribe(() => {
   const state = arenaStore.getState();
+  if (state.phomFish !== previousState.phomFish) savePhomFish(state.phomFish);
+  if (state.phomProgressive !== previousState.phomProgressive) savePhomProgressive(state.phomProgressive);
   if (state.tienLenRules !== previousState.tienLenRules) saveTienLenRules(state.tienLenRules);
   if (state.profile !== previousState.profile) saveProfile(state.profile);
   if (state.history !== previousState.history) saveHistory(state.history);

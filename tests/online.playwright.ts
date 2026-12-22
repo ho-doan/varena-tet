@@ -4,6 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { GAME_META, GAME_LIST, canCoverPhomEaten, canEatForPhom, findValidTienLenPlays } from '../src/game/engines.ts';
+import { activeEaten } from '../src/game/engines/phom.ts';
+import { canPlayCate } from '../src/game/engines/cate.ts';
 import { isViewer, type OnlineState } from '../src/game/gameTypes.ts';
 import { selectXiDachActions } from '../src/game/table/selectors.ts';
 import type { GameId } from '../src/game/engines/meta.ts';
@@ -11,7 +13,7 @@ import type { GameId } from '../src/game/engines/meta.ts';
 const output = 'build/playwright';
 const record = process.env.ARENA_RECORD === '1';
 const viewport = { width: 1440, height: 960 };
-const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà'];
+const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Nam'];
 
 interface Snapshot {
   room: { code: string; players: { id: string }[] };
@@ -96,11 +98,30 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
         await extra.page.context().close();
       }
     }
-    if (count === 5) {
+    if (count >= 5) {
       assert.ok(await host.locator('#room-change-game option[value="tienlen"]').isDisabled());
+    }
+    const isPhom = id === 'phom' || id === 'tala';
+    if (isPhom) {
+      for (const name of ['Tính cá', 'Ăn tăng dần']) {
+        assert.ok(await clients[1].page.getByRole('checkbox', { name }).isDisabled());
+        await update(clients, () => host.getByRole('checkbox', { name }).click());
+        await Promise.all(clients.map(c => c.page.getByRole('checkbox', { name, checked: true }).waitFor()));
+      }
     }
     let states = await update(clients, () => host.locator('#btn-start-online').click());
     await Promise.all(clients.map(c => c.page.locator(`#felt-table[data-game-id="${id}"][data-player-count="${count}"]`).waitFor()));
+    if (isPhom) {
+      assert.ok(states.every(s => s.gameState?.phomProgressive));
+      if (id === 'tala' && count > 2) {
+        const next = states[0].gameState!.players[1];
+        const anchor = await host.locator(`[data-seat-id="${next.id}"]`).getAttribute('data-anchor');
+        assert.equal(anchor, count === 4 ? 'left' : 'left-high');
+      }
+      const fish = states[0].gameState?.fishCard;
+      assert.ok(fish);
+      assert.equal(await host.locator('#phom-fish-card').getAttribute('data-card-id'), fish.id);
+    }
     await host.screenshot({ path: `${output}/${tag}-deal.png` });
     while (true) {
       const game = states[0].gameState!;
@@ -114,6 +135,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       states = await update(clients, () => clients[i].page.locator(action).click());
     }
     const results = states[0].gameState!.results!;
+    if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
     assert.equal(results.length, count);
     assert.equal(results.reduce((sum, row) => sum + row.delta, 0), 0);
     for (const { page, errors } of clients) {
@@ -125,6 +147,11 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     assert.equal(await clients[1].page.locator('#modal-play-again').count(), 0);
     const replay = await update(clients, () => host.locator('#modal-play-again').click());
     checkViews(replay, count);
+    if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
+    if (id === 'cate' && replay[0].gameState?.phase === 'playing') {
+      const next = replay[0].gameState;
+      assert.equal(next.players[next.currentTurn].id, results[0].playerId);
+    }
     if (id === 'tienlen' && replay[0].gameState?.phase === 'playing') {
       const next = replay[0].gameState;
       assert.equal(next.players[next.currentTurn].id, results[0].playerId);
@@ -161,6 +188,60 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Cát Tê supports five bots and a private two-player handoff on mobile', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(6000);
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Giữ nguyên' }).click();
+    await page.locator('#select-bot-count').selectOption('5');
+    const launch = page.locator('[data-launch-game="cate"]');
+    await launch.click();
+    await page.locator('#felt-table[data-player-count="6"] .seat-box').nth(4).waitFor();
+    await page.screenshot({ path: output + '/cate-mobile-six.png' });
+    if (await page.getByRole('dialog').count()) await page.locator('#modal-close-review').click();
+    await page.locator('#btn-back-lobby').click();
+    await page.getByRole('button', { name: '2 người', exact: true }).click();
+    await launch.click();
+    await page.locator('#btn-unlock-veil, #modal-play-again').first().waitFor();
+    // A rare instant win ends a deal before there is a handoff.
+    if (await page.getByRole('dialog').count()) await page.locator('#modal-play-again').click();
+    await page.locator('#btn-unlock-veil').click();
+    await page.locator('#player-cards-stage [data-card-id]').first().click();
+    assert.ok(await page.locator('#btn-cate-down').isDisabled());
+    await page.locator('#btn-cate-play').click();
+    await page.locator('#privacy-veil').waitFor();
+    assert.equal(await page.locator('#player-cards-stage').count(), 0);
+    await page.locator('#btn-unlock-veil').click();
+    await page.locator('#player-cards-stage [data-card-id]').first().click();
+    assert.ok(await page.locator('#btn-cate-down').isEnabled());
+    await page.locator('#btn-cate-down').click();
+    await page.locator('#privacy-veil').waitFor();
+  });
+  await t.test('Phỏm fish is optional, persists locally and is visible on a mobile table', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(6000);
+    await page.goto(url);
+    const option = page.getByRole('checkbox', { name: 'Tính cá' });
+    const progressive = page.getByRole('checkbox', { name: 'Ăn tăng dần' });
+    assert.equal(await progressive.isChecked(), false);
+    await progressive.check();
+    assert.equal(await option.isChecked(), false);
+    await option.check();
+    await page.reload();
+    await page.locator('.phom-fish-option input:checked').waitFor();
+    assert.ok(await progressive.isChecked());
+    await page.locator('[data-launch-game="phom"]').click();
+    await page.locator('#phom-fish-card').waitFor();
+    assert.equal(await page.locator('#phom-stock-label').innerText(), 'Nọc (15 lá)');
+    await page.screenshot({ path: output + '/phom-mobile-fish.png' });
+    await page.locator('#btn-back-lobby').click();
+    await option.uncheck();
+    await page.locator('[data-launch-game="tala"]').click();
+    await page.locator('#center-draw-stock').waitFor();
+    assert.equal(await page.locator('#phom-fish-card').count(), 0);
+  });
   await t.test('Tiến Lên settings persist and only the host can edit room rules', async t => {
     const host = new Client(await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' }));
     const guest = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
@@ -301,7 +382,13 @@ function checkViews(states: Snapshot[], count: number) {
     assert.equal(game.phase, first.phase);
     assert.equal(game.currentTurn, first.currentTurn);
     assert.deepEqual(game.results, first.results);
+    assert.deepEqual(game.fishCard, first.fishCard);
+    assert.deepEqual(game.settlements, first.settlements);
     assert.ok(!('stock' in game) && !('deck' in game));
+    for (const play of game.cateTricks?.flat() ?? []) {
+      if (play.down && play.seat !== i && game.phase !== 'gameover') assert.deepEqual(play.card, { hidden: true });
+      else assert.ok(!('hidden' in play.card));
+    }
     for (const [j, player] of game.players.entries()) {
       assert.equal(player.id, snapshot.room.players[j].id);
       if (game.phase !== 'gameover' && i !== j && game.gameId === 'xidach') {
@@ -335,11 +422,18 @@ async function selectMove(page: Page, game: OnlineState, seat: number, events: s
       }
       return '#btn-tl-play';
     }
-    case 'phom': {
+    case 'cate': {
+      const trick = game.cateTricks!.at(-1)!;
+      const legal = me.hand.find(c => canPlayCate(trick, c));
+      await card((legal ?? me.hand[0]).id).click();
+      return legal ? '#btn-cate-play' : '#btn-cate-down';
+    }
+    case 'phom': case 'tala': {
+      if (game.turnStep === 'send') return '[data-send-card] >> nth=0';
+      const eaten = activeEaten(me);
       if (game.turnStep === 'draw_or_eat') {
-        return canEatForPhom(me.hand, game.lastDiscard?.card ?? null, me.eaten) ? '#btn-phom-eat' : '#btn-phom-draw';
+        return canEatForPhom(me.hand, game.lastDiscard?.card ?? null, eaten) ? '#btn-phom-eat' : '#btn-phom-draw';
       }
-      const eaten = me.eaten ?? [];
       const choice = me.hand.find(c => !eaten.some(e => e.id === c.id) &&
         canCoverPhomEaten(me.hand.filter(x => x.id !== c.id), eaten));
       assert.ok(choice);

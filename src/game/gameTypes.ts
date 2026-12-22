@@ -12,6 +12,11 @@ export interface TienLenCombo {
 }
 
 export type TableCard = Card | { hidden: true };
+export interface CatePlay {
+  seat: number;
+  card: TableCard;
+  down: boolean;
+}
 export function isCard(card: TableCard): card is Card {
   return !('hidden' in card);
 }
@@ -35,6 +40,8 @@ export interface Seat extends Player {
   revealed?: boolean[] | null;
   stood?: boolean;
   discards?: Card[];
+  discardCount?: number;
+  tung?: number;
   eaten?: Card[];
   melds?: Card[][];
   deadwood?: number;
@@ -83,9 +90,12 @@ export interface TableState {
   lastPlayerIndex?: number | null;
   mustIncludeCardId?: string | null;
   trickHistory?: { playerId: string; playerName: string; combo: TienLenCombo }[];
-  turnStep?: 'discard' | 'draw_or_eat' | null;
+  cateTricks?: CatePlay[][];
+  turnStep?: 'discard' | 'draw_or_eat' | 'send' | null;
+  phomProgressive?: boolean;
   lastDiscard?: { card: Card; fromIndex: number } | null;
   stockCount?: number;
+  fishCard?: Card;
   stock?: Card[];
   street?: number | null;
   dealerIndex?: number | null;
@@ -99,6 +109,8 @@ export type PlayerAction =
   | { type: 'play'; cardIds: string[] }
   | { type: 'submit'; cardIds?: string[] }
   | { type: 'discard'; cardId: string }
+  | { type: 'send'; cardId: string; targetId: string; meldIndex: number }
+  | { type: 'finish_send' }
   | { type: 'swap'; i: number; j: number }
   | { type: 'raise'; amount: number }
   | { type: 'flip_one'; cardIndex: number }
@@ -116,6 +128,10 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
     case 'play': return 'cardIds' in value && isCardIds(value.cardIds);
     case 'submit': return !('cardIds' in value) || isCardIds(value.cardIds);
     case 'discard': return 'cardId' in value && typeof value.cardId === 'string';
+    case 'send': return 'cardId' in value && typeof value.cardId === 'string'
+      && 'targetId' in value && typeof value.targetId === 'string'
+      && 'meldIndex' in value && Number.isInteger(value.meldIndex);
+    case 'finish_send': return true;
     case 'swap': return 'i' in value && 'j' in value && Number.isInteger(value.i) && Number.isInteger(value.j);
     case 'raise': return 'amount' in value && Number.isFinite(value.amount);
     case 'flip_one': return 'cardIndex' in value && Number.isInteger(value.cardIndex);
@@ -127,7 +143,10 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
 }
 
 export interface GameOptions {
+  phomFish?: boolean;
+  phomProgressive?: boolean;
   tienLenRules?: Partial<TienLenRules>;
+  cateOpenerId?: string;
   tienLenOpeningOrder?: string[];
   betAmount?: number;
   dealerIndex?: number;
@@ -151,6 +170,20 @@ interface BettingSeat {
   acted: boolean;
 }
 
+type PhomMatch<G extends 'phom' | 'tala'> = Match<G, {
+  discards: Card[];
+  discardCount: number;
+  eaten: Card[];
+  melds: Card[][];
+  deadwood: number;
+  isMom: boolean;
+  isU: boolean;
+}> & {
+  stock: Card[];
+  turnStep: NonNullable<TableState['turnStep']>;
+  lastDiscard: { card: Card; fromIndex: number } | null;
+};
+
 export interface GameStates {
   tienlen: Match<'tienlen', { passed: boolean; finishedRank: number | null }> & {
     tienLenRules: TienLenRules;
@@ -171,18 +204,10 @@ export interface GameStates {
     roundNumber: number;
     bombEvent: string | null;
   };
-  phom: Match<'phom', {
-    discards: Card[];
-    discardCount: number;
-    eaten: Card[];
-    melds: Card[][];
-    deadwood: number;
-    isMom: boolean;
-    isU: boolean;
-  }> & {
-    stock: Card[];
-    turnStep: 'discard' | 'draw_or_eat';
-    lastDiscard: { card: Card; fromIndex: number } | null;
+  phom: PhomMatch<'phom'>;
+  tala: PhomMatch<'tala'>;
+  cate: Match<'cate', { tung: number }> & {
+    cateTricks: CatePlay[][];
   };
   binh: Match<'binh', {
     submitted: boolean;

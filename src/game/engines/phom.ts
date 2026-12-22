@@ -1,8 +1,8 @@
 /**
- * Phỏm (Tá Lả) game engine.
+ * Shared rules for Phỏm and Tá Lả.
  */
 
-import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, Viewer } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
   createDeck,
@@ -174,9 +174,14 @@ export function findBestPhomPartition(hand: Card[], eaten: Card[] = []) {
   };
 }
 
-export function createPhomState(players: Player[], options: GameOptions): GameStates['phom'] {
+type PhomState = GameStates['phom' | 'tala'];
+
+export function createPhomState(players: Player[], options: GameOptions, gameId: PhomState['gameId'] = 'phom'): PhomState {
+  // The marker comes from an independent deck, so all four suits remain playable.
+  const fishDeck = options.phomFish ? createDeck() : null;
+  const fishCard = fishDeck?.[Math.floor(Math.random() * fishDeck.length)];
   const deck = shuffleDeck(createDeck());
-  const betAmount = options.betAmount || GAME_META.phom.defaultBet;
+  const betAmount = options.betAmount || GAME_META[gameId].defaultBet;
   let offset = 0;
   const pStates: GameStates['phom']['players'] = players.map((p, idx) => {
     const count = idx === 0 ? 10 : 9;
@@ -203,7 +208,9 @@ export function createPhomState(players: Player[], options: GameOptions): GameSt
 
   const stock = deck.slice(offset);
   return {
-    gameId: 'phom',
+    gameId,
+    phomProgressive: options.phomProgressive === true,
+    fishCard,
     phase: 'playing',
     turnStep: 'discard',
     betAmount,
@@ -216,11 +223,90 @@ export function createPhomState(players: Player[], options: GameOptions): GameSt
   };
 }
 
-export function applyPhomAction(state: GameStates['phom'], playerId: string, action: PlayerAction): ActionResult {
+// Eaten cards in exposed melds are already protected on a replay turn.
+export function activeEaten(player: Viewer) {
+  const laid = new Set(player.melds?.flat().map(c => c.id));
+  return (player.eaten ?? []).filter(c => !laid.has(c.id));
+}
+
+export function talaSends(state: TableState, player: Viewer) {
+  const choices: Extract<PlayerAction, { type: 'send' }>[] = [];
+  if (state.gameId !== 'tala' || state.turnStep !== 'send' || player.seat !== state.currentTurn) return choices;
+  for (const target of state.players) {
+    if (target.id === player.id) continue;
+    target.melds?.forEach((meld, meldIndex) => {
+      for (const card of player.hand) {
+        if (isPhomMeld([...meld, card])) {
+          choices.push({ type: 'send', cardId: card.id, targetId: target.id, meldIndex });
+        }
+      }
+    });
+  }
+  return choices;
+}
+
+function replayChot(state: PhomState, from: number) {
+  const { players, currentTurn } = state;
+  const source = players[from];
+  // The first completed seat clockwise after the eater supplies the replacement.
+  for (let step = 1; step < players.length; step++) {
+    const donor = players[(currentTurn + step) % players.length];
+    if (donor === source || donor.discards.length !== 4) continue;
+    const replacement = donor.discards.pop()!;
+    source.discards.push(replacement);
+    donor.discardCount--;
+    donor.statusText = 'Chờ tái lượt';
+    return `${donor.name} chuyển ${formatCardText(replacement)} cho ${source.name} và được tái lượt.`;
+  }
+  source.discardCount--;
+  source.statusText = 'Chờ tái lượt';
+  return `${source.name} được tái lượt.`;
+}
+
+function replayWin(state: PhomState) {
+  const player = state.players[state.currentTurn];
+  return state.gameId === 'tala' && player.melds.length > 0
+    && findBestPhomPartition(player.hand, activeEaten(player)).isU;
+}
+
+function advancePhom(state: PhomState): ActionResult {
+  const { players, currentTurn } = state;
+  if (state.stock.length) {
+    for (let step = 1; step <= players.length; step++) {
+      const next = (currentTurn + step) % players.length;
+      if (players[next].discardCount >= 4) continue;
+      state.currentTurn = next;
+      state.turnStep = 'draw_or_eat';
+      return { ok: true, sound: 'play' };
+    }
+  }
+  finalizePhom(state, null);
+  return { ok: true, sound: 'win', finished: true };
+}
+
+export function applyPhomAction(state: PhomState, playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
   const player = state.players[idx];
+
+  if (state.gameId === 'tala' && state.turnStep === 'send') {
+    if (action.type === 'finish_send') return advancePhom(state);
+    if (action.type !== 'send' || !talaSends(state, player).some(choice =>
+      choice.cardId === action.cardId && choice.targetId === action.targetId && choice.meldIndex === action.meldIndex)) {
+      return { ok: false, error: 'Hãy gửi lá rác vào phỏm hợp lệ hoặc kết thúc lượt.' };
+    }
+    const target = state.players.find(p => p.id === action.targetId)!;
+    const { removed: [card], remaining } = removeCardsByIds(player.hand, [action.cardId]);
+    player.hand = remaining;
+    target.melds[action.meldIndex] = sortCardsStandard([...target.melds[action.meldIndex], card]);
+    state.log = `${player.name} gửi ${formatCardText(card)} vào phỏm của ${target.name}.`;
+    if (!remaining.length) {
+      finalizePhom(state, idx);
+      return { ok: true, sound: 'win', finished: true };
+    }
+    return talaSends(state, player).length ? { ok: true, sound: 'play' } : advancePhom(state);
+  }
 
   if (action.type === 'draw') {
     if (state.turnStep !== 'draw_or_eat') return { ok: false, error: 'Bạn cần đánh bài trước.' };
@@ -230,6 +316,10 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
     }
     const card = state.stock.pop()!;
     player.hand = sortCardsStandard([...player.hand, card]);
+    if (replayWin(state)) {
+      finalizePhom(state, idx);
+      return { ok: true, sound: 'win', finished: true };
+    }
     state.turnStep = 'discard';
     state.log = `${player.name} bốc 1 lá từ nọc.`;
     return { ok: true, sound: 'play' };
@@ -239,12 +329,13 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
     if (state.turnStep !== 'draw_or_eat') return { ok: false, error: 'Không thể ăn bài lúc này.' };
     if (!state.lastDiscard) return { ok: false, error: 'Không có bài để ăn.' };
     const { card, fromIndex } = state.lastDiscard;
-    if (!canEatForPhom(player.hand, card, player.eaten)) {
+    if (fromIndex === idx || !canEatForPhom(player.hand, card, activeEaten(player))) {
       return { ok: false, error: `Lá ${formatCardText(card)} không tạo được phỏm hợp lệ với bài trên tay.` };
     }
     const discP = state.players[fromIndex];
     discP.discards.pop();
-    const eatPenalty = state.betAmount;
+    const eatNumber = player.eaten.length + 1;
+    const eatPenalty = state.betAmount * (state.phomProgressive ? eatNumber : 1);
     discP.chips -= eatPenalty;
     discP.delta -= eatPenalty;
     player.chips += eatPenalty;
@@ -255,11 +346,25 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
     state.lastDiscard = null;
     state.turnStep = 'discard';
     state.log = `${player.name} ăn ${formatCardText(card)} của ${discP.name} (+${eatPenalty})!`;
+    if (state.phomProgressive) {
+      (state.settlements ??= []).push(`Ăn cây ${eatNumber} · ${discP.name} → ${player.name} · ${eatPenalty} chip`);
+    }
 
     // Ăn 3 cây = Ù đền ngay!
     if (player.eaten.length >= 3) {
       finalizePhom(state, idx, fromIndex);
       return { ok: true, sound: 'win', finished: true };
+    }
+    // On a replay the last two loose cards can form a protected meld with the eat.
+    // No legal discard remains in that case.
+    if (replayWin(state)) {
+      finalizePhom(state, idx);
+      return { ok: true, sound: 'win', finished: true };
+    }
+    if (state.gameId === 'tala' && discP.discardCount === 4) {
+      const replay = replayChot(state, fromIndex);
+      state.log += ' ' + replay;
+      (state.settlements ??= []).push(`Ăn chốt · ${replay}`);
     }
     return { ok: true, sound: 'chip' };
   }
@@ -275,50 +380,86 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
     if (player.eaten.some((c) => c.id === discarded.id)) {
       return { ok: false, error: 'Không được đánh lại lá vừa ăn.' };
     }
-    if (player.eaten.length > 0 && !canCoverPhomEaten(remaining, player.eaten)) {
+    if (!canCoverPhomEaten(remaining, activeEaten(player))) {
       return { ok: false, error: 'Không thể xé phỏm chứa lá đã ăn.' };
     }
 
     player.hand = remaining;
+    player.statusText = '';
     player.discards.push(discarded);
     player.discardCount = (player.discardCount || 0) + 1;
     state.lastDiscard = { card: discarded, fromIndex: idx };
     state.log = `${player.name} đánh ${formatCardText(discarded)}.`;
 
-    const evalRes = findBestPhomPartition(player.hand, player.eaten);
+    const evalRes = findBestPhomPartition(player.hand, activeEaten(player));
     if (evalRes.isU) {
       finalizePhom(state, idx, null);
       return { ok: true, sound: 'win', finished: true };
     }
 
-    if (state.players.every((p) => (p.discardCount ?? p.discards.length) >= 4) || state.stock.length === 0) {
-      finalizePhom(state, null, null);
-      return { ok: true, sound: 'win', finished: true };
+    if (state.gameId === 'tala' && player.discardCount === 4) {
+      player.melds.push(...evalRes.melds);
+      player.hand = evalRes.deadwoodCards;
+      player.statusText = player.melds.length ? 'Đã hạ' : 'Móm';
+      state.log = `${player.name} hạ bài và đánh chốt ${formatCardText(discarded)}.`;
+      state.turnStep = 'send';
+      if (talaSends(state, player).length) return { ok: true, sound: 'play' };
     }
-
-    state.currentTurn = (idx + 1) % state.players.length;
-    state.turnStep = 'draw_or_eat';
-    return { ok: true, sound: 'play' };
+    return advancePhom(state);
   }
 
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function finalizePhom(state: GameStates['phom'], uWinnerIdx: number | null, denPlayerIdx: number | null = null) {
+function settlePhomFish(state: PhomState) {
+  const { fishCard, players, betAmount } = state;
+  if (!fishCard) return;
+  // Tá Lả moves exposed cards out of the hand. Count each physical card once.
+  const counts = players.map(p => [...p.hand, ...p.melds.flat()].filter(card => card.r === fishCard.r).length);
+  const settlements = state.settlements ??= [];
+  const most = Math.max(...counts);
+  const marker = `Cá ${formatCardText(fishCard)}`;
+  if (most < 2) {
+    settlements.push(`${marker} · Không ai giữ từ 2 cá.`);
+    return;
+  }
+  const winners = players.filter(p => counts[p.seat] === most);
+  const losers = players.filter(p => counts[p.seat] < most);
+  const amount = (most - 1) * betAmount;
+  const names = winners.map(p => p.name).join(' và ');
+  settlements.push(`${marker} · ${names} ${winners.length > 1 ? 'mỗi người ' : ''}giữ ${most} cá.`);
+  for (const loser of losers) {
+    for (const winner of winners) {
+      loser.chips -= amount;
+      loser.delta -= amount;
+      winner.chips += amount;
+      winner.delta += amount;
+      settlements.push(`${loser.name} → ${winner.name} · ${amount} chip`);
+    }
+  }
+}
+
+function finalizePhom(state: PhomState, uWinnerIdx: number | null, denPlayerIdx: number | null = null) {
   state.phase = 'gameover';
+  settlePhomFish(state);
   const scored = state.players.map((p, idx) => {
-    const res = findBestPhomPartition(p.hand, p.eaten);
-    p.melds = res.melds;
+    const res = findBestPhomPartition(p.hand, activeEaten(p));
+    p.melds.push(...res.melds);
+    if (state.gameId === 'tala') p.hand = res.deadwoodCards;
     p.deadwood = res.points;
     p.isU = uWinnerIdx === idx || res.isU;
-    p.isMom = !p.isU && res.isMom;
+    p.isMom = !p.isU && !p.melds.length;
     return { p, idx, res };
   });
 
   if (uWinnerIdx !== null) {
     const winner = state.players[uWinnerIdx];
     const perPlayerLoss = state.betAmount * 3;
-    const totalGain = perPlayerLoss * (state.players.length - 1);
+    const progressiveDen = state.phomProgressive && denPlayerIdx !== null;
+    const totalGain = progressiveDen ? 4 * state.betAmount : perPlayerLoss * (state.players.length - 1);
+    if (progressiveDen) {
+      (state.settlements ??= []).push(`Đền ×4 · ${state.players[denPlayerIdx].name} → ${winner.name} · ${totalGain} chip`);
+    }
     const results = scored.map(({ p, idx }) => {
       if (idx === uWinnerIdx) {
         p.chips += totalGain;
@@ -339,8 +480,9 @@ function finalizePhom(state: GameStates['phom'], uWinnerIdx: number | null, denP
           p.statusText = 'Đền làng';
           return { playerId: p.id, name: p.name, rank: 2, handLabel: `Đền làng (-${totalGain})`, delta: p.delta };
         }
-        p.statusText = 'Thoát đền';
-        return { playerId: p.id, name: p.name, rank: 2, handLabel: 'Thoát đền', delta: p.delta };
+        // Only the ù payment is waived. Earlier eats and fish already contribute to delta.
+        p.statusText = 'Miễn tiền ù';
+        return { playerId: p.id, name: p.name, rank: 2, handLabel: p.statusText, delta: p.delta };
       }
       p.chips -= perPlayerLoss;
       p.delta -= perPlayerLoss;

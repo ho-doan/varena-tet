@@ -1,5 +1,6 @@
 import { sortCardsBySuit, sortCardsTienLen } from '../cards.ts';
 import type { Seat, TableState, Viewer } from '../gameTypes.ts';
+import { activeEaten } from '../engines/phom.ts';
 import {
   canEatForPhom,
   evaluateCaoHand,
@@ -17,9 +18,9 @@ export function computeIsMyTurn(gs: TableState | null, viewer: Seat | null) {
 }
 
 export function selectPhomActions(gs: TableState, viewer: Viewer, selectedCount: number) {
-  const isMyTurn = gs.gameId === 'phom' && computeIsMyTurn(gs, viewer);
+  const isMyTurn = (gs.gameId === 'phom' || gs.gameId === 'tala') && computeIsMyTurn(gs, viewer);
   const canDraw = isMyTurn && gs.turnStep === 'draw_or_eat';
-  const canEat = canDraw && canEatForPhom(viewer.hand, gs.lastDiscard?.card ?? null, viewer.eaten);
+  const canEat = canDraw && canEatForPhom(viewer.hand, gs.lastDiscard?.card ?? null, activeEaten(viewer));
   const canDiscard = isMyTurn && gs.turnStep === 'discard' && selectedCount === 1;
   return { canDraw, canEat, canDiscard };
 }
@@ -57,8 +58,11 @@ export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, so
     handSummary = evaluatePokerHand(myHand).label;
   } else if (gs.gameId === 'xidach' && myHand.length >= 2) {
     handSummary = evaluateXiDachHand(myHand).label;
-  } else if (gs.gameId === 'phom') {
-    handSummary = gs.turnStep === 'draw_or_eat' && isMyTurn
+  } else if (gs.gameId === 'cate') {
+    handSummary = viewer.statusText || '0 tùng';
+  } else if (gs.gameId === 'phom' || gs.gameId === 'tala') {
+    handSummary = gs.turnStep === 'send' && isMyTurn ? 'Gửi bài hoặc kết thúc lượt'
+      : gs.turnStep === 'draw_or_eat' && isMyTurn
       ? 'Hãy bốc bài hoặc ăn bài'
       : gs.turnStep === 'discard' && isMyTurn ? 'Chọn 1 lá rác để đánh' : '';
   }

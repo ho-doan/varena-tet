@@ -208,7 +208,7 @@ export function mountGame(events: GameEvents) {
       dealerIndex = 1;
     } else {
       const total = Math.max(meta.minPlayers, Math.min(meta.maxPlayers, 1 + appState.botCount));
-      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy'];
+      const botNames = ['Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy', 'Quốc Anh'];
       players.push({ id: 'human', name: appState.profile.name, chips: appState.profile.chips, isBot: false });
       for (let i = 0; i < total - 1; i++) {
         players.push({ id: `bot_${i}`, name: `Bot ${botNames[i % botNames.length]}`, chips: 2000, isBot: true });
@@ -218,6 +218,9 @@ export function mountGame(events: GameEvents) {
 
     if (gameId !== 'tienlen') localOpeningOrder = [];
     const state = createGameState(gameId, players, {
+      cateOpenerId: appState.gameState?.gameId === 'cate' ? appState.gameState.results?.[0]?.playerId : undefined,
+      phomFish: arenaStore.getState().phomFish,
+      phomProgressive: arenaStore.getState().phomProgressive,
       tienLenOpeningOrder: localOpeningOrder,
       tienLenRules: arenaStore.getState().tienLenRules,
       betAmount: appState.betAmount,

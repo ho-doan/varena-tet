@@ -30,6 +30,8 @@ export interface RoomSummary extends RoomInfo {
 }
 
 export interface Room extends RoomInfo {
+  phomFish: boolean;
+  phomProgressive: boolean;
   tienLenRules: TienLenRules;
   hostId: string;
   players: (Player & { ready: boolean; connected: boolean })[];
@@ -232,12 +234,20 @@ export class RealtimeClient {
     this.send({ type: 'room:list' });
   }
 
-  createRoom(options: { gameId: GameId; name: string; betAmount: number; tienLenRules: TienLenRules }) {
+  createRoom(options: Pick<Room, 'gameId' | 'betAmount' | 'tienLenRules' | 'phomFish' | 'phomProgressive'> & { name: string }) {
     return this.send({ type: 'room:create', ...options });
   }
 
   setTienLenRules(tienLenRules: TienLenRules) {
     return this.send({ type: 'room:tienlen_rules', tienLenRules });
+  }
+
+  setPhomProgressive(enabled: boolean) {
+    return this.send({ type: 'room:phom_progressive', enabled });
+  }
+
+  setPhomFish(enabled: boolean) {
+    return this.send({ type: 'room:phom_fish', enabled });
   }
 
   joinRoom({ code, name }: { code: string; name: string }) {

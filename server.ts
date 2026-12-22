@@ -41,6 +41,8 @@ interface ChatMessage {
 }
 
 interface Room {
+  phomFish: boolean;
+  phomProgressive: boolean;
   tienLenOpeningOrder?: string[];
   tienLenRules: TienLenRules;
   code: string;
@@ -121,6 +123,8 @@ function broadcastRoomState(room: Room) {
     sendJson(p.ws, {
       type: 'room:state',
       room: {
+        phomFish: room.phomFish,
+        phomProgressive: room.phomProgressive,
         tienLenRules: room.tienLenRules,
         code: room.code,
         gameId: room.gameId,
@@ -285,6 +289,8 @@ wss.on('connection', (ws: WebSocket) => {
         ws,
       };
       const room: Room = {
+        phomFish: msg.phomFish === true,
+        phomProgressive: msg.phomProgressive === true,
         tienLenRules: normalizeTienLenRules(msg.tienLenRules),
         code,
         gameId,
@@ -347,8 +353,19 @@ wss.on('connection', (ws: WebSocket) => {
     if (!room) return;
 
     if (typeof msg.type === 'string' && room.gameState && !isGameOver(room.gameState) &&
-        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules'].includes(msg.type)) {
+        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules', 'room:phom_fish', 'room:phom_progressive'].includes(msg.type)) {
       sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
+      return;
+    }
+
+    if (msg.type === 'room:phom_fish' || msg.type === 'room:phom_progressive') {
+      if (room.hostId !== meta.playerId || !['phom', 'tala'].includes(room.gameId) || typeof msg.enabled !== 'boolean') {
+        sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Phỏm hoặc Tá Lả được đổi tùy chọn này.' });
+        return;
+      }
+      if (msg.type === 'room:phom_fish') room.phomFish = msg.enabled;
+      else room.phomProgressive = msg.enabled;
+      broadcastRoomState(room);
       return;
     }
 
@@ -423,6 +440,9 @@ wss.on('connection', (ws: WebSocket) => {
         if (p.chips < room.betAmount * 2) p.chips = 2000;
       });
       room.gameState = createGameState(room.gameId, room.players, {
+        cateOpenerId: room.gameState?.gameId === 'cate' ? room.gameState.results?.[0]?.playerId : undefined,
+        phomFish: room.phomFish,
+        phomProgressive: room.phomProgressive,
         tienLenOpeningOrder: room.tienLenOpeningOrder,
         tienLenRules: room.tienLenRules,
         betAmount: room.betAmount,

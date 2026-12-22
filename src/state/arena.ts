@@ -32,6 +32,8 @@ export interface MatchResult {
 }
 
 export interface ArenaState {
+  phomFish: boolean;
+  phomProgressive: boolean;
   tienLenRules: TienLenRules;
   view: ArenaView;
   mode: PlayMode;

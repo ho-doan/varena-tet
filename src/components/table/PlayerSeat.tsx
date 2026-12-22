@@ -94,7 +94,7 @@ export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
       {open && <div className={`seat-cards-row is-open ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
         <OpponentHand game={game} player={player} />
       </div>}
-      {game.gameId === 'phom' && <PhomCards seat={player} showAll={showAll} />}
+      {(game.gameId === 'phom' || game.gameId === 'tala') && <PhomCards seat={player} showAll={showAll || game.gameId === 'tala'} />}
       {stamp && <span className="seat-stamp" data-tone={stamp.tone}>{stamp.text}</span>}
     </div>
   );

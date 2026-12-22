@@ -4,6 +4,9 @@ import type { TableFrame } from '../../game/table/TableSession';
 import type { HandControls } from './useHandControls';
 import { canInterruptTienLen, classifyTienLenCombo, findFourPairsInterrupt } from '../../game/engines/tienlen';
 import { pigUnits } from '../../game/engines/tienlenRules';
+import { talaSends } from '../../game/engines/phom';
+import { formatCardText } from '../../game/cards';
+import { canPlayCate } from '../../game/engines/cate';
 
 export function ActionBar({ frame, controls, replay }: {
   frame: TableFrame;
@@ -58,14 +61,47 @@ export function ActionBar({ frame, controls, replay }: {
     </>;
   }
 
-  if (gs.gameId === 'phom') {
-    const { canDraw, canEat, canDiscard } = selectPhomActions(gs, viewer, selected.length);
+  if (gs.gameId === 'cate') {
+    const trick = gs.cateTricks!.at(-1)!;
+    const card = viewer.hand.find(c => c.id === selected[0]);
+    const opening = !trick.length;
+    const label = opening ? (gs.cateTricks!.length === 5 ? 'Chưng bài' : 'Mở vòng') : 'Đè bài';
+    if (!isMyTurn) return <span>{gs.cateTricks!.length === 5 && !viewer.tung ? 'Bạn đã chết tùng · ' : ''}Đang chờ {gs.players[gs.currentTurn].name}</span>;
     return <>
-      <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })} disabled={!canEat}>Ăn bài</button>
+      <button type="button" id="btn-cate-play" className="btn-gold" disabled={!card || !canPlayCate(trick, card)}
+        onClick={() => dispatch({ type: 'play', cardIds: selected })}>{label}</button>
+      <button type="button" id="btn-cate-down" className="btn-ghost" disabled={opening || !card}
+        onClick={() => dispatch({ type: 'discard', cardId: selected[0] })}>Úp bài</button>
+    </>;
+  }
+
+  if (gs.gameId === 'phom' || gs.gameId === 'tala') {
+    if (gs.turnStep === 'send') {
+      if (!isMyTurn) return <span>{gs.players[gs.currentTurn].name} đang gửi bài…</span>;
+      return <>
+        {talaSends(gs, viewer).map(action => {
+          const target = gs.players.find(p => p.id === action.targetId)!;
+          const card = viewer.hand.find(c => c.id === action.cardId)!;
+          const meld = target.melds![action.meldIndex];
+          return <button key={JSON.stringify(action)} type="button" className="btn-emerald" data-send-card={card.id}
+            onClick={() => dispatch(action)}>
+            Gửi {formatCardText(card)} → {target.name} ({meld.map(c => formatCardText(c)).join(' ')})
+          </button>;
+        })}
+        <button type="button" id="btn-finish-send" className="btn-ghost" onClick={() => dispatch({ type: 'finish_send' })}>Xong</button>
+      </>;
+    }
+    const { canDraw, canEat, canDiscard } = selectPhomActions(gs, viewer, selected.length);
+    const chot = gs.gameId === 'tala' && gs.lastDiscard && gs.players[gs.lastDiscard.fromIndex].discardCount === 4;
+    const lay = gs.gameId === 'tala' && viewer.discardCount === 3;
+    return <>
+      <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })} disabled={!canEat}>
+        {chot ? 'Ăn chốt' : 'Ăn bài'}{gs.phomProgressive && canEat ? ` ×${(viewer.eaten?.length ?? 0) + 1}` : ''}
+      </button>
       <button type="button" className="btn-ghost" id="btn-phom-draw" onClick={() => dispatch({ type: 'draw' })} disabled={!canDraw}>Bốc nọc</button>
       <button type="button" className="btn-gold" id="btn-phom-discard" onClick={() => dispatch({ type: 'discard', cardId: selected[0] })} disabled={!canDiscard}>
-        <span className="lbl-full">Đánh lá đã chọn</span>
-        <span className="lbl-short">Đánh bài</span>
+        <span className="lbl-full">{lay ? 'Đánh chốt và hạ' : 'Đánh lá đã chọn'}</span>
+        <span className="lbl-short">{lay ? 'Đánh chốt' : 'Đánh bài'}</span>
       </button>
     </>;
   }
