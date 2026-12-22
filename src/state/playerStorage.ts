@@ -3,6 +3,9 @@ import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } 
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 const rulesKey = 'songbai52_tienlen_v1';
+const samKey = 'songbai52_sam_instant_win_v1';
+export const loadSamInstantWin = () => read(samKey) !== false;
+export const saveSamInstantWin = (enabled: boolean) => saveOption(samKey, enabled);
 const fishKey = 'songbai52_phom_fish_v1';
 const progressiveKey = 'songbai52_phom_progressive_v1';
 export const loadPhomProgressive = () => read(progressiveKey) === true;

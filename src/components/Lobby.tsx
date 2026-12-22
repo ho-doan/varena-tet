@@ -8,6 +8,7 @@ import { arenaActions, arenaStore } from '../state/arenaStore';
 import { useArenaSelector } from '../state/hooks';
 import { TienLenSettings } from './TienLenSettings';
 import { PhomSettings } from './PhomSettings';
+import { SamSettings } from './SamSettings';
 
 const modes = [
   { id: PlayMode.Bot, label: 'Bot' },
@@ -24,6 +25,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
   const botCount = useArenaSelector(state => state.botCount);
   const betAmount = useArenaSelector(state => state.betAmount);
   const rules = useArenaSelector(state => state.tienLenRules);
+  const samInstantWin = useArenaSelector(state => state.samInstantWin);
   const phomFish = useArenaSelector(state => state.phomFish);
   const phomProgressive = useArenaSelector(state => state.phomProgressive);
   const playerName = useArenaSelector(state => state.profile.name);
@@ -68,6 +70,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
           ))}
         </div>
         <TienLenSettings rules={rules} onSave={value => arenaStore.dispatch(arenaActions.tienLenRulesChanged(value))} />
+        <SamSettings enabled={samInstantWin} onChange={value => arenaStore.dispatch(arenaActions.samInstantWinChanged(value))} />
         <PhomSettings fish={phomFish} progressive={phomProgressive}
           onFish={value => arenaStore.dispatch(arenaActions.phomFishChanged(value))}
           onProgressive={value => arenaStore.dispatch(arenaActions.phomProgressiveChanged(value))} />

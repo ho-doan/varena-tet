@@ -2,6 +2,7 @@ import { isCard, type PlayerAction, type TableState, type Viewer } from '../../g
 import { formatChips } from '../../game/components/utils';
 import { RANK_LABEL, formatCardText } from '../../game/cards';
 import { cateHigh } from '../../game/engines/cate';
+import { SAM_UNITS } from '../../game/engines/sam';
 import { selectPhomActions } from '../../game/table/selectors';
 import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePotEffects } from './TableEffects';
@@ -15,7 +16,14 @@ interface Props {
 
 function CenterStage({ game, viewer, dispatch }: Props) {
   const potEffects = usePotEffects();
-  if (game.gameId === 'tienlen') {
+  if (game.gameId === 'sam' && game.phase === 'declaring') {
+    return <div className="sam-call" role="status">
+      <strong>Báo Sâm</strong>
+      <span>Đánh hết bài mà không bị chặn để nhận {SAM_UNITS} cược mỗi nhà.</span>
+      <span>Bị bắt phải đền {SAM_UNITS * (game.players.length - 1)} cược cho người bắt.</span>
+    </div>;
+  }
+  if (game.gameId === 'tienlen' || game.gameId === 'sam') {
     if (game.phase === 'catching' || game.phase === 'declaring') {
       return <div className="center-cards" role="status" style={{ textAlign: 'center' }}>
         {game.phase === 'declaring' ? 'Tự khai thúi heo' : `Bắt thúi heo · Bắt sai đền ${formatChips(game.betAmount)} chip`}
@@ -104,6 +112,8 @@ export function CenterArena(props: Props) {
   return (
     <div className="center-arena" id="table-center">
       <div className="center-stage" id="center-stage"><CenterStage {...props} /></div>
+      {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
+        <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
       <p className="center-banner" id="center-log-banner" hidden={!game.log}>{game.log}</p>
     </div>

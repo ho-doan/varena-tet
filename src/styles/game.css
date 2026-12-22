@@ -1385,6 +1385,25 @@ button:disabled {
   font-size: 13px;
 }
 
+.sam-call {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  max-width: 340px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: rgba(35, 5, 8, 0.88);
+  border: 1px solid rgba(253, 224, 71, 0.38);
+}
+
+.sam-call strong {
+  color: var(--brass-bright);
+  font-size: 18px;
+}
+
+.sam-option,
 .phom-options label {
   display: inline-flex;
   align-items: center;
@@ -1395,6 +1414,7 @@ button:disabled {
   cursor: pointer;
 }
 
+.sam-option input,
 .phom-options input {
   margin: 0;
   width: 17px;

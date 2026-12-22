@@ -43,6 +43,7 @@ interface ChatMessage {
 interface Room {
   phomFish: boolean;
   phomProgressive: boolean;
+  samInstantWin: boolean;
   tienLenOpeningOrder?: string[];
   tienLenRules: TienLenRules;
   code: string;
@@ -125,6 +126,7 @@ function broadcastRoomState(room: Room) {
       room: {
         phomFish: room.phomFish,
         phomProgressive: room.phomProgressive,
+        samInstantWin: room.samInstantWin,
         tienLenRules: room.tienLenRules,
         code: room.code,
         gameId: room.gameId,
@@ -291,6 +293,7 @@ wss.on('connection', (ws: WebSocket) => {
       const room: Room = {
         phomFish: msg.phomFish === true,
         phomProgressive: msg.phomProgressive === true,
+        samInstantWin: msg.samInstantWin !== false,
         tienLenRules: normalizeTienLenRules(msg.tienLenRules),
         code,
         gameId,
@@ -353,7 +356,8 @@ wss.on('connection', (ws: WebSocket) => {
     if (!room) return;
 
     if (typeof msg.type === 'string' && room.gameState && !isGameOver(room.gameState) &&
-        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules', 'room:phom_fish', 'room:phom_progressive'].includes(msg.type)) {
+        ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules',
+          'room:phom_fish', 'room:phom_progressive', 'room:sam_instant_win'].includes(msg.type)) {
       sendJson(ws, { type: 'error', error: 'Ván đấu đang diễn ra, vui lòng chờ.' });
       return;
     }
@@ -365,6 +369,16 @@ wss.on('connection', (ws: WebSocket) => {
       }
       if (msg.type === 'room:phom_fish') room.phomFish = msg.enabled;
       else room.phomProgressive = msg.enabled;
+      broadcastRoomState(room);
+      return;
+    }
+
+    if (msg.type === 'room:sam_instant_win') {
+      if (room.hostId !== meta.playerId || room.gameId !== 'sam' || typeof msg.enabled !== 'boolean') {
+        sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Sâm Lốc được đổi luật tới trắng.' });
+        return;
+      }
+      room.samInstantWin = msg.enabled;
       broadcastRoomState(room);
       return;
     }
@@ -440,6 +454,8 @@ wss.on('connection', (ws: WebSocket) => {
         if (p.chips < room.betAmount * 2) p.chips = 2000;
       });
       room.gameState = createGameState(room.gameId, room.players, {
+        samInstantWin: room.samInstantWin,
+        samOpenerId: room.gameState?.gameId === 'sam' ? room.gameState.results?.[0]?.playerId : undefined,
         cateOpenerId: room.gameState?.gameId === 'cate' ? room.gameState.results?.[0]?.playerId : undefined,
         phomFish: room.phomFish,
         phomProgressive: room.phomProgressive,

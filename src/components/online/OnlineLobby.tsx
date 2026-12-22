@@ -36,7 +36,7 @@ export function OnlineLobby({ appState, realtime }: OnlineSession) {
     arenaStore.dispatch(arenaActions.playerRenamed(player));
     realtime.createRoom({ gameId, name: player, betAmount: Number(data.get('bet')) || 100,
       tienLenRules: arenaStore.getState().tienLenRules, phomFish: arenaStore.getState().phomFish,
-      phomProgressive: arenaStore.getState().phomProgressive });
+      phomProgressive: arenaStore.getState().phomProgressive, samInstantWin: arenaStore.getState().samInstantWin });
   }
 
   function joinCode(code: string) {

@@ -5,6 +5,7 @@ import { formatChips } from '../../game/components/utils';
 import { toast } from '../../game/components/fx';
 import { TienLenSettings } from '../TienLenSettings';
 import { PhomSettings } from '../PhomSettings';
+import { SamSettings } from '../SamSettings';
 
 export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: RealtimeClient }) {
   const isHost = r.hostId === realtime.playerId;
@@ -40,6 +41,8 @@ export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: Realt
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {r.gameId === 'tienlen' && <TienLenSettings rules={r.tienLenRules}
             onSave={isHost ? value => realtime.setTienLenRules(value) : undefined} />}
+          {r.gameId === 'sam' && <SamSettings enabled={r.samInstantWin}
+            onChange={isHost ? value => realtime.setSamInstantWin(value) : undefined} />}
           {(r.gameId === 'phom' || r.gameId === 'tala') && <PhomSettings fish={r.phomFish} progressive={r.phomProgressive}
             onFish={isHost ? value => realtime.setPhomFish(value) : undefined}
             onProgressive={isHost ? value => realtime.setPhomProgressive(value) : undefined} />}

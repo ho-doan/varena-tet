@@ -45,7 +45,7 @@ export function selectXiDachActions(viewer: Viewer, isMyTurn: boolean) {
 export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, sortBySuit: boolean) {
   const myHand = viewer.hand;
   let displayHand = myHand;
-  if (gs.gameId === 'tienlen') {
+  if (gs.gameId === 'tienlen' || gs.gameId === 'sam') {
     displayHand = sortBySuit ? sortCardsBySuit(myHand) : sortCardsTienLen(myHand);
   }
 
@@ -58,6 +58,9 @@ export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, so
     handSummary = evaluatePokerHand(myHand).label;
   } else if (gs.gameId === 'xidach' && myHand.length >= 2) {
     handSummary = evaluateXiDachHand(myHand).label;
+  } else if (gs.gameId === 'sam' && gs.phase === 'playing') {
+    const next = gs.players[(viewer.seat + 1) % gs.players.length];
+    handSummary = isMyTurn && !next.passed && next.hand.length === 1 ? 'Nhà sau còn 1 lá' : '';
   } else if (gs.gameId === 'cate') {
     handSummary = viewer.statusText || '0 tùng';
   } else if (gs.gameId === 'phom' || gs.gameId === 'tala') {

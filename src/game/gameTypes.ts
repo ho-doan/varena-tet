@@ -78,6 +78,8 @@ export interface TableState {
   players: Seat[];
   phase: 'playing' | 'betting' | 'arranging' | 'reveal' | 'declaring' | 'catching' | 'gameover';
   tienLenRules?: TienLenRules;
+  samInstantWin?: boolean;
+  samCaller?: number | null;
   pigTargets?: string[];
   settlements?: string[];
   betAmount: number;
@@ -104,6 +106,7 @@ export interface TableState {
 }
 
 export type PlayerAction =
+  | { type: 'declare_sam' | 'skip_sam' }
   | { type: 'declare_pigs' | 'skip_pigs' }
   | { type: 'catch_pigs'; targetId: string }
   | { type: 'play'; cardIds: string[] }
@@ -125,6 +128,7 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
   switch (value.type) {
     case 'catch_pigs': return 'targetId' in value && typeof value.targetId === 'string';
     case 'declare_pigs': case 'skip_pigs': return true;
+    case 'declare_sam': case 'skip_sam': return true;
     case 'play': return 'cardIds' in value && isCardIds(value.cardIds);
     case 'submit': return !('cardIds' in value) || isCardIds(value.cardIds);
     case 'discard': return 'cardId' in value && typeof value.cardId === 'string';
@@ -143,6 +147,8 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
 }
 
 export interface GameOptions {
+  samInstantWin?: boolean;
+  samOpenerId?: string;
   phomFish?: boolean;
   phomProgressive?: boolean;
   tienLenRules?: Partial<TienLenRules>;
@@ -185,6 +191,16 @@ type PhomMatch<G extends 'phom' | 'tala'> = Match<G, {
 };
 
 export interface GameStates {
+  sam: Match<'sam', { passed: boolean }> & {
+    samInstantWin: boolean;
+    samCaller: number | null;
+    opener: number;
+    lastCombo: TienLenCombo | null;
+    lastPlayerIndex: number | null;
+    settlements: string[];
+    playedCards: Card[];
+    samLiable?: number;
+  };
   tienlen: Match<'tienlen', { passed: boolean; finishedRank: number | null }> & {
     tienLenRules: TienLenRules;
     khapCounts: number[];

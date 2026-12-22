@@ -1,6 +1,6 @@
 # Vietcard Arena — Sòng Bài 52
 
-Chín trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online. Xem [luật từng trò](LUAT_CHOI.md), gồm [Phỏm](LUAT_CHOI.md#phom), [Tá Lả](LUAT_CHOI.md#tala) và [Cát Tê](LUAT_CHOI.md#cate).
+Mười trò bài 52 lá với chế độ đấu Bot, hai người cùng máy và phòng Online. Xem [luật từng trò](LUAT_CHOI.md), gồm [Phỏm](LUAT_CHOI.md#phom), [Tá Lả](LUAT_CHOI.md#tala), [Cát Tê](LUAT_CHOI.md#cate) và [Sâm Lốc](LUAT_CHOI.md#sam).
 
 ## Chạy và build
 
@@ -31,7 +31,7 @@ Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và �
 
 `npm test` chạy test luật, mô phỏng các bàn từ 2 người đến giới hạn từng game, kiểm tra phòng WebSocket trên localhost và chạy Playwright nếu được bật. Đặt `ARENA_ROUNDS=100` để chạy 100 ván mô phỏng cho từng tổ hợp game và số người. `npm run test:hands` duyệt các bộ 3 lá, 5 lá và tay Xì Dách 2–5 lá để kiểm tra bộ chấm điểm.
 
-Để chạy 32 bàn trên trình duyệt, build trước và cài Chromium cùng FFmpeg của Playwright.
+Để chạy 36 bàn trên trình duyệt, build trước và cài Chromium cùng FFmpeg của Playwright.
 
 ```sh
 npm run build

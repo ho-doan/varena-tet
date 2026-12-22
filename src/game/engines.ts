@@ -41,6 +41,7 @@ import {
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
 import { createCateState, applyCateAction } from './engines/cate.ts';
+import { createSamState, applySamAction } from './engines/sam.ts';
 import {
   evaluateXiDachHand,
   createXiDachState,
@@ -75,6 +76,7 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
   }
   switch (gameId) {
     case 'tienlen': return createTienLenState(players, options);
+    case 'sam': return createSamState(players, options);
     case 'phom': case 'tala': return createPhomState(players, options, gameId);
     case 'cate': return createCateState(players, options);
     case 'binh': return createBinhState(players, options);
@@ -89,6 +91,7 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
 export function applyAction(state: GameState, playerId: string, action: PlayerAction): ActionResult {
   switch (state.gameId) {
     case 'tienlen': return applyTienLenAction(state, playerId, action);
+    case 'sam': return applySamAction(state, playerId, action);
     case 'phom': case 'tala': return applyPhomAction(state, playerId, action);
     case 'cate': return applyCateAction(state, playerId, action);
     case 'binh': return applyBinhAction(state, playerId, action);
@@ -106,6 +109,7 @@ export function applyAction(state: GameState, playerId: string, action: PlayerAc
 export function sanitizeStateForPlayer(state: GameState, viewerId: string): OnlineState {
   const showAll = state.phase === 'gameover';
   const clone: OnlineState = {
+    ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
       tienLenRules: state.tienLenRules,
       pigTargets: state.pigTargets.slice(),

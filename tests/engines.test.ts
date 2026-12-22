@@ -34,6 +34,7 @@ import {
 } from '../src/game/engines.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
 import { cateInstantWin } from '../src/game/engines/cate.ts';
+import { canBeatSam, classifySam, samInstantHand, samPlays, suggestSam } from '../src/game/engines/sam.ts';
 
 /** Helper to create card objects concisely: c('AS'), c('10H'), c('2D') */
 function c(code: string): Card {
@@ -897,6 +898,135 @@ test('Xì Dách: blocks hitting when holding Xì Dách or Xì Bàng and settles 
   assert.equal(gs.players[0].delta, 200);
   assert.equal(gs.players[1].delta, -200);
   assertZeroSum(gs, 'Xì Dách');
+});
+
+function samTable(...hands: string[]) {
+  const game = createGameState('sam', makePlayers(hands.length), {
+    samInstantWin: false, samOpenerId: 'p0', betAmount: 100,
+  });
+  game.players.forEach((p, seat) => { p.hand = cards(...hands[seat].split(' ')); });
+  return game;
+}
+
+function startSam(game: GameStates['sam']) {
+  for (const p of game.players) assert.ok(applyAction(game, p.id, { type: 'skip_sam' }).ok);
+  assert.equal(game.currentTurn, 0);
+  assert.equal(game.phase, 'playing');
+}
+
+function samPlay(game: GameStates['sam'], seat: number, ...ids: string[]) {
+  assert.ok(applyAction(game, 'p' + seat, { type: 'play', cardIds: cards(...ids).map(c => c.id) }).ok);
+}
+
+test('Sâm: equal ranks tie, runs can start with A or 2 and quads only chop a single two', () => {
+  const combo = (...ids: string[]) => classifySam(cards(...ids));
+  assert.ok(!canBeatSam(combo('9H'), combo('9S')));
+  assert.ok(!canBeatSam(combo('5H', '5D'), combo('5S', '5C')));
+  assert.ok(canBeatSam(combo('2S'), combo('AH')));
+  assert.ok(canBeatSam(combo('2S', '3C', '4H'), combo('AS', '2H', '3D')));
+  assert.ok(canBeatSam(combo('QS', 'KC', 'AH'), combo('JS', 'QH', 'KD')));
+  assert.equal(combo('KS', 'AC', '2C'), null);
+  assert.equal(combo('3C', '3S', '4H', '4S', '5D', '5H'), null);
+  const quad = combo('3S', '3C', '3D', '3H');
+  assert.ok(canBeatSam(quad, combo('2H')));
+  assert.ok(!canBeatSam(quad, combo('2H', '2S')));
+  assert.ok(!canBeatSam(combo('3S', '4C', '5H', '6S'), combo('AS', '2H', '3D')));
+  const runs = samPlays(cards('3D', 'AH', '2C', '4D'), null).filter(x => x.type === 'straight');
+  assert.equal(runs.length, 3);
+});
+
+test('Sâm: optional instant wins, opener, and one payment from each opponent', t => {
+  assert.equal(samInstantHand(cards('2S','2C','2D','2H','7D','8C','9S','10C','JS','KC')), 'Tứ quý heo');
+  assert.equal(samInstantHand(cards('3S','3C','4S','5C','7C','8C','9S','10C','JS','KC')), '10 lá cùng màu');
+  assert.equal(samInstantHand(cards('3S','3C','3H','5C','5S','5D','8S','8C','8H','KC')), '3 sám');
+  assert.equal(samInstantHand(cards('3S','3C','4S','4C','7D','7C','9S','9C','KH','KC')), '5 đôi');
+  t.mock.method(Math, 'random', () => 0.99999);
+  const g = createGameState('sam', makePlayers(3));
+  assert.equal(g.phase, 'gameover');
+  assert.match(g.results![0].handLabel, /Sảnh rồng/);
+  assert.deepEqual(g.players.map(p => p.delta), [4000, -2000, -2000]);
+  const off = createGameState('sam', makePlayers(3), { samInstantWin: false, samOpenerId: 'p2' });
+  assert.equal(off.phase, 'declaring');
+  assert.equal(off.currentTurn, 2);
+  assert.ok(off.players.every(p => p.hand.length === 10 && p.delta === 0));
+});
+
+test('Sâm: declaring takes the lead, even the final set can be caught, others are exempt', () => {
+  const g = samTable('9H 9S', '5H 5C', '6S 6D');
+  assert.ok(!applyAction(g, 'p1', { type: 'declare_sam' }).ok);
+  assert.ok(!applyAction(g, 'p0', { type: 'play', cardIds: ['9H'] }).ok);
+  assert.ok(applyAction(g, 'p0', { type: 'skip_sam' }).ok);
+  assert.ok(applyAction(g, 'p1', { type: 'declare_sam' }).ok);
+  assert.equal(g.samCaller, 1);
+  assert.ok(!applyAction(g, 'p1', { type: 'skip_sam' }).ok);
+  samPlay(g, 1, '5H', '5C');
+  assert.equal(g.phase, 'playing');
+  assert.ok(!applyAction(g, 'p2', { type: 'play', cardIds: ['6D'] }).ok);
+  samPlay(g, 2, '6S', '6D');
+  assert.equal(g.phase, 'gameover');
+  assert.deepEqual(g.players.map(p => p.delta), [0, -4000, 4000]);
+  assert.equal(g.results![0].playerId, 'p2');
+  assert.ok(!applyAction(g, 'p0', { type: 'pass' }).ok);
+});
+
+test('Sâm: a declaration wins only after every opponent passes on each lead', () => {
+  const g = samTable('AS KH', '5H 4C', '6S 6D');
+  assert.ok(applyAction(g, 'p0', { type: 'declare_sam' }).ok);
+  for (const id of ['AS', 'KH']) {
+    samPlay(g, 0, id);
+    for (const p of g.players.slice(1)) assert.ok(applyAction(g, p.id, { type: 'pass' }).ok);
+  }
+  assert.equal(g.phase, 'gameover');
+  assert.deepEqual(g.players.map(p => p.delta), [4000, -2000, -2000]);
+});
+
+test('Sâm: passing locks out a player for this trick, quads collect 5 and normal points stack', () => {
+  const g = samTable('2D 3D', '4C 7C', '5S 5D 5H 5C 9D');
+  startSam(g);
+  assert.ok(!applyAction(g, 'p0', { type: 'pass' }).ok);
+  assert.ok(!applyAction(g, 'p0', { type: 'play', cardIds: ['2D','2D'] }).ok);
+  samPlay(g, 0, '2D');
+  assert.ok(applyAction(g, 'p1', { type: 'pass' }).ok);
+  samPlay(g, 2, '5S','5D','5H','5C');
+  assert.deepEqual(g.players.map(p => p.delta), [-500, 0, 500]);
+  assert.ok(applyAction(g, 'p0', { type: 'pass' }).ok);
+  assert.equal(g.currentTurn, 2);
+  assert.equal(g.lastCombo, null);
+  assert.ok(g.players.every(p => !p.passed));
+  samPlay(g, 2, '9D');
+  assert.deepEqual(g.players.map(p => p.delta), [-600, -200, 800]);
+});
+
+test('Sâm: counting cards, cóng, unplayed twos and a last two balance exactly', () => {
+  const g = samTable('8S', '2S 2D 3C 4H 5H 6D 7S 9H 10D JC', '2C 4S');
+  startSam(g);
+  samPlay(g, 0, '8S');
+  assert.deepEqual(g.players.map(p => p.delta), [3200, -2500, -700]);
+  const last = samTable('2H', '7C', '8S');
+  startSam(last);
+  samPlay(last, 0, '2H');
+  assert.deepEqual(last.players.map(p => p.delta), [-1000, 500, 500]);
+  assertZeroSum(last);
+});
+
+test('Sâm: failure to block a one-card exit shifts other losses only when blocking was possible', () => {
+  for (const high of ['9S', '8S', '7S']) {
+    const g = samTable('4D ' + high, '8C', '2C 5D');
+    startSam(g);
+    assert.equal(suggestSam(g, g.players[0])?.cards[0].id, high);
+    samPlay(g, 0, '4D');
+    const view = sanitizeStateForPlayer(g, 'p0');
+    assert.ok(!('samLiable' in view));
+    assert.deepEqual(view.players[1].hand, [{ hidden: true }]);
+    samPlay(g, 1, '8C');
+    assert.deepEqual(g.players.map(p => p.delta), high === '7S' ? [-100, 800, -700] : [-800, 800, 0]);
+  }
+  const skip = samTable('3S 6D', '4C 10D', '9C');
+  startSam(skip);
+  samPlay(skip, 0, '3S');
+  assert.ok(applyAction(skip, 'p1', { type: 'pass' }).ok);
+  samPlay(skip, 2, '9C');
+  assert.deepEqual(skip.players.map(p => p.delta), [0, -300, 300]);
 });
 
 function cateTable() {

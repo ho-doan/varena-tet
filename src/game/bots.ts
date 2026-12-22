@@ -18,6 +18,7 @@ import { tlRankValue } from './cards.ts';
 import { findFourPairsInterrupt } from './engines/tienlen.ts';
 import { activeEaten, talaSends } from './engines/phom.ts';
 import { canPlayCate } from './engines/cate.ts';
+import { samPlays, suggestSam } from './engines/sam.ts';
 
 export function interruptingBot(state: GameState) {
   if (state.gameId !== 'tienlen' || state.phase !== 'playing' || !state.lastCombo) return;
@@ -30,6 +31,17 @@ export function chooseBotAction(state: GameState, botId: string): PlayerAction |
 
   switch (state.gameId) {
     case 'tienlen': return botTienLen(state, state.players[index]);
+    case 'sam': {
+      const player = state.players[index];
+      if (state.phase === 'declaring') {
+        const best = samPlays(player.hand, null)[0];
+        const strong = best.length >= 9 || (best.length >= 7 && best.highVal >= 13 &&
+          player.hand.filter(c => c.r === 2).length >= 2);
+        return { type: strong ? 'declare_sam' : 'skip_sam' };
+      }
+      const play = suggestSam(state, player);
+      return play ? { type: 'play', cardIds: play.cards.map(c => c.id) } : { type: 'pass' };
+    }
     case 'phom': case 'tala': return botPhom(state, state.players[index]);
     case 'cate': {
       const hand = state.players[index].hand;

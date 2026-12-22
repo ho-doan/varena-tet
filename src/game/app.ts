@@ -218,6 +218,8 @@ export function mountGame(events: GameEvents) {
 
     if (gameId !== 'tienlen') localOpeningOrder = [];
     const state = createGameState(gameId, players, {
+      samInstantWin: arenaStore.getState().samInstantWin,
+      samOpenerId: appState.gameState?.gameId === 'sam' ? appState.gameState.results?.[0]?.playerId : undefined,
       cateOpenerId: appState.gameState?.gameId === 'cate' ? appState.gameState.results?.[0]?.playerId : undefined,
       phomFish: arenaStore.getState().phomFish,
       phomProgressive: arenaStore.getState().phomProgressive,

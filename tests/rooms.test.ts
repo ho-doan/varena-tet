@@ -47,7 +47,7 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   const started = await request(host, { type: 'room:start' });
   assert.equal(started.room.players.length, 5);
   assert.equal(started.gameState?.phase, 'betting');
-  for (const type of ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules', 'room:phom_fish', 'room:phom_progressive']) {
+  for (const type of ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules', 'room:phom_fish', 'room:phom_progressive', 'room:sam_instant_win']) {
     const reply = await request(host, { type, gameId: 'cao' }, 'error');
     assert.match(reply.error!, /đang diễn ra/);
   }
@@ -63,6 +63,11 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   await request(host, { type: 'room:change_game', gameId: 'phom' });
   const denied = await request(clients[1], { type: 'room:phom_fish', enabled: true }, 'error');
   assert.match(denied.error!, /chủ phòng/);
+  await request(host, { type: 'room:sam_instant_win', enabled: false }, 'error');
+  await request(host, { type: 'room:change_game', gameId: 'sam' });
+  await request(clients[1], { type: 'room:sam_instant_win', enabled: false }, 'error');
+  await request(host, { type: 'room:sam_instant_win', enabled: 'false' }, 'error');
+  await request(host, { type: 'room:sam_instant_win', enabled: false });
   await request(host, { type: 'room:change_game', gameId: 'tala' });
   const disabled = await request(clients[1], { type: 'room:phom_progressive', enabled: true }, 'error');
   assert.match(disabled.error!, /chủ phòng/);

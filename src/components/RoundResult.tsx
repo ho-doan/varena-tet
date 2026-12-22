@@ -24,7 +24,7 @@ export function RoundResult({ game, online, onReplay, onClose }: RoundSummary) {
           {game.results?.map((row, i) => (
             <div key={row.playerId} className={i === 0 ? 'result-row is-first' : 'result-row'}>
               <div>
-                <strong>{game.gameId === 'tienlen' || game.gameId === 'cate' ? row.rank : i + 1}. {row.name}</strong>
+                <strong>{['tienlen', 'sam', 'cate'].includes(game.gameId) ? row.rank : i + 1}. {row.name}</strong>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{row.handLabel}</div>
               </div>
               <span className={`tabular-nums ${row.delta >= 0 ? 'text-win' : 'text-loss'}`}>

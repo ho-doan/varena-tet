@@ -32,6 +32,7 @@ export interface RoomSummary extends RoomInfo {
 export interface Room extends RoomInfo {
   phomFish: boolean;
   phomProgressive: boolean;
+  samInstantWin: boolean;
   tienLenRules: TienLenRules;
   hostId: string;
   players: (Player & { ready: boolean; connected: boolean })[];
@@ -234,8 +235,12 @@ export class RealtimeClient {
     this.send({ type: 'room:list' });
   }
 
-  createRoom(options: Pick<Room, 'gameId' | 'betAmount' | 'tienLenRules' | 'phomFish' | 'phomProgressive'> & { name: string }) {
+  createRoom(options: Pick<Room, 'gameId' | 'betAmount' | 'tienLenRules' | 'phomFish' | 'phomProgressive' | 'samInstantWin'> & { name: string }) {
     return this.send({ type: 'room:create', ...options });
+  }
+
+  setSamInstantWin(enabled: boolean) {
+    return this.send({ type: 'room:sam_instant_win', enabled });
   }
 
   setTienLenRules(tienLenRules: TienLenRules) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playSound, toast } from '../../game/components/fx';
 import { findValidTienLenPlays } from '../../game/engines';
+import { suggestSam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
 
 export type HandControls = ReturnType<typeof useHandControls>;
@@ -49,7 +50,7 @@ export function useHandControls({ game, viewer, ctx }: TableFrame) {
     const lifting = !selected.includes(id);
     playSound('select', lifting);
     if (!lifting) setSelection(selected.filter(item => item !== id));
-    else setSelection(game.gameId === 'tienlen' ? [...selected, id] : [id]);
+    else setSelection(game.gameId === 'tienlen' || game.gameId === 'sam' ? [...selected, id] : [id]);
   }
 
   function swap(index: number) {
@@ -63,11 +64,12 @@ export function useHandControls({ game, viewer, ctx }: TableFrame) {
   }
 
   function hint() {
-    const [play] = findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId);
+    const play = game.gameId === 'sam' ? suggestSam(game, viewer)
+      : findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId)[0];
     if (!play) return toast('Không có bộ bài chặn được — hãy nhấn Bỏ lượt.', true);
     setSelection(play.cards.map(card => card.id));
     playSound('select', true);
-    toast(`Gợi ý: ${play.label}`);
+    if (game.gameId === 'tienlen') toast(`Gợi ý: ${play.label}`);
   }
 
   function sort() {

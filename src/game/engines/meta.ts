@@ -22,6 +22,15 @@ export const GAME_META = {
     defaultBet: 100,
     description: 'Sát phạt 13 lá kinh điển với sảnh, đôi thông, tứ quý và luật chặt heo.',
   },
+  sam: {
+    id: 'sam',
+    name: 'Sâm Lốc',
+    subtitle: '10 lá · Báo Sâm',
+    minPlayers: 2,
+    maxPlayers: 5,
+    defaultBet: 100,
+    description: 'Báo Sâm, chặn đối thủ và đánh hết 10 lá. Tính điểm theo số lá còn lại.',
+  },
   phom: {
     id: 'phom',
     name: 'Phỏm',

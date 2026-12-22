@@ -7,6 +7,7 @@ export const STORAGE_HISTORY_KEY = 'songbai52_history_v1';
 
 export const GAME_BADGE_MARK = {
   tienlen: { sym: '2♥', crimson: true },
+  sam: { sym: '10♣', crimson: false },
   phom: { sym: '♣', crimson: false },
   tala: { sym: '3♥', crimson: true },
   cate: { sym: '6♠', crimson: false },
@@ -19,6 +20,7 @@ export const GAME_BADGE_MARK = {
 
 export const GAME_SHORT_TAG = {
   tienlen: 'Chặt heo',
+  sam: '10 lá · Báo Sâm',
   phom: 'Hạ phỏm · Ù',
   tala: 'Tái vòng · Gửi bài',
   cate: '6 lá · Chưng bài',
@@ -58,6 +60,12 @@ export const RULES_TEXT = [
     title: 'Tiến Lên Miền Nam',
     body: 'Mỗi người 13 lá. Ván đầu, người có lá thấp nhất đi trước và phải đánh 3♠ nếu có, trừ khi bật Tới 3 bích. Ván sau người thắng mở bài. Nếu họ rời bàn, ưu tiên ghế kế tiếp theo chiều kim đồng hồ. Sảnh từ 3 lá và đôi thông không chứa 2.',
     extra: '3 đôi thông chặt 1 heo. Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và không cần đúng lượt. Cóng trả 3 cược. Nếu có hai nhà cóng khi người chặn về nhất, người đánh bị chặn đền 5 cược. Nếu có người chặn được nhưng bỏ lượt ở giữa, người đó đền thay.',
+  },
+  {
+    id: 'sam',
+    title: 'Sâm Lốc',
+    body: '2–5 người, mỗi người 10 lá. Đánh lẻ, đôi, sám, tứ quý hoặc sảnh từ 3 lá. So hạng, không xét chất. A–2–3 nhỏ nhất, Q–K–A lớn nhất trong sảnh 3 lá. Tứ quý chặt 1 heo. Bỏ lượt thì đợi đến lượt mới.',
+    extra: 'Báo Sâm thành công ăn 20 cược mỗi nhà. Nếu bị chặn, người báo đền người bắt 20 cược nhân số đối thủ. Ván thường tính 1 cược mỗi lá, cóng 15, thúi heo hoặc bị chặt 5 mỗi lá. Để nhà sau về 1 lá khi có thể chặn thì đền thay cả bàn. Có thể tắt Tới trắng ở sảnh.',
   },
   {
     id: 'phom',

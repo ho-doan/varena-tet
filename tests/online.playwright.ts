@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { GAME_META, GAME_LIST, canCoverPhomEaten, canEatForPhom, findValidTienLenPlays } from '../src/game/engines.ts';
 import { activeEaten } from '../src/game/engines/phom.ts';
 import { canPlayCate } from '../src/game/engines/cate.ts';
+import { suggestSam } from '../src/game/engines/sam.ts';
 import { isViewer, type OnlineState } from '../src/game/gameTypes.ts';
 import { selectXiDachActions } from '../src/game/table/selectors.ts';
 import type { GameId } from '../src/game/engines/meta.ts';
@@ -102,6 +103,12 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.ok(await host.locator('#room-change-game option[value="tienlen"]').isDisabled());
     }
     const isPhom = id === 'phom' || id === 'tala';
+    if (id === 'sam') {
+      const option = { name: 'Sâm Lốc · Tới trắng' };
+      assert.ok(await clients[1].page.getByRole('checkbox', option).isDisabled());
+      await update(clients, () => host.getByRole('checkbox', option).click());
+      await Promise.all(clients.map(c => c.page.getByRole('checkbox', { ...option, checked: false }).waitFor()));
+    }
     if (isPhom) {
       for (const name of ['Tính cá', 'Ăn tăng dần']) {
         assert.ok(await clients[1].page.getByRole('checkbox', { name }).isDisabled());
@@ -123,6 +130,10 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.equal(await host.locator('#phom-fish-card').getAttribute('data-card-id'), fish.id);
     }
     await host.screenshot({ path: `${output}/${tag}-deal.png` });
+    if (id === 'sam') {
+      assert.ok(states.every(s => s.gameState?.phase === 'declaring' && s.gameState.samInstantWin === false));
+      assert.ok(states[0].gameState!.players.every(p => p.hand.length === 10));
+    }
     while (true) {
       const game = states[0].gameState!;
       checkViews(states, count);
@@ -148,6 +159,12 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     const replay = await update(clients, () => host.locator('#modal-play-again').click());
     checkViews(replay, count);
     if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
+    if (id === 'sam') {
+      const next = replay[0].gameState!;
+      assert.equal(next.phase, 'declaring');
+      assert.equal(next.samInstantWin, false);
+      assert.equal(next.players[next.currentTurn].id, results[0].playerId);
+    }
     if (id === 'cate' && replay[0].gameState?.phase === 'playing') {
       const next = replay[0].gameState;
       assert.equal(next.players[next.currentTurn].id, results[0].playerId);
@@ -188,6 +205,31 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Sâm Lốc settings persist, two players can declare, sort, use hints and catch', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(6000);
+    await page.goto(url);
+    const option = page.getByRole('checkbox', { name: 'Sâm Lốc · Tới trắng' });
+    await option.uncheck();
+    await page.reload();
+    await page.getByRole('button', { name: '2 người', exact: true }).click();
+    assert.ok(!await option.isChecked());
+    await page.locator('[data-launch-game="sam"]').click();
+    await page.locator('#btn-unlock-veil').click();
+    await page.locator('#btn-sam-declare').waitFor();
+    await page.locator('#player-cards-stage').evaluate(el =>
+      Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+    await page.screenshot({ path: output + '/sam-mobile-declare.png' });
+    await page.locator('#btn-sam-declare').click();
+    await page.locator('#btn-tl-sort').click();
+    await page.locator('#btn-tl-hint').click();
+    await page.locator('#btn-tl-play').click();
+    await page.locator('#btn-unlock-veil').click();
+    await page.locator('#btn-tl-play').getByText(/Bắt Sâm/).filter({ visible: true }).waitFor();
+    await page.locator('#table-center .card').first().evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await page.screenshot({ path: output + '/sam-mobile-catch.png' });
+  });
   await t.test('Cát Tê supports five bots and a private two-player handoff on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'reduce' });
     t.after(() => page.close());
@@ -385,6 +427,10 @@ function checkViews(states: Snapshot[], count: number) {
     assert.deepEqual(game.fishCard, first.fishCard);
     assert.deepEqual(game.settlements, first.settlements);
     assert.ok(!('stock' in game) && !('deck' in game));
+    if (game.gameId === 'sam') {
+      assert.ok(!('samLiable' in game) && !('playedCards' in game));
+      assert.equal(game.samCaller, first.samCaller);
+    }
     for (const play of game.cateTricks?.flat() ?? []) {
       if (play.down && play.seat !== i && game.phase !== 'gameover') assert.deepEqual(play.card, { hidden: true });
       else assert.ok(!('hidden' in play.card));
@@ -411,6 +457,16 @@ async function selectMove(page: Page, game: OnlineState, seat: number, events: s
   assert.ok(isViewer(me));
   const card = (id: string) => page.locator(`#player-cards-stage [data-card-id="${id}"]`);
   switch (game.gameId) {
+    case 'sam': {
+      if (game.phase === 'declaring') {
+        return game.players.length === 3 && events.length === 1 ? '#btn-sam-declare' : '#btn-sam-skip';
+      }
+      const play = suggestSam(game, me);
+      if (!play) return '#btn-tl-pass';
+      await page.locator('#btn-tl-hint').click();
+      assert.equal(await page.locator('#player-cards-stage .is-selected').count(), play.length);
+      return '#btn-tl-play';
+    }
     case 'tienlen': {
       const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null, game.mustIncludeCardId);
       if (!plays.length) return '#btn-tl-pass';

@@ -4,10 +4,12 @@ import { ArenaView, PlayMode, DEFAULT_PROFILE, HISTORY_LIMIT, type ArenaState, t
 import {
   loadHistory, loadProfile, saveHistory, saveProfile, loadTienLenRules, saveTienLenRules, loadPhomFish, savePhomFish,
   loadPhomProgressive, savePhomProgressive,
+  loadSamInstantWin, saveSamInstantWin,
 } from './playerStorage';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
 export const initialState: ArenaState = {
+  samInstantWin: true,
   phomFish: false,
   phomProgressive: false,
   tienLenRules: normalizeTienLenRules(),
@@ -24,6 +26,9 @@ const arenaSlice = createSlice({
   name: 'arena',
   initialState,
   reducers: {
+    samInstantWinChanged(state, { payload }: PayloadAction<boolean>) {
+      state.samInstantWin = payload;
+    },
     phomProgressiveChanged(state, { payload }: PayloadAction<boolean>) {
       state.phomProgressive = payload;
     },
@@ -79,12 +84,13 @@ export const arenaStore = configureStore({
   preloadedState: typeof window === 'undefined'
     ? initialState
     : { ...initialState, profile: loadProfile(), history: loadHistory(), tienLenRules: loadTienLenRules(),
-        phomFish: loadPhomFish(), phomProgressive: loadPhomProgressive() },
+        phomFish: loadPhomFish(), phomProgressive: loadPhomProgressive(), samInstantWin: loadSamInstantWin() },
 });
 
 let previousState = arenaStore.getState();
 arenaStore.subscribe(() => {
   const state = arenaStore.getState();
+  if (state.samInstantWin !== previousState.samInstantWin) saveSamInstantWin(state.samInstantWin);
   if (state.phomFish !== previousState.phomFish) savePhomFish(state.phomFish);
   if (state.phomProgressive !== previousState.phomProgressive) savePhomProgressive(state.phomProgressive);
   if (state.tienLenRules !== previousState.tienLenRules) saveTienLenRules(state.tienLenRules);

@@ -1,12 +1,13 @@
-# Luật chơi và các điểm cần rà soát của 9 trò bài
+# Luật chơi và các điểm cần rà soát của 10 trò bài
 
-Các mục Tiến Lên, Phỏm, Tá Lả và Cát Tê mô tả các luật đã triển khai trong bản làm việc hiện tại. Năm trò còn lại được đối chiếu theo mã tại `577fbb8`. Các ô chưa đánh dấu là những điểm còn cần chốt.
+Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê và Sâm Lốc mô tả các luật đã triển khai trong bản làm việc hiện tại. Năm trò còn lại được đối chiếu theo mã tại `577fbb8`. Các ô chưa đánh dấu là những điểm còn cần chốt.
 
 **Quy ước** · B là mức cược của bàn, mặc định 100 chip. N là số người trong ván. Các khoản thắng, thua ghi theo **lãi/lỗ ròng**, trừ khi nói rõ là tổng quỹ cược (pot). Ghế đầu là phần tử đầu tiên trong danh sách người chơi.
 
 | Trò | Người | Bài mỗi người | Cách phân thắng thua | Điểm đáng xem trước |
 |---|---:|---|---|---|
 | [Tiến Lên miền Nam](#tienlen) | 2–4 | 13 lá | Theo hạng, nhất ăn tất hoặc tính lá | [Cài đặt bàn](#cai-dat-tien-len), cóng ×3, đền ×5, khạp và heo |
+| [Sâm Lốc](#sam) | 2–5 | 10 lá | Hết bài, báo Sâm thành công, bắt Sâm hoặc tới trắng | Đếm lá, cóng, thúi heo và đền khi để nhà sau về 1 lá |
 | [Phỏm](#phom) | 2–4 | 10 lá cho người đầu, còn lại 9 | Ù hoặc ít điểm rác nhất | [Tính cá](#ca-phom) và [Ăn tăng dần](#an-tang-dan) |
 | [Tá Lả](#tala) | 2–4 | Như Phỏm | Ù hoặc ít điểm rác nhất sau khi gửi | Ăn chốt, chuyển bài, tái lượt và gửi khi hạ |
 | [Cát Tê](#cate) | 2–6 | 6 lá | Thắng trắng, thắng 4 vòng đầu hoặc thắng lá cuối | Chết tùng, chưng bài, mỗi nhà thua trả 1B |
@@ -366,6 +367,56 @@ Ví dụ A thắng chưng bằng A♦ và mở lá cuối 8♣. B giữ 10♣, C
 
 - [ ] Khi nhiều người cùng loại thắng trắng, có cần so thêm hạng lá thay vì dùng thứ tự đánh?
 - [ ] Có bổ sung tùy chọn thưởng hoặc phạt riêng cho lá A, chết tùng và thắng trắng?
+
+<a id="sam"></a>
+## 10. Sâm Lốc
+
+Mỗi người nhận 10 lá. Ở ván đầu, người có lá nhỏ nhất được hỏi báo Sâm trước. Nếu trùng hạng, ưu tiên ghế đầu tiên theo danh sách bàn. Ván sau ưu tiên người thắng ván trước nếu còn ở bàn.
+
+### Tới trắng
+
+**Sâm Lốc · Tới trắng** mặc định bật. Có thể tắt ở sảnh hoặc trong phòng chờ nếu là chủ phòng. Tắt tùy chọn này thì vẫn được báo Sâm.
+
+Trước khi báo, xét theo thứ tự ưu tiên sau. Nếu cùng loại thì xét theo thứ tự hỏi báo Sâm.
+
+1. Sảnh rồng gồm 10 lá liên tiếp.
+2. Tứ quý heo.
+3. 10 lá cùng màu đỏ hoặc cùng màu đen.
+4. Ba hạng khác nhau, mỗi hạng có ít nhất 3 lá.
+5. Năm đôi, tứ quý tính thành hai đôi.
+
+### Báo Sâm và bắt Sâm
+
+- Theo lượt, chọn **Báo Sâm** hoặc **Không báo**. Người đầu tiên báo giành quyền đi trước. Nếu không ai báo, người được hỏi đầu tiên mở ván.
+- Người báo phải đánh hết bài mà không bị chặn. Chỉ cần chặn được một lần là bắt Sâm và kết thúc ván. Đối thủ được chặn cả bộ cuối của người báo.
+- Không có người báo thì ai đánh hết bài trước thắng ngay, trừ trường hợp thúi heo cuối.
+
+### Đánh và bỏ lượt
+
+- Đánh lẻ, đôi, sám, tứ quý hoặc sảnh từ 3 lá. So hạng từ 3 đến A rồi đến 2, không so chất. Bộ chặn phải cùng loại, cùng số lá và lớn hơn. Riêng tứ quý chặt được 1 heo.
+- A có thể đứng đầu hoặc cuối sảnh. A–2–3 nhỏ hơn 2–3–4. Q–K–A lớn nhất trong sảnh 3 lá. K–A–2 và đôi thông không hợp lệ.
+- Người bỏ lượt đợi đến khi mở lượt mới. Nếu tất cả đối thủ đều bỏ, người đánh cuối cùng được mở lượt.
+- Khi nhà ngay sau chỉ còn 1 lá, bàn tự báo. Nếu có nước hợp lệ ngăn họ về mà bỏ qua hoặc đánh nhỏ để họ về ngay, người giữ cửa trả thay cả bàn. Khi không thể chặn, mỗi nhà tự trả.
+
+### Thanh toán
+
+| Trường hợp | Cách tính |
+|---|---|
+| Về thường | Mỗi nhà trả người thắng 1B mỗi lá còn lại |
+| Cóng | Còn nguyên 10 lá thì trả 15B thay cho 10B |
+| Thúi heo | Cộng 5B mỗi lá 2 còn trên tay, kể cả cóng |
+| Tứ quý chặt heo trong ván thường | Người đánh heo trả ngay 5B cho người chặt |
+| Đền không chặn | Người giữ cửa trả toàn bộ tiền lá, cóng và thúi heo của các nhà thua. Tiền chặt đã phát sinh vẫn giữ |
+| Báo Sâm thành công hoặc tới trắng | Mỗi đối thủ trả 20B. Không cộng tiền lá, cóng hay thúi heo |
+| Bắt Sâm | Chỉ người báo trả người bắt 20B × (N − 1). Không cộng tiền chặt heo |
+| Đánh hết bằng một hoặc nhiều lá 2 ngoài sảnh | Người đánh trả từng đối thủ 5B mỗi lá 2 trong bộ cuối |
+
+Ví dụ cược 100 chip, A đánh 4 dù còn 9, B chỉ còn 8 và về ngay. C còn hai lá, trong đó có một heo. A đền phần mình 100 và phần C 700, tổng 800 chip cho B. Nếu A chỉ còn 7 thay cho 9 thì A trả 100, C trả 700.
+
+**Cần chốt** · [Mã Sâm Lốc](src/game/engines/sam.ts)
+
+- [ ] Có thay mức báo Sâm, tới trắng, cóng hoặc phạt heo theo luật bàn?
+- [ ] Có cần phạt người không đánh lá lớn nhất khi vẫn không thể chặn được nhà sau?
 
 ## Cách kiểm tra lại khi đổi luật
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatChips, getAvatarUrl } from '../../game/components/utils';
 import { validateBinhArrangement } from '../../game/engines/binh';
+import { canBeatSam, classifySam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
 import { selectHand } from '../../game/table/selectors';
 import { CardFace, FlipCard } from '../cards/PlayingCard';
@@ -26,9 +27,16 @@ export function ViewerHand({ frame, controls, children }: Props) {
   const effects = usePlayerEffects(viewer.id);
   const showAll = game.phase === 'gameover';
   const { displayHand, handSummary } = selectHand(game, viewer, isMyTurn, controls.bySuit);
+  const samSelection = game.gameId === 'sam' && game.phase === 'playing' && controls.selected.length
+    ? viewer.hand.filter(c => controls.selected.includes(c.id)) : null;
+  const samCombo = samSelection && classifySam(samSelection);
+  const samLabel = !samSelection ? '' : !samCombo ? 'Bộ không hợp lệ'
+    : !canBeatSam(samCombo, game.lastCombo ?? null) ? 'Chưa đủ lớn'
+    : samSelection.length === viewer.hand.length && samSelection.every(c => c.r === 2) && (game.samCaller ?? viewer.seat) === viewer.seat
+      ? 'Thúi heo cuối!' : samCombo.label;
   const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
   const phom = game.gameId === 'phom' || game.gameId === 'tala';
-  const canSelect = game.phase === 'playing' && (game.gameId === 'tienlen' ||
+  const canSelect = game.phase === 'playing' && (game.gameId === 'tienlen' || game.gameId === 'sam' ||
     (game.gameId === 'cate' && isMyTurn) || (phom && game.turnStep !== 'send'));
   const layout = displayHand.length <= 5 ? 'is-spread' : displayHand.length >= 11 ? 'is-compact' : '';
   const turn = isMyTurn && !binh;
@@ -46,7 +54,7 @@ export function ViewerHand({ frame, controls, children }: Props) {
         {binh && (binh.isFoul
           ? <span className="binh-foul-note">Binh lủng!</span>
           : <span style={{ color: 'var(--emerald-win)', fontWeight: 600 }}>Hợp lệ</span>)}
-        {handSummary && <span className="player-hand-label">{handSummary}</span>}
+        {(samLabel || handSummary) && <span className="player-hand-label">{samLabel || handSummary}</span>}
         {turn && <span className="player-turn-label">Lượt bạn</span>}
         {children}
       </div>
