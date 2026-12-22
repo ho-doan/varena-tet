@@ -63,7 +63,7 @@ function pickToStarter(state: GameStates['to']) {
   let bestIdx = 0;
   let bestScore = -1;
   state.players.forEach((p, idx) => {
-    if (p.folded) return;
+    if (p.folded || p.allIn) return;
     const vis = p.hand.slice(1);
     const ev = evaluatePokerHand(vis);
     const tie = vis.length ? stdCardValue(ev.highCard) : 0;

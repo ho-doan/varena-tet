@@ -63,6 +63,7 @@ export function canCoverPhomEaten(cards: Card[], requiredCards: Card[]) {
   const relevant = melds.filter((m) => m.some((c) => requiredIds.has(c.id)));
   const cardIdxMap = new Map(cards.map((c, i) => [c.id, i]));
   const reqIndices = requiredCards.map((c) => cardIdxMap.get(c.id)).filter((x) => x !== undefined);
+  if (reqIndices.length !== requiredIds.size) return false;
   let targetMask = 0;
   for (const ri of reqIndices) targetMask |= (1 << ri);
 
@@ -132,56 +133,34 @@ function phomCardPoint(card: Card) {
   return card.r;
 }
 
-export function findBestPhomPartition(hand: Card[]) {
+export function findBestPhomPartition(hand: Card[], eaten: Card[] = []) {
   const cards = sortCardsStandard(hand);
-  const unique = collectCandidateMelds(cards);
+  const bits = new Map(cards.map((card, i) => [card.id, 1 << i]));
+  const maskOf = (group: Card[]) => group.reduce((mask, c) => mask | bits.get(c.id)!, 0);
+  const required = maskOf(eaten);
 
-  let bestDeadwood = cards.reduce((s, c) => s + phomCardPoint(c), 0);
-  let bestMelds: Card[][] = [];
-
-  function dfs(idx: number, usedMask: number, chosen: Card[][], chosenPoints: number) {
-    const totalPts = cards.reduce((s, c) => s + phomCardPoint(c), 0);
-    const dw = totalPts - chosenPoints;
-    if (dw < bestDeadwood || (dw === bestDeadwood && chosen.length > bestMelds.length)) {
-      bestDeadwood = dw;
-      bestMelds = chosen.slice();
-    }
-    if (idx >= unique.length || bestDeadwood === 0) return;
-
-    for (let i = idx; i < unique.length; i++) {
-      const m = unique[i];
-      let overlap = false;
-      let mask = 0;
-      let pts = 0;
-      for (const c of m) {
-        const ci = cards.findIndex((x) => x.id === c.id);
-        const bit = 1 << ci;
-        if (usedMask & bit) { overlap = true; break; }
-        mask |= bit;
-        pts += phomCardPoint(c);
-      }
-      if (!overlap) {
-        chosen.push(m);
-        dfs(i + 1, usedMask | mask, chosen, chosenPoints + pts);
-        chosen.pop();
+  // At most 10 cards. For each subset keep the most melds covering exactly that subset.
+  const partitions = new Map<number, Card[][]>([[0, []]]);
+  for (const meld of collectCandidateMelds(cards)) {
+    const mask = maskOf(meld);
+    for (const [used, chosen] of partitions) {
+      if (used & mask) continue;
+      const combined = used | mask;
+      if ((partitions.get(combined)?.length ?? 0) <= chosen.length) {
+        partitions.set(combined, [...chosen, meld]);
       }
     }
   }
 
-  if (unique.length <= 24) {
-    dfs(0, 0, [], 0);
-  } else {
-    const used = new Set<string>();
-    const sortedMelds = unique.slice().sort((a, b) =>
-      b.reduce((s, c) => s + phomCardPoint(c), 0) - a.reduce((s, c) => s + phomCardPoint(c), 0)
-    );
-    for (const m of sortedMelds) {
-      if (m.every((c) => !used.has(c.id))) {
-        bestMelds.push(m);
-        m.forEach((c) => used.add(c.id));
-      }
+  let bestDeadwood = Infinity;
+  let bestMelds: Card[][] = [];
+  for (const [used, melds] of partitions) {
+    if ((used & required) !== required) continue;
+    const points = cards.reduce((sum, c, i) => sum + (used & (1 << i) ? 0 : phomCardPoint(c)), 0);
+    if (points < bestDeadwood || (points === bestDeadwood && melds.length > bestMelds.length)) {
+      bestDeadwood = points;
+      bestMelds = melds;
     }
-    bestDeadwood = cards.filter((c) => !used.has(c.id)).reduce((s, c) => s + phomCardPoint(c), 0);
   }
 
   const usedIds = new Set(bestMelds.flat().map((c) => c.id));
@@ -306,7 +285,7 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
     state.lastDiscard = { card: discarded, fromIndex: idx };
     state.log = `${player.name} đánh ${formatCardText(discarded)}.`;
 
-    const evalRes = findBestPhomPartition(player.hand);
+    const evalRes = findBestPhomPartition(player.hand, player.eaten);
     if (evalRes.isU) {
       finalizePhom(state, idx, null);
       return { ok: true, sound: 'win', finished: true };
@@ -328,7 +307,7 @@ export function applyPhomAction(state: GameStates['phom'], playerId: string, act
 function finalizePhom(state: GameStates['phom'], uWinnerIdx: number | null, denPlayerIdx: number | null = null) {
   state.phase = 'gameover';
   const scored = state.players.map((p, idx) => {
-    const res = findBestPhomPartition(p.hand);
+    const res = findBestPhomPartition(p.hand, p.eaten);
     p.melds = res.melds;
     p.deadwood = res.points;
     p.isU = uWinnerIdx === idx || res.isU;

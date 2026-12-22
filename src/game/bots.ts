@@ -92,7 +92,7 @@ function botPhom(state: GameStates['phom'], player: GameStates['phom']['players'
   }
 
   // Discard step: keep cards belonging to melds or connectors/pairs; drop highest isolated rác
-  const part = findBestPhomPartition(player.hand);
+  const part = findBestPhomPartition(player.hand, player.eaten);
   const eatenIds = new Set((player.eaten || []).map((c) => c.id));
   const protectedIds = new Set([...part.melds.flat().map((c) => c.id), ...eatenIds]);
   const candidates = player.hand.filter((c) => {

@@ -195,6 +195,10 @@ function finalizeBinh(state: GameStates['binh']) {
         comparisons.push(`${B.name} tới trắng (${B.special.name}) thắng ${A.name} ${B.special.bonus} chi`);
         continue;
       }
+      if (A.chiEval.isFoul && B.chiEval.isFoul) {
+        comparisons.push(`${A.name} và ${B.name} cùng binh lủng, hòa 0 chi`);
+        continue;
+      }
       if (A.chiEval.isFoul && !B.chiEval.isFoul) {
         chiUnits[j] += 6;
         chiUnits[i] -= 6;

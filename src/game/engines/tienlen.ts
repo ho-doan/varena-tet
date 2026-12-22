@@ -360,7 +360,8 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       return p.finishedRank === null && !p.passed;
     });
 
-    if (nextIdx === state.lastPlayerIndex || state.players.filter((p) => p.finishedRank === null && !p.passed).length <= 1) {
+    // If the last player went out, even a single remaining challenger may still respond.
+    if (nextIdx === state.lastPlayerIndex || nextIdx === idx) {
       let leader = state.lastPlayerIndex;
       if (state.players[leader].finishedRank !== null) {
         leader = nextIndex(state.players.length, leader, (i) => state.players[i].finishedRank === null);
@@ -444,11 +445,12 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     }
 
     const nextIdx = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null && !state.players[i].passed);
-    if (nextIdx === idx || (player.finishedRank !== null && state.players.filter((p) => p.finishedRank === null && !p.passed).length === 0)) {
+    if (nextIdx === idx) {
       const leader = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null);
       state.players.forEach((p) => { p.passed = false; if (p.statusText === 'Bỏ lượt') p.statusText = ''; });
       state.lastCombo = null;
       state.lastPlayerIndex = null;
+      state.trickHistory = [];
       state.currentTurn = leader;
     } else {
       state.currentTurn = nextIdx;

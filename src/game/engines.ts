@@ -68,6 +68,10 @@ export {
 
 export function createGameState<G extends GameId>(gameId: G, players: Player[], options?: GameOptions): GameStates[G];
 export function createGameState(gameId: GameId, players: Player[], options: GameOptions = {}): GameState {
+  const { minPlayers, maxPlayers } = GAME_META[gameId];
+  if (players.length < minPlayers || players.length > maxPlayers) {
+    throw new RangeError(`${gameId} requires ${minPlayers} to ${maxPlayers} players`);
+  }
   switch (gameId) {
     case 'tienlen': return createTienLenState(players, options);
     case 'phom': return createPhomState(players, options);
@@ -135,6 +139,12 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       visibleHand = p.hand.map(() => ({ hidden: true }));
     }
 
+    // A private evaluation can also leak through status text while cards are face down.
+    let statusText = p.statusText;
+    if (!showAll && !isSelf) {
+      if (state.gameId === 'xidach') statusText = p.stood ? 'Đã dằn' : p.isDealer ? 'Nhà Cái' : 'Đang rút';
+      if (state.gameId === 'binh') statusText = p.submitted ? 'Đã báo binh' : 'Đang xếp bài';
+    }
     return {
       id: p.id,
       name: p.name,
@@ -149,7 +159,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       bet: p.bet ?? 0,
       roundBet: p.roundBet ?? 0,
       delta: p.delta ?? 0,
-      statusText: p.statusText ?? '',
+      statusText,
       finishedRank: p.finishedRank ?? null,
       discards: p.discards ? p.discards.map((c) => ({ ...c })) : [],
       eaten: p.eaten ? p.eaten.map((c) => ({ ...c })) : [],
