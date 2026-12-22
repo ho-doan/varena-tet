@@ -24,23 +24,3 @@ export const TET_LANTERN_SVG = `<svg viewBox="0 0 40 62" width="32" height="50" 
     </radialGradient>
   </defs>
 </svg>`;
-
-export const HOA_MAI_BRANCH_SVG = `<svg viewBox="0 0 180 96" aria-hidden="true">
-  <path d="M-8 10 Q48 22 92 48 Q128 68 172 58" fill="none" stroke="#5c2810" stroke-width="4" stroke-linecap="round"/>
-  <path d="M44 26 Q56 50 42 74" fill="none" stroke="#5c2810" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M98 50 Q124 32 146 20" fill="none" stroke="#5c2810" stroke-width="2.2" stroke-linecap="round"/>
-  <g transform="translate(36,24)"><circle r="5" cy="-7" fill="#fde047"/><circle r="5" cx="7" cy="-2" fill="#facc15"/><circle r="5" cx="4" cy="6" fill="#fde047"/><circle r="5" cx="-4" cy="6" fill="#facc15"/><circle r="5" cx="-7" cy="-2" fill="#fde047"/><circle r="3.2" fill="#b45309"/></g>
-  <g transform="translate(78,38) scale(1.18)"><circle r="5" cy="-7" fill="#fde047"/><circle r="5" cx="7" cy="-2" fill="#facc15"/><circle r="5" cx="4" cy="6" fill="#fde047"/><circle r="5" cx="-4" cy="6" fill="#facc15"/><circle r="5" cx="-7" cy="-2" fill="#fde047"/><circle r="3.2" fill="#b45309"/></g>
-  <g transform="translate(132,30) scale(0.95)"><circle r="5" cy="-7" fill="#fde047"/><circle r="5" cx="7" cy="-2" fill="#facc15"/><circle r="5" cx="4" cy="6" fill="#fde047"/><circle r="5" cx="-4" cy="6" fill="#facc15"/><circle r="5" cx="-7" cy="-2" fill="#fde047"/><circle r="3.2" fill="#b45309"/></g>
-  <g transform="translate(46,66) scale(0.85)"><circle r="5" cy="-7" fill="#fda4af"/><circle r="5" cx="7" cy="-2" fill="#fb7185"/><circle r="5" cx="4" cy="6" fill="#fda4af"/><circle r="5" cx="-4" cy="6" fill="#fb7185"/><circle r="5" cx="-7" cy="-2" fill="#fda4af"/><circle r="3" fill="#be123c"/></g>
-  <g transform="translate(154,58) scale(0.9)"><circle r="5" cy="-7" fill="#fde047"/><circle r="5" cx="7" cy="-2" fill="#facc15"/><circle r="5" cx="4" cy="6" fill="#fde047"/><circle r="5" cx="-4" cy="6" fill="#facc15"/><circle r="5" cx="-7" cy="-2" fill="#fde047"/><circle r="3.2" fill="#b45309"/></g>
-</svg>`;
-
-export const BLOSSOM_PETAL_SVG = (isPeach: boolean) => `<svg viewBox="0 0 28 28" width="100%" height="100%" aria-hidden="true">
-  <circle cx="14" cy="7" r="5" fill="${isPeach ? '#fda4af' : '#fef08a'}"/>
-  <circle cx="20.6" cy="11.8" r="5" fill="${isPeach ? '#fb7185' : '#facc15'}"/>
-  <circle cx="18.1" cy="19.6" r="5" fill="${isPeach ? '#fda4af' : '#fde047'}"/>
-  <circle cx="9.9" cy="19.6" r="5" fill="${isPeach ? '#fb7185' : '#facc15'}"/>
-  <circle cx="7.4" cy="11.8" r="5" fill="${isPeach ? '#fda4af' : '#fef08a'}"/>
-  <circle cx="14" cy="14" r="3.4" fill="${isPeach ? '#be123c' : '#b45309'}"/>
-</svg>`;

@@ -15,33 +15,24 @@ import {
   fxChipFloat,
   fxEmote,
   fxThrowReaction,
-  initTetPetals,
   triggerSpecialEffects,
   toast,
 } from './components/fx.ts';
 import { REACTION_MAP } from './components/constants.ts';
-import { showEndModal as openEndModal, closeModal as hideModal } from './components/modal.ts';
+import type { RoundResultProps } from '../components/RoundResult';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
 import { renderOnline } from './views/online.ts';
 import { renderTable } from './views/table';
 
-export function mountGame(rootEl: HTMLElement, onMutedChange: (muted: boolean) => void) {
-  const modalRootEl = document.getElementById('modal-root');
-  const modalContentEl = document.getElementById('modal-content');
-
-  if (!modalRootEl || !modalContentEl) throw new Error('Missing game modal');
-
-  initFx({
-    rootEl,
-    petalsLayerEl: document.getElementById('tet-petals-layer'),
-    fxLayerEl: document.getElementById('fx-layer'),
-    toastLayerEl: document.getElementById('toast-layer'),
-  });
-
+export function mountGame(
+  rootEl: HTMLElement,
+  onMutedChange: (muted: boolean) => void,
+  onResult: (result: RoundResultProps | null) => void,
+) {
+  initFx({ rootEl, fxLayerEl: document.getElementById('fx-layer') });
   const appState = new TableSession();
-
-  const closeModal = () => hideModal(modalRootEl);
+  const closeModal = () => onResult(null);
 
   const clearBotTimer = () => {
     if (appState.botTimer) {
@@ -384,9 +375,18 @@ export function mountGame(rootEl: HTMLElement, onMutedChange: (muted: boolean) =
   }
 
   function showEndModal() {
-    if (!listeners.signal.aborted && appState.view === ArenaView.Table && appState.gameState?.phase === 'gameover') {
-      openEndModal(appCtx);
-    }
+    const game = appState.gameState;
+    if (listeners.signal.aborted || appState.view !== ArenaView.Table || game?.phase !== 'gameover' || !game.results) return;
+    const online = appState.isOnlineGame;
+    const canReplay = !online || appState.currentRoom?.hostId === realtime.playerId;
+    onResult({
+      game, online, onClose: closeModal,
+      onReplay: canReplay ? () => {
+        closeModal();
+        if (online) realtime.startGame();
+        else startLocalGame(game.gameId, appState.mode);
+      } : undefined,
+    });
   }
 
   function render() {
@@ -408,8 +408,6 @@ export function mountGame(rootEl: HTMLElement, onMutedChange: (muted: boolean) =
 
   const appCtx = {
     rootEl,
-    modalRootEl,
-    modalContentEl,
     appState,
     realtime,
     render,
@@ -441,10 +439,6 @@ export function mountGame(rootEl: HTMLElement, onMutedChange: (muted: boolean) =
     }
   }
 
-  modalRootEl.addEventListener('click', (e) => {
-    if (e.target === modalRootEl) closeModal();
-  }, { signal: listeners.signal });
-
   document.addEventListener('click', () => {
     const pop = document.getElementById('emote-popover');
     if (pop && !pop.hidden) pop.hidden = true;
@@ -468,7 +462,6 @@ export function mountGame(rootEl: HTMLElement, onMutedChange: (muted: boolean) =
   }
 
   onMutedChange(audio.muted);
-  initTetPetals();
   render();
   return { navigate, launchGame, toggleMute, dispose };
 }

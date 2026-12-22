@@ -7,8 +7,6 @@ import { ConnectionStatus, type Room, type RoomSummary } from '../network';
 
 export interface TableContext {
   rootEl: HTMLElement;
-  modalRootEl: HTMLElement;
-  modalContentEl: HTMLElement;
   appState: TableSession;
   realtime: RealtimeClient;
   render(): void;

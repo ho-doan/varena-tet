@@ -6,27 +6,20 @@ import type { TableState } from '../gameTypes';
 import type { TableSession } from '../table/TableSession';
 import type { RealtimeClient } from '../network';
 import { audio } from '../audio.ts';
-import { BLOSSOM_PETAL_SVG } from './icons.ts';
 import { REACTION_MAP } from './constants.ts';
 import { formatChips } from './utils.ts';
 
 interface FxElements {
   rootEl: HTMLElement;
-  petalsLayerEl: HTMLElement | null;
   fxLayerEl: HTMLElement | null;
-  toastLayerEl: HTMLElement | null;
 }
 
 let rootEl: HTMLElement | null = null;
-let petalsLayerEl: HTMLElement | null = null;
 let fxLayerEl: HTMLElement | null = null;
-let toastLayerEl: HTMLElement | null = null;
 
 export function initFx(elements: FxElements) {
   rootEl = elements.rootEl;
-  petalsLayerEl = elements.petalsLayerEl;
   fxLayerEl = elements.fxLayerEl;
-  toastLayerEl = elements.toastLayerEl;
 }
 
 export function playSound(name: string, arg?: boolean | string) {
@@ -101,25 +94,11 @@ export function fxEmote(emoji: string, anchorEl: Element | null = null) {
   setTimeout(() => el.remove(), 1450);
 }
 
-const TOMATO_SPLAT_SVG = `<svg viewBox="0 0 80 80" aria-hidden="true">
-  <path d="M40 12c6 0 8 10 15 9 8-1 14 7 9 14-4 6 6 12 3 19-3 8-13 5-17 11-4 6-12 7-17 1-5-6-15-1-17-9-2-8 7-12 2-19-5-7 3-17 11-14 7 2 5-12 11-12z" fill="#dc2626" opacity="0.92"/>
-  <circle cx="24" cy="20" r="3.5" fill="#ef4444"/>
-  <circle cx="62" cy="54" r="3" fill="#dc2626"/>
-  <circle cx="15" cy="56" r="2.6" fill="#b91c1c"/>
-  <ellipse cx="35" cy="30" rx="6" ry="3.5" fill="#fca5a5" opacity="0.45" transform="rotate(-24 35 30)"/>
-</svg>`;
-
 function spawnReactionImpact(item: typeof REACTION_MAP[string], x: number, y: number) {
   if (!fxLayerEl) return;
 
   if (item.kind === 'splat') {
-    const splat = document.createElement('div');
-    splat.className = 'fx-splat-decal';
-    splat.innerHTML = TOMATO_SPLAT_SVG;
-    splat.style.left = `${x}px`;
-    splat.style.top = `${y}px`;
-    fxLayerEl.appendChild(splat);
-    setTimeout(() => splat.remove(), 1500);
+    emitEffect({ kind: 'splat', x, y });
   }
 
   if (item.kind === 'boom') {
@@ -244,24 +223,6 @@ export function fxThrowReaction(reactionId: string, fromEl: Element | null = nul
   }
 }
 
-export function initTetPetals() {
-  if (!petalsLayerEl || petalsLayerEl.childElementCount > 0) return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  const count = 14;
-  for (let i = 0; i < count; i++) {
-    const p = document.createElement('span');
-    const isPeach = i % 3 === 1;
-    p.className = `tet-petal ${isPeach ? 'is-dao' : 'is-mai'}`;
-    p.innerHTML = BLOSSOM_PETAL_SVG(isPeach);
-    p.style.left = `${(i * 7.4 + Math.random() * 4) % 97}%`;
-    p.style.setProperty('--size', `${14 + (i % 4) * 5}px`);
-    p.style.setProperty('--drift', `${(i % 2 === 0 ? 1 : -1) * (28 + (i % 5) * 16)}px`);
-    p.style.setProperty('--fall-dur', `${10 + (i % 5) * 2.4}s`);
-    p.style.setProperty('--delay', `${-i * 1.05}s`);
-    petalsLayerEl.appendChild(p);
-  }
-}
-
 export function fxFireworks() {
   if (!fxLayerEl) return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -335,15 +296,21 @@ export function triggerSpecialEffects(gs: TableState, appState: TableSession, re
   }
 }
 
+export type Effect =
+  | { kind: 'toast'; text: string; isError: boolean }
+  | { kind: 'splat'; x: number; y: number };
+
+const effects = new Set<(effect: Effect) => void>();
+
+export function subscribeEffects(listener: (effect: Effect) => void) {
+  effects.add(listener);
+  return () => { effects.delete(listener); };
+}
+
+function emitEffect(effect: Effect) {
+  effects.forEach(listener => listener(effect));
+}
+
 export function toast(text: string, isError = false) {
-  if (!toastLayerEl) return;
-  const el = document.createElement('div');
-  el.className = `toast-item ${isError ? 'is-error' : ''}`;
-  el.textContent = text;
-  toastLayerEl.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transition = 'opacity 220ms ease';
-    setTimeout(() => el.remove(), 240);
-  }, 2600);
+  emitEffect({ kind: 'toast', text, isError });
 }

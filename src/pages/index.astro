@@ -32,14 +32,6 @@ import '../styles/game.css';
   <body>
     <div id="arena" class="contents" set:html={renderToString(createElement(GameApp))}></div>
 
-    <div id="tet-petals-layer" class="tet-petals-layer" aria-hidden="true"></div>
-    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
-    <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
-
-    <div id="modal-root" class="modal-backdrop" hidden>
-      <div class="modal-panel" role="dialog" aria-modal="true" id="modal-content"></div>
-    </div>
-
     <script>
       import { createElement } from 'react';
       import { hydrateRoot } from 'react-dom/client';

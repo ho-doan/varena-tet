@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GAME_LIST, type GameId } from '../game/engines/meta';
 import { GAME_BADGE_MARK, GAME_SHORT_TAG } from '../game/components/constants.ts';
-import { HOA_MAI_BRANCH_SVG } from '../game/components/icons.ts';
+import { HoaMaiBranch } from './icons/Decorations';
 import { playSound } from '../game/components/fx.ts';
 import { PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore';
@@ -39,7 +39,7 @@ export function Lobby({ onLaunch }: LobbyProps) {
   return (
     <div id="lobby-view">
       <section className="tet-banner">
-        <span className="tet-branch-decor" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HOA_MAI_BRANCH_SVG }} />
+        <span className="tet-branch-decor" aria-hidden="true"><HoaMaiBranch /></span>
         <div className="tet-banner-copy">
           <h1 className="tet-banner-title">Chúc Mừng Năm Mới 2026</h1>
           <p className="tet-banner-sub">An khang thịnh vượng · Chọn bàn khai xuân</p>

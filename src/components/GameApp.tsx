@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { mountGame } from '../game/app';
 import { ArenaView } from '../state/arena';
 import { useArenaSelector } from '../state/hooks';
+import { Effects } from './Effects';
+import { RoundResult, type RoundResultProps } from './RoundResult';
 import { Header } from './Header';
 import { History } from './History';
 import { Lobby } from './Lobby';
@@ -11,13 +13,14 @@ type GameController = ReturnType<typeof mountGame>;
 
 export function GameApp() {
   const view = useArenaSelector(state => state.view);
+  const [result, setResult] = useState<RoundResultProps | null>(null);
   const [muted, setMuted] = useState(false);
   const tableRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<GameController | null>(null);
 
   useEffect(() => {
     if (!tableRoot.current) return;
-    const game = mountGame(tableRoot.current, setMuted);
+    const game = mountGame(tableRoot.current, setMuted, setResult);
     controller.current = game;
     return () => {
       game.dispose();
@@ -39,6 +42,8 @@ export function GameApp() {
         {view === ArenaView.History && <History />}
         <div id="app-root" ref={tableRoot} className="contents" hidden={!inTable && view !== ArenaView.Online} />
       </main>
+      <Effects />
+      {inTable && result && <RoundResult {...result} />}
     </>
   );
 }
