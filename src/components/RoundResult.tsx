@@ -45,7 +45,7 @@ export function RoundResult({ game, online, onReplay, onClose }: RoundSummary) {
         )}
         <div className="modal-actions">
           <button ref={review} type="button" className="btn-ghost" id="modal-close-review" onClick={onClose}>Xem lại bài</button>
-          <button type="button" className="btn-gold" id="modal-play-again" onClick={onReplay}>{online ? 'Về phòng' : 'Chơi lại'}</button>
+          <button type="button" className="btn-gold" id="modal-play-again" onClick={onReplay}>{online ? 'Ván tiếp' : 'Chơi lại'}</button>
         </div>
       </div>
     </div>

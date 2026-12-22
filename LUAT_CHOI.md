@@ -91,7 +91,7 @@ Bốn đôi thông đè bốn đôi thông nhỏ hơn không thu tiền. Mỗi l
 <a id="cai-dat-tien-len"></a>
 ### Cài đặt Tiến Lên
 
-Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn rồi bấm **Lưu luật**. Bàn tại máy lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trong phòng chờ, chủ phòng có thể sửa, khách có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
+Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn rồi bấm **Lưu luật**. Bàn tại máy lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trước khi chia bài, chủ bàn có thể sửa và khách đã ngồi có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
 
 | Cách tính tiền | Kết thúc đánh bài | Tiền cơ bản |
 |---|---|---|
@@ -171,7 +171,7 @@ Bảng trên áp dụng khi so điểm, cộng riêng tiền ăn. Móm không b�
 <a id="an-tang-dan"></a>
 ### Tùy chọn Ăn tăng dần
 
-Trong phòng chờ **Phỏm / Tá Lả**, bật **Ăn tăng dần**. Khi chơi online, chỉ chủ phòng được đổi luật trước ván. Mặc định tùy chọn này tắt và độc lập với **Tính cá**.
+Trong **Cài đặt bàn** của **Phỏm / Tá Lả**, bật **Ăn tăng dần**. Khi chơi online, chỉ chủ phòng được đổi luật trước ván. Mặc định tùy chọn này tắt và độc lập với **Tính cá**.
 
 Khi bật, đếm riêng số cây mỗi người đã ăn trong ván. Nếu B ăn ba cây của A ở bàn cược 100 chip, các khoản A trả B như sau.
 
@@ -188,7 +188,7 @@ Ví dụ trước khi B ù đền, D đã ăn hai cây của C. Nếu không có
 <a id="ca-phom"></a>
 ### Tùy chọn tính cá
 
-Mặc định tắt. Bật **Tính cá** tại bàn chơi với bot hoặc trong phòng chờ nếu bạn là chủ phòng. Trước khi chia mỗi ván, game bốc một lá công khai từ bộ bài 52 lá riêng. Bộ bài chơi vẫn có đủ 52 lá. Nếu bốc 5♥ thì mọi lá 5 đều là cá, bất kể chất.
+Mặc định tắt. Bật **Tính cá** tại bàn chơi với bot hoặc trong **Cài đặt bàn** nếu bạn là chủ phòng. Trước khi chia mỗi ván, game bốc một lá công khai từ bộ bài 52 lá riêng. Bộ bài chơi vẫn có đủ 52 lá. Nếu bốc 5♥ thì mọi lá 5 đều là cá, bất kể chất.
 
 Chỉ đếm bài còn trên tay **lúc kết thúc ván**, gồm cả lá trong phỏm và bài rác. Lá đã ăn còn trên tay tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
 
@@ -213,7 +213,7 @@ Nếu chỉ có hai người và cả hai cùng giữ 2 cá thì không chuyển
 <a id="tala"></a>
 ## 3. Tá Lả
 
-Tá Lả dùng cách chia, ghép phỏm, tính điểm và hai tùy chọn của [Phỏm](#phom). Chọn **Tá Lả** trong phòng chờ để chơi có tái lượt và gửi bài.
+Tá Lả dùng cách chia, ghép phỏm, tính điểm và hai tùy chọn của [Phỏm](#phom). Chọn **Tá Lả** trong **Cài đặt bàn** để chơi có tái lượt và gửi bài.
 
 ### Ăn chốt và tái lượt
 
@@ -406,7 +406,7 @@ Mỗi người nhận 10 lá. Ở ván đầu, người có lá nhỏ nhất đ�
 
 ### Tới trắng
 
-**Sâm Lốc · Tới trắng** mặc định bật. Có thể tắt tại bàn chơi với bot hoặc trong phòng chờ nếu là chủ phòng. Tắt tùy chọn này thì vẫn được báo Sâm.
+**Sâm Lốc · Tới trắng** mặc định bật. Có thể tắt tại bàn chơi với bot hoặc trong **Cài đặt bàn** nếu là chủ phòng. Tắt tùy chọn này thì vẫn được báo Sâm.
 
 Trước khi báo, xét theo thứ tự ưu tiên sau. Nếu cùng loại thì xét theo thứ tự hỏi báo Sâm.
 

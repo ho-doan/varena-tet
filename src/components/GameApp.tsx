@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { mountGame } from '../game/app';
-import { ArenaView } from '../state/arena';
-import { useArenaSelector } from '../state/hooks';
 import { Effects } from './Effects';
 import { RoundResult } from './RoundResult';
 import type { TableFrame, OnlineSession, RoundSummary } from '../game/table/TableSession';
-import { GameTable } from './table/GameTable';
+import { RoomTable } from './online/RoomTable';
+import { LocalRoom } from './online/LocalRoom';
 import { Header } from './Header';
 import { MotionProvider } from './MotionSettings';
 import { Lobby } from './Lobby';
@@ -13,7 +12,7 @@ import { Lobby } from './Lobby';
 type GameController = ReturnType<typeof mountGame>;
 
 export function GameApp() {
-  const view = useArenaSelector(state => state.view);
+  const [local, setLocal] = useState(false);
   const [result, setResult] = useState<RoundSummary | null>(null);
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState<TableFrame | null>(null);
@@ -34,21 +33,32 @@ export function GameApp() {
     };
   }, []);
 
-  const inTable = view === ArenaView.Table;
+  const session = frame?.ctx ?? online;
+  const room = session?.appState.currentRoom;
+  const setup = session?.appState.localSetup;
+  const inTable = !!(frame || room || local || setup);
   useEffect(() => {
     if (inTable) window.scrollTo(0, 0);
   }, [inTable]);
 
   return (
     <MotionProvider>
-      <Header key={view}
+      <Header key={String(inTable)}
         muted={muted}
         onToggleMute={() => controller.current?.toggleMute()}
       />
       <main className={`app-main mx-auto w-full${inTable ? ' is-table-mode' : ''}`}>
         <div id="app-root" className="contents">
-          {!inTable && <Lobby session={online} onLaunch={(id, players) => controller.current?.launchGame(id, players)} />}
-          {inTable && frame && <GameTable key={frame.round} frame={frame} muted={muted} />}
+          {room && session ? <RoomTable room={room} realtime={session.realtime} game={session.appState.watching}
+            frame={frame} muted={muted} /> : inTable ? <LocalRoom setup={setup} frame={frame} muted={muted}
+            onLaunch={(id, players) => {
+              setLocal(false);
+              controller.current?.launchGame(id, players);
+            }}
+            onLeave={() => {
+              setLocal(false);
+              session?.closeLocal();
+            }} /> : <Lobby session={online} onLocal={() => setLocal(true)} />}
         </div>
       </main>
       <Effects />

@@ -133,6 +133,8 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     await Promise.all(clients.map((c, i) => c.connect(url, i)));
     const host = clients[0].page;
     const initial = await create(clients[0], id);
+    const felt = await host.locator('#felt-table').elementHandle();
+    assert.ok(felt);
     for (let i = 1; i < count; i++) {
       const guest = clients[i].page;
       await guest.locator('#ws-join-code').fill(initial.room.code);
@@ -175,6 +177,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     }
     if (id === 'sam' || isPhom || count >= 5) await closeSettings(host);
     let states = await update(clients, () => host.locator('#btn-start-online').click());
+    assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     await Promise.all(clients.map(c => c.page.locator(`#felt-table[data-game-id="${id}"][data-player-count="${count}"]`).waitFor()));
     if (isPhom) {
       assert.ok(states.every(s => s.gameState?.phomProgressive));
@@ -220,6 +223,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     }
     await host.screenshot({ path: `${output}/${tag}-result.png` });
     await Promise.all(clients.map(c => c.page.locator('#modal-play-again').click()));
+    assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     assert.equal(await clients[1].page.locator('#btn-start-online').count(), 0);
     assert.ok(await host.locator('#auto-ready').isChecked());
     const replay = await update(clients, () => host.locator('#btn-start-online').click());
@@ -353,6 +357,8 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.goto(url);
     await page.locator('.spring-status').filter({ hasText: 'Mất kết nối' }).waitFor();
     await page.locator('#open-table').click();
+    const felt = await page.locator('#felt-table').elementHandle();
+    assert.ok(felt);
     await page.locator('#btn-stand-up').click();
     await page.locator('[data-position="2"]').click();
     assert.equal(await page.locator('dialog[open], #room-settings').count(), 0);
@@ -366,6 +372,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#btn-cao-reveal').click();
     await page.locator('#modal-play-again').click();
     await page.locator('#btn-ready').waitFor();
+    assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     await page.locator('#btn-room-settings').click();
     assert.equal(await page.locator('#room-change-game').inputValue(), 'cao');
     assert.equal(await page.locator('#room-bet').inputValue(), '50');

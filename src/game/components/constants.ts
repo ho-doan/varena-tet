@@ -39,7 +39,7 @@ export const RULES_TEXT = [
     id: 'sam',
     title: 'Sâm Lốc',
     body: '2–5 người, mỗi người 10 lá. Đánh lẻ, đôi, sám, tứ quý hoặc sảnh từ 3 lá. So hạng, không xét chất. A–2–3 nhỏ nhất, Q–K–A lớn nhất trong sảnh 3 lá. Tứ quý chặt 1 heo. Bỏ lượt thì đợi đến lượt mới.',
-    extra: 'Báo Sâm thành công ăn 20 cược mỗi nhà. Nếu bị chặn, người báo đền người bắt 20 cược nhân số đối thủ. Ván thường tính 1 cược mỗi lá, cóng 15, thúi heo hoặc bị chặt 5 mỗi lá. Để nhà sau về 1 lá khi có thể chặn thì đền thay cả bàn. Có thể tắt Tới trắng trong phòng chờ.',
+    extra: 'Báo Sâm thành công ăn 20 cược mỗi nhà. Nếu bị chặn, người báo đền người bắt 20 cược nhân số đối thủ. Ván thường tính 1 cược mỗi lá, cóng 15, thúi heo hoặc bị chặt 5 mỗi lá. Để nhà sau về 1 lá khi có thể chặn thì đền thay cả bàn. Có thể tắt Tới trắng trong Cài đặt bàn.',
   },
   {
     id: 'phom',

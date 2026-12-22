@@ -20,7 +20,7 @@ export function ActionBar({ frame, controls, replay }: {
     return <>
       <span style={{ color: 'var(--ink-secondary)', fontSize: 13.5 }}>{gs.log}</span>
       <button type="button" className="btn-ghost btn-sm" id="btn-show-summary" onClick={showEndModal}>Xem bảng điểm</button>
-      {replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>{ctx.appState.isOnlineGame ? 'Về phòng' : 'Ván mới'}</button>}
+      {replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>Ván mới</button>}
     </>;
   }
 

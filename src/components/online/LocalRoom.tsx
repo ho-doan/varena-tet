@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { arenaActions, arenaStore } from '../../state/arenaStore';
 import { useArenaSelector } from '../../state/hooks';
 import { BOT_NAMES, GAME_META, type GameId } from '../../game/engines/meta';
 import { ConnectionStatus, type Room } from '../../game/network';
-import { WaitingRoom, type RoomControls } from './WaitingRoom';
+import { RoomTable, type RoomControls } from './RoomTable';
+import type { TableFrame } from '../../game/table/TableSession';
 
 export type LocalLaunch = (gameId: GameId, players?: Room['players']) => void;
 
-export function LocalRoom({ onLaunch, onLeave, setup }: {
+export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
+  frame: TableFrame | null; muted: boolean;
   onLaunch: LocalLaunch; onLeave(): void; setup?: Pick<Room, 'gameId' | 'players'> | null;
 }) {
   const { profile, betAmount, phomFish, phomProgressive, samInstantWin, tienLenRules } = useArenaSelector(s => s);
@@ -16,6 +18,9 @@ export function LocalRoom({ onLaunch, onLeave, setup }: {
     name: profile.name, chips: profile.chips, id: 'human', position: 0, isBot: false,
     ready: false, autoReady: false, connected: true,
   }]);
+  useEffect(() => {
+    if (setup) setPlayers(setup.players);
+  }, [setup]);
   const room: Room = {
     gameId, players, maxPlayers: GAME_META[gameId].maxPlayers, betAmount, phomFish, phomProgressive, samInstantWin,
     tienLenRules, hostId: 'human', chat: [], code: '', deal: 0,
@@ -56,5 +61,5 @@ export function LocalRoom({ onLaunch, onLeave, setup }: {
       if (active.length >= 2 && active.some(p => !p.isBot)) onLaunch(gameId, active);
     },
   };
-  return <WaitingRoom room={room} realtime={controls} game={null} startPair={() => onLaunch(gameId)} />;
+  return <RoomTable room={room} realtime={controls} game={null} frame={frame} muted={muted} startPair={() => onLaunch(gameId)} />;
 }

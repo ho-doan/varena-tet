@@ -1,12 +1,10 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { arenaActions, arenaStore } from '../state/arenaStore';
 import type { OnlineSession } from '../game/table/TableSession';
 import { formatChips } from '../game/components/utils';
 import type { RoomSummary } from '../game/network';
 import { GAME_META } from '../game/engines/meta';
 import { FestivalDialog } from './FestivalDialog';
-import { WaitingRoom } from './online/WaitingRoom';
-import { LocalRoom, type LocalLaunch } from './online/LocalRoom';
 import { HoaMaiBranch } from './icons/Decorations';
 
 function TablePreview({ room }: { room: RoomSummary }) {
@@ -28,25 +26,16 @@ function TablePreview({ room }: { room: RoomSummary }) {
   </span>;
 }
 
-interface Props { session: OnlineSession | null; onLaunch: LocalLaunch }
+interface Props { session: OnlineSession | null; onLocal(): void }
 
-export function Lobby({ session, onLaunch }: Props) {
-  const [local, setLocal] = useState(false);
+export function Lobby({ session, onLocal }: Props) {
   const [localOnly, setLocalOnly] = useState(false);
   const [settings, setSettings] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const realtime = session?.realtime;
-  const room = session?.appState.currentRoom;
-  const setup = session?.appState.localSetup;
   const connected = realtime?.status === 'connected';
   const rooms = connected && session ? session.appState.rooms : [];
   const name = draft ?? session?.appState.profile.name ?? 'Bạn';
-  useEffect(() => { window.scrollTo(0, 0); }, [room?.code, local]);
-  if (room && session) return <WaitingRoom room={room} realtime={session.realtime} game={session.appState.watching} />;
-  if (local || setup) return <LocalRoom onLaunch={onLaunch} setup={setup} onLeave={() => {
-    setLocal(false);
-    session?.closeLocal();
-  }} />;
 
   function saveName() {
     if (draft === null) return;
@@ -56,7 +45,7 @@ export function Lobby({ session, onLaunch }: Props) {
   }
 
   function openRoom() {
-    if (!connected || localOnly) return setLocal(true);
+    if (!connected || localOnly) return onLocal();
     const { tienLenRules, phomFish, phomProgressive, samInstantWin, betAmount } = arenaStore.getState();
     realtime.createRoom({ gameId: 'tienlen', name: name.trim() || 'Bạn', betAmount,
       tienLenRules, phomFish, phomProgressive, samInstantWin });

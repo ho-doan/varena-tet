@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { PlayMode } from '../../state/arena';
-import { GAME_META } from '../../game/engines/meta';
+import { GAME_META, type GameId } from '../../game/engines/meta';
 import { REACTION_MAP } from '../../game/components/constants';
 import { formatChips } from '../../game/components/utils';
 import { mapOpponentSeats } from '../../game/table/seats';
@@ -15,7 +16,6 @@ import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 import { ConnectionStatus } from '../../game/network';
 import { TURN_MS } from '../../game/turns';
-import { QuickChat } from '../online/QuickChat';
 
 export function TurnClock({ deadline, mine }: { deadline: number; mine: boolean }) {
   const [now, setNow] = useState(Date.now);
@@ -36,20 +36,50 @@ export function TurnClock({ deadline, mine }: { deadline: number; mine: boolean 
 }
 
 interface GameTableProps {
-  frame: TableFrame;
+  gameId: GameId;
+  frame: TableFrame | null;
   muted: boolean;
+  hud: ReactNode;
+  children: ReactNode;
+  actions: ReactNode;
+  chat?: ReactNode;
+  watching: boolean;
 }
 
 export function GameTable(props: GameTableProps) {
-  return (
-    <TableEffects>
-      <TableLayout key={props.frame.viewer.id} {...props} />
-    </TableEffects>
-  );
+  return <TableEffects><TableLayout {...props} /></TableEffects>;
 }
 
-function TableLayout({ frame, muted }: GameTableProps) {
+function TableLayout({ frame, muted, gameId, hud, children, actions, chat, watching }: GameTableProps) {
   const shaking = useTableShake();
+  const [header, setHeader] = useState<HTMLDivElement | null>(null);
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const name = GAME_META[gameId].name;
+  const phase = frame ? 'playing' : watching ? 'watching' : 'ready';
+  return <div className="table-shell" data-table-phase={phase}>
+    <div className="table-hud" ref={setHeader}>{!frame && hud}</div>
+    <section className={`felt-table${shaking ? ' is-shaking' : ''}`} id="felt-table"
+      data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${name}`}>
+      <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
+      <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
+      <div className="table-watermark" aria-hidden="true">
+        <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
+        <span className="table-wm-brand">TẾT TỤ TẬP</span>
+        <span className="table-wm-sub">{name}</span>
+        <span className="table-wm-dir">↺</span>
+      </div>
+      {frame ? header && bar && <ActiveHand key={`${frame.round}-${frame.viewer.id}`} frame={frame}
+        muted={muted} header={header} bar={bar} /> : children}
+    </section>
+    <div className="action-bar" id="table-action-bar" ref={setBar}>{!frame && actions}</div>
+    {chat}
+  </div>;
+}
+
+// Only the hand controls reset on a new deal or private handoff. The table stays mounted.
+function ActiveHand({ frame, muted, header, bar }: {
+  frame: TableFrame; muted: boolean; header: HTMLDivElement; bar: HTMLDivElement;
+}) {
   const { game, viewer, ctx } = frame;
   const { appState, realtime } = ctx;
   const room = appState.isOnlineGame ? appState.currentRoom : null;
@@ -79,8 +109,8 @@ function TableLayout({ frame, muted }: GameTableProps) {
   }
 
   return (
-    <div className="table-shell">
-      <div className="table-hud">
+    <>
+      {createPortal(<>
         <div className="hud-left">
           <button type="button" className="btn-ghost btn-sm" id="btn-back-lobby" onClick={ctx.leave}>← Rời bàn</button>
           <span className="hud-title">{name}</span>
@@ -102,19 +132,9 @@ function TableLayout({ frame, muted }: GameTableProps) {
               <span className="lbl-short">{appState.xidachAsDealer ? 'Làm Con' : 'Làm Cái'}</span>
             </button>
           )}
-          {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>{room ? 'Về phòng' : 'Ván mới'}</button>}
+          {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>Ván mới</button>}
         </div>
-      </div>
-      <section className={`felt-table${shaking ? ' is-shaking' : ''}${menu?.type === 'target' ? ' is-picking-target' : ''}`} id="felt-table"
-        data-game-id={game.gameId} data-player-count={game.players.length} aria-label={`Bàn chơi ${name}`}>
-        <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
-        <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
-        <div className="table-watermark" aria-hidden="true">
-          <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
-          <span className="table-wm-brand">TẾT TỤ TẬP</span>
-          <span className="table-wm-sub">{name}</span>
-          <span className="table-wm-dir">↺</span>
-        </div>
+      </>, header)}
         {locked && <div className="privacy-veil" id="privacy-veil">
           <h3 id="veil-title">Đến lượt {viewer.name}</h3>
           <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
@@ -145,13 +165,9 @@ function TableLayout({ frame, muted }: GameTableProps) {
               }} />
           </ViewerHand>
         </>}
-      </section>
-      <div className="action-bar" id="table-action-bar">
-        {disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
-          : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />}
-      </div>
-      {room && <QuickChat room={room} clockOffset={realtime.clockOffset} send={text => realtime.sendChat(text)} />}
-      {menu?.type === 'seat' && <SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />}
-    </div>
+      {createPortal(disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
+        : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />, bar)}
+      {menu?.type === 'seat' && createPortal(<SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />, document.body)}
+    </>
   );
 }

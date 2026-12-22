@@ -15,7 +15,7 @@ npm run build
 npm run preview
 ```
 
-Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, bàn chơi, phòng chờ, các hộp thoại luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
+Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, bàn chơi, các hộp thoại luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
 
 `src/state/arena.ts` định nghĩa màn hình, chế độ chơi, hồ sơ và lịch sử. `TableSession` quản lý dữ liệu ván đang chơi. `RealtimeClient` kết nối máy chủ. Các component trong `src/components/table/` dùng `useHandControls` để quản lý chọn bài, đổi bài, lật bài và mức tố. Khi đổi ván hoặc đổi người chơi cùng máy, React khởi tạo lại các thao tác này. Các engine trong `src/game/engines/` dùng chung bộ bài TypeScript với máy chủ.
 
@@ -34,7 +34,7 @@ Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy
 
 Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` bằng cách chạm trạng thái kết nối cạnh **Tên của bạn**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
-Chủ bàn tự ngồi khi tạo bàn. Người vào sau đứng xem và có thể chạm ghế trống để ngồi. Mỗi người chọn **Sẵn sàng** hoặc **Tự động sẵn sàng** để được chia bài. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
+Chủ bàn tự ngồi khi tạo bàn. Người vào sau đứng xem và có thể chạm ghế trống để ngồi. Mỗi người chọn **Sẵn sàng** hoặc **Tự động sẵn sàng** để được chia bài. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Bài được chia ngay trên bàn, các nút sẵn sàng chuyển thành thao tác chơi bài. Hết ván online, bấm **Ván tiếp** để chuẩn bị ngay tại chỗ. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
 
 Khi mất mạng, giữ nguyên tab để tự nối lại. Máy chủ giữ thời hạn lượt và kiểm tra mã khôi phục riêng của từng thành viên. Khi cập nhật phiên bản, khởi động lại máy chủ WebSocket cùng với giao diện để cả hai dùng chung giao thức.
 
