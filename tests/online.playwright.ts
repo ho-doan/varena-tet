@@ -1,0 +1,237 @@
+import { strict as assert } from 'node:assert';
+import { once } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
+import test from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { GAME_META, GAME_LIST, canCoverPhomEaten, canEatForPhom, findValidTienLenPlays } from '../src/game/engines.ts';
+import { isViewer, type OnlineState } from '../src/game/gameTypes.ts';
+import { selectXiDachActions } from '../src/game/table/selectors.ts';
+import type { GameId } from '../src/game/engines/meta.ts';
+
+const output = 'build/playwright';
+const record = process.env.ARENA_RECORD === '1';
+const viewport = { width: 1440, height: 960 };
+const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà'];
+
+interface Snapshot {
+  room: { code: string; players: { id: string }[] };
+  gameState: OnlineState | null;
+}
+
+class Client {
+  page: Page;
+  state?: Snapshot;
+  errors: string[] = [];
+  pending?: (state: Snapshot) => void;
+
+  constructor(page: Page) {
+    this.page = page;
+    page.setDefaultTimeout(6000);
+    page.on('pageerror', error => this.errors.push(error.message));
+    page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+      const data = JSON.parse(String(payload));
+      if (data.type === 'error') this.errors.push(data.error);
+      if (data.type === 'room:state') {
+        this.state = data;
+        this.pending?.(data);
+      }
+    }));
+  }
+
+  nextState() {
+    return new Promise<Snapshot>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Missing room update: ' + this.errors.join(', '))), 8000);
+      this.pending = state => {
+        clearTimeout(timer);
+        this.pending = undefined;
+        resolve(state);
+      };
+    });
+  }
+
+  async connect(url: string, seat: number) {
+    await this.page.goto(url);
+    await this.page.locator('[data-view="online"]').click();
+    await this.page.locator('.ws-dot.is-online').waitFor();
+    await this.page.locator('#ws-name').fill(names[seat]);
+  }
+}
+
+async function update(clients: Client[], click: () => Promise<void>) {
+  const [states] = await Promise.all([Promise.all(clients.map(c => c.nextState())), click()]);
+  return states;
+}
+
+async function runRoom(browser: Browser, url: string, id: GameId, count: number) {
+  const tag = `${id}-${count}`;
+  const clients: Client[] = [];
+  const events: string[] = [];
+  try {
+    for (let i = 0; i < count; i++) {
+      const page = await browser.newPage({
+        viewport, locale: 'vi-VN',
+        recordVideo: record && !i ? { dir: output, size: viewport } : undefined,
+      });
+      clients.push(new Client(page));
+    }
+    await Promise.all(clients.map((c, i) => c.connect(url, i)));
+    const host = clients[0].page;
+    await host.locator('#ws-game').selectOption(id);
+    const [initial] = await update([clients[0]], () => host.locator('#form-create-room button').click());
+    for (let i = 1; i < count; i++) {
+      const guest = clients[i].page;
+      await guest.locator('#ws-join-code').fill(initial.room.code);
+      await update(clients.slice(0, i + 1), () => guest.locator('#form-join-room button').click());
+      assert.equal(await guest.locator('#btn-start-online').count(), 0);
+    }
+    if (count === 4 && GAME_META[id].maxPlayers === 4) {
+      const extra = new Client(await browser.newPage({ viewport }));
+      try {
+        await extra.connect(url, 4);
+        await extra.page.locator('#ws-join-code').fill(initial.room.code);
+        await extra.page.locator('#form-join-room button').click();
+        await extra.page.getByText('Phòng đã đầy.', { exact: true }).waitFor();
+        assert.deepEqual(extra.errors, ['Phòng đã đầy.']);
+      } finally {
+        await extra.page.context().close();
+      }
+    }
+    if (count === 5) {
+      assert.ok(await host.locator('#room-change-game option[value="tienlen"]').isDisabled());
+    }
+    let states = await update(clients, () => host.locator('#btn-start-online').click());
+    await Promise.all(clients.map(c => c.page.locator(`#felt-table[data-game-id="${id}"][data-player-count="${count}"]`).waitFor()));
+    await host.screenshot({ path: `${output}/${tag}-deal.png` });
+    while (true) {
+      const game = states[0].gameState!;
+      checkViews(states, count);
+      if (game.phase === 'gameover') break;
+      assert.ok(events.length < 200, 'Round did not finish');
+      const i = id === 'cao' ? game.players.findIndex(p => !p.done)
+        : id === 'binh' ? game.players.findIndex(p => !p.submitted) : game.currentTurn;
+      const action = await selectMove(clients[i].page, states[i].gameState!, i, events);
+      events.push(`${i + 1} ${action}`);
+      states = await update(clients, () => clients[i].page.locator(action).click());
+    }
+    const results = states[0].gameState!.results!;
+    assert.equal(results.length, count);
+    assert.equal(results.reduce((sum, row) => sum + row.delta, 0), 0);
+    for (const { page, errors } of clients) {
+      await page.getByRole('dialog').waitFor();
+      assert.equal(await page.locator('.result-row').count(), count);
+      assert.deepEqual(errors, []);
+    }
+    await host.screenshot({ path: `${output}/${tag}-result.png` });
+    assert.equal(await clients[1].page.locator('#modal-play-again').count(), 0);
+    const replay = await update(clients, () => host.locator('#modal-play-again').click());
+    checkViews(replay, count);
+    if (replay[0].gameState?.phase !== 'gameover') {
+      await Promise.all(clients.map(c => c.page.getByRole('dialog').waitFor({ state: 'hidden' })));
+    }
+    await writeFile(`${output}/${tag}.json`, JSON.stringify({ id, count, events, results }, null, 2));
+    console.log('PASS', tag, events.length, 'moves');
+  } catch (error) {
+    console.error(tag, events.slice(-4), clients.map(c => c.errors));
+    await Promise.allSettled(clients.map((c, i) => c.page.screenshot({ path: `${output}/${tag}-failure-${i}.png` })));
+    throw error;
+  } finally {
+    const video = clients[0]?.page.video();
+    await Promise.all(clients.map(c => c.page.context().close()));
+    if (video) {
+      await video.saveAs(`${output}/${tag}.webm`);
+      await video.delete();
+    }
+  }
+}
+
+test('Playwright multiplayer tables', { skip: process.env.ARENA_E2E !== '1' }, async t => {
+  await mkdir(output, { recursive: true });
+  process.env.PORT = '0';
+  process.env.HOST = '127.0.0.1';
+  const { server } = await import('../server.ts');
+  t.after(() => { server.close(); });
+  if (!server.listening) await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
+  t.after(() => browser.close());
+  for (const game of GAME_LIST) {
+    if (process.env.ARENA_GAMES && !process.env.ARENA_GAMES.split(',').includes(game.id)) continue;
+    for (let n = 2; n <= game.maxPlayers; n++) {
+      if (process.env.ARENA_SEATS && n !== Number(process.env.ARENA_SEATS)) continue;
+      await t.test(`${game.id} × ${n}`, () => runRoom(browser, `http://127.0.0.1:${address.port}`, game.id, n));
+    }
+  }
+});
+
+function checkViews(states: Snapshot[], count: number) {
+  const first = states[0].gameState!;
+  const ids: string[] = [];
+  for (const [i, snapshot] of states.entries()) {
+    const game = snapshot.gameState!;
+    assert.equal(game.players.length, count);
+    assert.equal(game.phase, first.phase);
+    assert.equal(game.currentTurn, first.currentTurn);
+    assert.deepEqual(game.results, first.results);
+    assert.ok(!('stock' in game) && !('deck' in game));
+    for (const [j, player] of game.players.entries()) {
+      assert.equal(player.id, snapshot.room.players[j].id);
+      if (game.phase !== 'gameover' && i !== j && game.gameId === 'xidach') {
+        assert.doesNotMatch(player.statusText, /điểm|Xì Bàng|Xì Dách|Ngũ Linh|Quắc/);
+      }
+      for (const [k, card] of player.hand.entries()) {
+        const visible = i === j || game.phase === 'gameover' ||
+          (game.gameId === 'to' && k > 0) || (game.gameId === 'cao' && !!player.revealed?.[k]);
+        assert.equal('hidden' in card, !visible);
+        if (!visible) assert.deepEqual(card, { hidden: true });
+        if (i === j && !('hidden' in card)) ids.push(card.id);
+      }
+    }
+  }
+  assert.equal(new Set(ids).size, ids.length, 'Duplicate card in play');
+}
+
+async function selectMove(page: Page, game: OnlineState, seat: number, events: string[]) {
+  const me = game.players[seat];
+  assert.ok(isViewer(me));
+  const card = (id: string) => page.locator(`#player-cards-stage [data-card-id="${id}"]`);
+  switch (game.gameId) {
+    case 'tienlen': {
+      const plays = findValidTienLenPlays(me.hand, game.lastCombo ?? null, game.mustIncludeCardId);
+      if (!plays.length) return '#btn-tl-pass';
+      if (!events.length) {
+        await page.locator('#btn-tl-hint').click();
+      } else {
+        const best = plays.sort((a, b) => b.length - a.length || a.highVal - b.highVal)[0];
+        for (const c of best.cards) await card(c.id).click();
+      }
+      return '#btn-tl-play';
+    }
+    case 'phom': {
+      if (game.turnStep === 'draw_or_eat') {
+        return canEatForPhom(me.hand, game.lastDiscard?.card ?? null, me.eaten) ? '#btn-phom-eat' : '#btn-phom-draw';
+      }
+      const eaten = me.eaten ?? [];
+      const choice = me.hand.find(c => !eaten.some(e => e.id === c.id) &&
+        canCoverPhomEaten(me.hand.filter(x => x.id !== c.id), eaten));
+      assert.ok(choice);
+      await card(choice.id).click();
+      return '#btn-phom-discard';
+    }
+    case 'binh': {
+      if (!events.length) {
+        await page.locator('[data-binh-idx="0"]').click();
+        return '[data-binh-idx="1"]';
+      }
+      return events.at(-1) === `${seat + 1} #btn-binh-auto` ? '#btn-binh-submit' : '#btn-binh-auto';
+    }
+    case 'cao': return !events.length ? '#player-cards-stage [data-cao-flip="0"]' : '#btn-cao-reveal';
+    case 'lieng':
+    case 'to':
+      if (!events.length) return '#btn-bet-raise';
+      if (events.length === 1 && game.players.length >= 4) return '#btn-bet-fold';
+      if (game.gameId === 'lieng' && events.length === 2) return '#btn-bet-allin';
+      return '#btn-bet-call';
+    case 'xidach': return selectXiDachActions(me, true).canStand ? '#btn-xd-stand' : '#btn-xd-hit';
+  }
+}

@@ -27,6 +27,28 @@ Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy
 
 Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` trong tab **Online**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
+## Kiểm thử luật bài và phòng online
+
+`npm test` chạy test luật, mô phỏng các bàn từ 2 người đến giới hạn từng game, kiểm tra phòng WebSocket trên localhost và chạy Playwright nếu được bật. Đặt `ARENA_ROUNDS=100` để chạy 100 ván mô phỏng cho từng tổ hợp game và số người. `npm run test:hands` duyệt các bộ 3 lá, 5 lá và tay Xì Dách 2–5 lá để kiểm tra bộ chấm điểm.
+
+Để chạy 24 bàn trên trình duyệt, build trước và cài Chromium cùng FFmpeg của Playwright.
+
+```sh
+npm run build
+npx playwright-core install chromium ffmpeg
+```
+
+Tạo tệp `.env.qa` tại root rồi chạy `npm test`.
+
+```dotenv
+ARENA_E2E=1
+ARENA_RECORD=1
+```
+
+Có thể đặt `PLAYWRIGHT_CHANNEL=chrome` để dùng Chrome có sẵn. Lọc bằng `ARENA_GAMES=phom,to` hoặc `ARENA_SEATS=4`. Chạy trên máy chủ tạm tại `127.0.0.1` với cổng tự cấp. Không đặt `PUBLIC_WS_URL` khi build cho test local.
+
+Mỗi ghế dùng một browser context riêng. Playwright thao tác qua giao diện, kiểm tra trạng thái từng người nhận, kết quả và chơi lại. Bàn tối đa 4 người cũng thử từ chối người thứ 5. Ảnh chia bài, ảnh kết quả, danh sách thao tác JSON và video WebM từ góc nhìn chủ bàn được lưu theo tên `build/playwright/<game>-<số người>`. Lần chạy tiếp theo ghi đè tệp trùng tên.
+
 ## ChatGPT Sites
 
 Site **Sòng Bài 52** (`vietcard-arena`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.
