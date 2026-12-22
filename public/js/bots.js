@@ -1,0 +1,187 @@
+/**
+ * Smart AI Bot controllers for all 7 Vietnamese 52-card games.
+ * Shared between client-side Bot mode and Node.js WebSocket server bot seats.
+ */
+
+import {
+  findValidTienLenPlays,
+  canEatForPhom,
+  canCoverPhomEaten,
+  findBestPhomPartition,
+  autoArrangeBinh,
+  evaluateLiengHand,
+  evaluatePokerHand,
+  evaluateXiDachHand,
+} from './engines.js';
+import { tlRankValue } from './cards.js';
+
+export function chooseBotAction(state, botId) {
+  const player = state.players.find((p) => p.id === botId);
+  if (!player) return null;
+
+  switch (state.gameId) {
+    case 'tienlen': return botTienLen(state, player);
+    case 'phom': return botPhom(state, player);
+    case 'binh': return botBinh(state, player);
+    case 'lieng': return botLieng(state, player);
+    case 'cao': return { type: 'reveal_all' };
+    case 'to': return botTo(state, player);
+    case 'xidach': return botXiDach(state, player);
+    default: return null;
+  }
+}
+
+function botTienLen(state, player) {
+  const plays = findValidTienLenPlays(player.hand, state.lastCombo, state.mustIncludeCardId);
+  if (plays.length === 0) return { type: 'pass' };
+
+  // Prefer finishing immediately
+  const winningPlay = plays.find((p) => p.length === player.hand.length);
+  if (winningPlay) {
+    return { type: 'play', cardIds: winningPlay.cards.map((c) => c.id) };
+  }
+
+  // Opponent minimum hand count (urgency check)
+  const minOppCards = Math.min(
+    ...state.players.filter((p) => p.id !== player.id && p.finishedRank === null).map((p) => p.hand.length)
+  );
+
+  // Leading a new trick: favor shedding longer low combos (straights/pairs/triples) before low singles
+  if (!state.lastCombo) {
+    const scored = plays.map((combo) => {
+      const avgRank = combo.cards.reduce((s, c) => s + tlRankValue(c.r), 0) / combo.length;
+      const usesTwo = combo.cards.some((c) => c.r === 2);
+      const isBomb = combo.type === 'four' || combo.type === '3pairs' || combo.type === '4pairs';
+      let score = -avgRank * 3 + combo.length * 4.5;
+      if (usesTwo) score -= 24;
+      if (isBomb) score -= 30;
+      if (minOppCards <= 2 && combo.length === 1) score += avgRank * 2.5;
+      return { combo, score };
+    }).sort((a, b) => b.score - a.score);
+    return { type: 'play', cardIds: scored[0].combo.cards.map((c) => c.id) };
+  }
+
+  // Responding to a play: pick weakest winning combo, avoid wasting 2s or bombs unless opponent close to winning
+  const isOppUrgent = minOppCards <= 3;
+  const isCurrentTwo = state.lastCombo.type === 'single' && state.lastCombo.cards[0].r === 2;
+  const best = plays.map((combo) => {
+    const isBomb = combo.type === 'four' || combo.type === '3pairs' || combo.type === '4pairs';
+    const usesTwo = combo.cards.some((c) => c.r === 2);
+    let penalty = combo.highVal;
+    if (usesTwo && !isOppUrgent && player.hand.length > 4) penalty += 35;
+    if (isBomb && !isCurrentTwo && !isOppUrgent) penalty += 80;
+    return { combo, penalty };
+  }).sort((a, b) => a.penalty - b.penalty)[0];
+
+  // Pass strategically if only high 2 / bomb available while still holding many cards
+  if (!isOppUrgent && player.hand.length > 5) {
+    const onlyTwo = best.combo.cards.some((c) => c.r === 2) && state.lastCombo.highVal < 40;
+    if (onlyTwo && Math.random() < 0.55) return { type: 'pass' };
+  }
+
+  return { type: 'play', cardIds: best.combo.cards.map((c) => c.id) };
+}
+
+function botPhom(state, player) {
+  if (state.turnStep === 'draw_or_eat') {
+    if (state.lastDiscard && canEatForPhom(player.hand, state.lastDiscard.card, player.eaten || [])) {
+      return { type: 'eat' };
+    }
+    return { type: 'draw' };
+  }
+
+  // Discard step: keep cards belonging to melds or connectors/pairs; drop highest isolated rác
+  const part = findBestPhomPartition(player.hand);
+  const eatenIds = new Set((player.eaten || []).map((c) => c.id));
+  const protectedIds = new Set([...part.melds.flat().map((c) => c.id), ...eatenIds]);
+  const candidates = player.hand.filter((c) => {
+    if (eatenIds.has(c.id)) return false;
+    if (player.eaten && player.eaten.length > 0) {
+      const rem = player.hand.filter((x) => x.id !== c.id);
+      return canCoverPhomEaten(rem, player.eaten);
+    }
+    return true;
+  });
+  const pool = candidates.filter((c) => !protectedIds.has(c.id));
+  const list = pool.length ? pool : candidates;
+
+  const scored = list.map((c) => {
+    let utility = 0;
+    // Pairs / connectors help form future phỏm
+    for (const o of player.hand) {
+      if (o.id === c.id) continue;
+      if (o.r === c.r) utility += 14;
+      if (o.s === c.s && Math.abs(o.r - c.r) === 1) utility += 11;
+      if (o.s === c.s && Math.abs(o.r - c.r) === 2) utility += 6;
+    }
+    const pts = c.r === 14 ? 1 : c.r;
+    return { c, discardScore: pts - utility * 0.7 };
+  }).sort((a, b) => b.discardScore - a.discardScore);
+
+  return { type: 'discard', cardId: scored[0].c.id };
+}
+
+function botBinh(state, player) {
+  const arranged = autoArrangeBinh(player.hand);
+  return { type: 'submit', cardIds: arranged.map((c) => c.id) };
+}
+
+function botLieng(state, player) {
+  const ev = evaluateLiengHand(player.hand);
+  const callCost = Math.max(0, state.currentBet - player.bet);
+  const rng = Math.random();
+
+  if (ev.cat >= 2) {
+    // Sáp or Liêng — aggressive raise or all-in
+    if (player.chips > state.betAmount * 4 && rng < 0.7) {
+      return { type: 'raise', amount: state.betAmount * (ev.cat === 3 ? 3 : 2) };
+    }
+    return rng < 0.35 ? { type: 'allin' } : { type: 'call' };
+  }
+  if (ev.cat === 1 || ev.pts >= 8) {
+    if (callCost === 0 || (callCost <= state.betAmount * 3 && rng < 0.45)) {
+      return rng < 0.38 ? { type: 'raise', amount: state.betAmount * 2 } : { type: 'call' };
+    }
+    return { type: 'call' };
+  }
+  if (ev.pts >= 5) {
+    if (callCost === 0) return rng < 0.16 ? { type: 'raise', amount: state.betAmount } : { type: 'call' };
+    if (callCost <= state.betAmount * 2) return { type: 'call' };
+    return rng < 0.4 ? { type: 'call' } : { type: 'fold' };
+  }
+  // Weak hand: check if free, occasional bluff, otherwise fold to raises
+  if (callCost === 0) return rng < 0.12 ? { type: 'raise', amount: state.betAmount } : { type: 'call' };
+  if (callCost <= state.betAmount && rng < 0.25) return { type: 'call' };
+  return { type: 'fold' };
+}
+
+function botTo(state, player) {
+  const ev = evaluatePokerHand(player.hand);
+  const callCost = Math.max(0, state.currentBet - player.roundBet);
+  const rng = Math.random();
+
+  if (ev.cat >= 3) {
+    return rng < 0.65 && player.chips > state.betAmount ? { type: 'raise', amount: state.betAmount * 2 } : { type: 'call' };
+  }
+  if (ev.cat >= 1) {
+    if (callCost <= state.betAmount * 3) {
+      return callCost === 0 && rng < 0.4 ? { type: 'raise', amount: state.betAmount } : { type: 'call' };
+    }
+    return rng < 0.55 ? { type: 'call' } : { type: 'fold' };
+  }
+  // High card / draw potential early
+  if (callCost === 0) return rng < 0.15 ? { type: 'raise', amount: state.betAmount } : { type: 'call' };
+  if (state.street <= 3 && callCost <= state.betAmount && rng < 0.45) return { type: 'call' };
+  return { type: 'fold' };
+}
+
+function botXiDach(state, player) {
+  const ev = evaluateXiDachHand(player.hand);
+  if (ev.type === 'xibang' || ev.type === 'xidach' || ev.type === 'ngulinh') return { type: 'stand' };
+  const minStand = player.isDealer ? 15 : 16;
+  if (ev.score < minStand) return { type: 'hit' };
+  if (ev.score >= 18) return { type: 'stand' };
+  // 16 or 17: smart probability hit
+  if (ev.score === 16) return Math.random() < (player.isDealer ? 0.45 : 0.35) ? { type: 'hit' } : { type: 'stand' };
+  return Math.random() < 0.15 ? { type: 'hit' } : { type: 'stand' };
+}

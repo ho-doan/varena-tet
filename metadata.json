@@ -1,0 +1,6 @@
+{
+  "name": "Sòng Bài 52",
+  "description": "Web game bài 52 lá thuần HTML/CSS/JS: Tiến Lên, Phỏm, Mậu Binh, Liêng, Cào, Tố, Xì Dách. Hỗ trợ Bot thông minh, 2 người cùng máy và Multiplayer WebSocket thời gian thực.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

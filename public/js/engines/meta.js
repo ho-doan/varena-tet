@@ -1,0 +1,71 @@
+/**
+ * Metadata registry for all 7 Vietnamese 52-card games.
+ */
+
+export const GAME_META = {
+  tienlen: {
+    id: 'tienlen',
+    name: 'Tiến Lên',
+    subtitle: 'Miền Nam · Chặt heo',
+    minPlayers: 2,
+    maxPlayers: 4,
+    defaultBet: 100,
+    description: 'Sát phạt 13 lá kinh điển với sảnh, đôi thông, tứ quý và luật chặt heo.',
+  },
+  phom: {
+    id: 'phom',
+    name: 'Phỏm',
+    subtitle: 'Tá Lả · Ù & gửi bài',
+    minPlayers: 2,
+    maxPlayers: 4,
+    defaultBet: 100,
+    description: 'Ăn bài tạo phỏm, lọc rác 4 vòng, hạ phỏm so điểm và săn Ù tròn.',
+  },
+  binh: {
+    id: 'binh',
+    name: 'Mậu Binh',
+    subtitle: 'Xập Xám · Xếp 3 chi',
+    minPlayers: 2,
+    maxPlayers: 4,
+    defaultBet: 100,
+    description: 'Sắp xếp 13 lá thành 3 chi mạnh dần, so chi tính sập và thưởng tới trắng.',
+  },
+  lieng: {
+    id: 'lieng',
+    name: 'Liêng',
+    subtitle: '3 lá · Tố & tất tay',
+    minPlayers: 2,
+    maxPlayers: 5,
+    defaultBet: 100,
+    description: 'Đấu trí 3 lá tốc độ cao với Sáp, Liêng, Ảnh và các vòng tố nghẹt thở.',
+  },
+  cao: {
+    id: 'cao',
+    name: 'Bài Cào',
+    subtitle: '3 lá · Nặn & so điểm',
+    minPlayers: 2,
+    maxPlayers: 5,
+    defaultBet: 100,
+    description: 'Từng lá lật hồi hộp, Ba Tây vượt 9 nút, hỗ trợ Cào Rùa ăn hết pot.',
+  },
+  to: {
+    id: 'to',
+    name: 'Xì Tố',
+    subtitle: '5 lá · Tố theo vòng',
+    minPlayers: 2,
+    maxPlayers: 4,
+    defaultBet: 100,
+    description: 'Một lá úp, bốn lá ngửa qua từng vòng tố kịch tính đến Thùng phá sảnh.',
+  },
+  xidach: {
+    id: 'xidach',
+    name: 'Xì Dách',
+    subtitle: 'Cái & Con · 21 điểm',
+    minPlayers: 2,
+    maxPlayers: 5,
+    defaultBet: 100,
+    description: 'Rút bài sát 21 điểm, săn Xì Bàng, Xì Dách và Ngũ Linh đối đầu Nhà Cái.',
+  },
+};
+
+export const GAME_LIST = Object.values(GAME_META);

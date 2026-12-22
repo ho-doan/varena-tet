@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sòng Bài 52 — Hội Xuân Game Bài 52 Lá</title>
+    <meta
+      name="description"
+      content="Sòng Bài 52 phiên bản Tết: Tiến Lên, Phỏm, Mậu Binh, Liêng, Bài Cào, Xì Tố, Xì Dách. Chơi với Bot thông minh, 2 người cùng máy và phòng online WebSocket."
+    />
+    <meta property="og:title" content="Sòng Bài 52 — Game Bài 52 Lá Trực Tuyến" />
+    <meta
+      property="og:description"
+      content="Chơi Tiến Lên, Phỏm, Mậu Binh, Liêng, Cào, Tố, Xì Dách với Bot thông minh, 2 người cùng máy hoặc qua WebSocket realtime."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Playfair+Display:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <button type="button" class="brand" id="nav-home">
+        <span class="brand-blossom" aria-hidden="true">❀</span>
+        <span>Sòng Bài 52</span>
+      </button>
+
+      <nav class="topnav" aria-label="Điều hướng chính">
+        <button type="button" class="nav-link is-active" data-view="lobby">Sảnh Xuân</button>
+        <button type="button" class="nav-link" data-view="online">Online</button>
+        <button type="button" class="nav-link" data-view="rules">Luật</button>
+        <button type="button" class="nav-link" data-view="history">Lịch sử</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="chip-readout tabular-nums" id="header-chips" title="Số chip hiện tại">2,000 chip</span>
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="app-root" class="app-main">
+      <!-- Views are rendered dynamically by /js/app.js (pure vanilla JS, zero React) -->
+    </main>
+
+    <div id="tet-petals-layer" class="tet-petals-layer" aria-hidden="true"></div>
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+    <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+
+    <div id="modal-root" class="modal-backdrop" hidden>
+      <div class="modal-panel" role="dialog" aria-modal="true" id="modal-content"></div>
+    </div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

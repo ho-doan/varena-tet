@@ -1,0 +1,164 @@
+/**
+ * Unified barrel & dispatcher for all 7 Vietnamese 52-card game engines.
+ * Pure ESM JavaScript — runs identically in browser and Node.js WebSocket server.
+ */
+
+import { GAME_META, GAME_LIST } from './engines/meta.js';
+import { evaluatePokerHand, comparePokerEval } from './engines/shared.js';
+import {
+  classifyTienLenCombo,
+  canBeatTienLen,
+  checkTienLenInstantWin,
+  findValidTienLenPlays,
+  createTienLenState,
+  applyTienLenAction,
+} from './engines/tienlen.js';
+import {
+  isPhomMeld,
+  canEatForPhom,
+  canCoverPhomEaten,
+  findBestPhomPartition,
+  createPhomState,
+  applyPhomAction,
+} from './engines/phom.js';
+import {
+  validateBinhArrangement,
+  autoArrangeBinh,
+  createBinhState,
+  applyBinhAction,
+} from './engines/binh.js';
+import {
+  evaluateLiengHand,
+  createLiengState,
+  applyLiengAction,
+} from './engines/lieng.js';
+import {
+  evaluateCaoHand,
+  createCaoState,
+  applyCaoAction,
+} from './engines/cao.js';
+import { createToState, applyToAction } from './engines/to.js';
+import {
+  evaluateXiDachHand,
+  createXiDachState,
+  applyXiDachAction,
+} from './engines/xidach.js';
+
+export {
+  GAME_META,
+  GAME_LIST,
+  evaluatePokerHand,
+  comparePokerEval,
+  classifyTienLenCombo,
+  canBeatTienLen,
+  checkTienLenInstantWin,
+  findValidTienLenPlays,
+  isPhomMeld,
+  canEatForPhom,
+  canCoverPhomEaten,
+  findBestPhomPartition,
+  validateBinhArrangement,
+  autoArrangeBinh,
+  evaluateLiengHand,
+  evaluateCaoHand,
+  evaluateXiDachHand,
+};
+
+export function createGameState(gameId, players, options = {}) {
+  switch (gameId) {
+    case 'tienlen': return createTienLenState(players, options);
+    case 'phom': return createPhomState(players, options);
+    case 'binh': return createBinhState(players, options);
+    case 'lieng': return createLiengState(players, options);
+    case 'cao': return createCaoState(players, options);
+    case 'to': return createToState(players, options);
+    case 'xidach': return createXiDachState(players, options);
+    default: throw new Error(`Unknown gameId: ${gameId}`);
+  }
+}
+
+export function applyAction(state, playerId, action) {
+  switch (state.gameId) {
+    case 'tienlen': return applyTienLenAction(state, playerId, action);
+    case 'phom': return applyPhomAction(state, playerId, action);
+    case 'binh': return applyBinhAction(state, playerId, action);
+    case 'lieng': return applyLiengAction(state, playerId, action);
+    case 'cao': return applyCaoAction(state, playerId, action);
+    case 'to': return applyToAction(state, playerId, action);
+    case 'xidach': return applyXiDachAction(state, playerId, action);
+    default: return { ok: false, error: 'Game không hỗ trợ.' };
+  }
+}
+
+/**
+ * Produces a safe snapshot for a specific viewer so online opponents cannot peek at hidden cards.
+ */
+export function sanitizeStateForPlayer(state, viewerId) {
+  const showAll = state.phase === 'gameover';
+  const clone = {
+    gameId: state.gameId,
+    phase: state.phase,
+    betAmount: state.betAmount,
+    currentTurn: state.currentTurn,
+    pot: state.pot ?? 0,
+    currentBet: state.currentBet ?? 0,
+    log: state.log,
+    results: state.results,
+    lastCombo: state.lastCombo ?? null,
+    lastPlayerIndex: state.lastPlayerIndex ?? null,
+    mustIncludeCardId: state.mustIncludeCardId ?? null,
+    trickHistory: state.trickHistory ?? [],
+    bombEvent: state.bombEvent ?? null,
+    turnStep: state.turnStep ?? null,
+    stockCount: state.stock ? state.stock.length : 0,
+    lastDiscard: state.lastDiscard ?? null,
+    chiComparisons: state.chiComparisons ?? [],
+    street: state.street ?? null,
+    dealerIndex: state.dealerIndex ?? null,
+  };
+
+  clone.players = state.players.map((p) => {
+    const isSelf = p.id === viewerId;
+    let visibleHand;
+    if (showAll || isSelf) {
+      visibleHand = p.hand.map((c) => ({ ...c }));
+    } else if (state.gameId === 'to') {
+      // In Xì Tố, card 0 is hidden hole card; cards 1+ are face-up
+      visibleHand = p.hand.map((c, i) => (i === 0 ? { hidden: true } : { ...c }));
+    } else if (state.gameId === 'cao') {
+      visibleHand = p.hand.map((c, i) => (p.revealed && p.revealed[i] ? { ...c } : { hidden: true }));
+    } else {
+      visibleHand = p.hand.map(() => ({ hidden: true }));
+    }
+
+    return {
+      id: p.id,
+      name: p.name,
+      chips: p.chips,
+      isBot: p.isBot,
+      seat: p.seat,
+      hand: visibleHand,
+      handCount: p.hand.length,
+      passed: p.passed ?? false,
+      folded: p.folded ?? false,
+      allIn: p.allIn ?? false,
+      bet: p.bet ?? 0,
+      roundBet: p.roundBet ?? 0,
+      delta: p.delta ?? 0,
+      statusText: p.statusText ?? '',
+      finishedRank: p.finishedRank ?? null,
+      discards: p.discards ? p.discards.map((c) => ({ ...c })) : [],
+      eaten: p.eaten ? p.eaten.map((c) => ({ ...c })) : [],
+      melds: showAll && p.melds ? p.melds : [],
+      deadwood: p.deadwood ?? 0,
+      submitted: p.submitted ?? false,
+      chiEval: showAll ? p.chiEval : (isSelf && p.hand.length === 13 && state.gameId === 'binh' ? validateBinhArrangement(p.hand) : null),
+      revealed: p.revealed ? p.revealed.slice() : null,
+      done: p.done ?? false,
+      isDealer: p.isDealer ?? false,
+      stood: p.stood ?? false,
+    };
+  });
+
+  return clone;
+}
