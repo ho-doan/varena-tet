@@ -1,0 +1,99 @@
+import { isCard, type Seat, type TableState } from '../../game/gameTypes';
+import { getOpponentDisplayCards } from '../../game/table/seats';
+import { formatChips, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
+import { CardBack, CardFace } from '../cards/PlayingCard';
+import { CoinIcon } from '../icons/TableIcons';
+
+export function PhomCards({ seat, showAll, mine = false }: { seat: Seat; showAll: boolean; mine?: boolean }) {
+  const { discards = [], eaten = [] } = seat;
+  const melds = showAll ? seat.melds ?? [] : [];
+  if (!discards.length && !eaten.length && !melds.length) return null;
+  const group = mine ? 'phom-tray-group' : '';
+  return (
+    <div id={mine ? 'player-phom-tray' : undefined} className={mine ? 'player-phom-tray' : 'seat-phom-extra'}>
+      {!!melds.length && <div className={mine ? group : 'seat-melds'}>
+        {mine && <span className="phom-tray-lbl">Phỏm:</span>}
+        {melds.map((meld, i) => <div className="meld-group" key={i}>
+          {meld.map(card => <CardFace key={card.id} card={card} extraClass="is-meld-card" size="sm" />)}
+        </div>)}
+      </div>}
+      {(!mine || !melds.length) && !!eaten.length && <div className={mine ? group : 'seat-eaten'} title="Bài đã ăn">
+        {mine && <span className="phom-tray-lbl">Đã ăn:</span>}
+        <div className={mine ? 'phom-tray-cards' : 'contents'}>
+          {eaten.map(card => <CardFace key={card.id} size="sm" card={card} extraClass="is-eaten-card" />)}
+        </div>
+      </div>}
+      {!!discards.length && <div className={mine ? group : 'seat-discards'} title="Bài đã đánh">
+        {mine && <span className="phom-tray-lbl">Đã đánh:</span>}
+        <div className={mine ? 'phom-tray-cards' : 'contents'}>
+          {discards.map(card => <CardFace key={card.id} size="sm" card={card} />)}
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+interface SeatProps {
+  game: TableState;
+  player: Seat;
+  anchor: string;
+  onPick: (player: Seat, element: HTMLElement) => void;
+}
+
+function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
+  const cards = getOpponentDisplayCards(player, game, game.phase === 'gameover');
+  if (game.gameId === 'binh' && cards.length === 13 && cards.every(isCard)) {
+    return <div className="seat-binh-grid">
+      {[cards.slice(0, 3), cards.slice(3, 8), cards.slice(8)].map((row, i) => (
+        <div className="seat-binh-row" key={i}>
+          <span className="seat-binh-lbl">{['Đ', 'G', 'C'][i]}</span>
+          <div className="seat-binh-cards">
+            {row.map(card => <CardFace key={card.id} card={card} size="sm" />)}
+          </div>
+        </div>
+      ))}
+    </div>;
+  }
+  return <>{cards.map((card, i) => isCard(card)
+    ? <CardFace key={card.id} card={card} size="sm" />
+    : <CardBack key={i} size="sm" />)}</>;
+}
+
+export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
+  const showAll = game.phase === 'gameover';
+  const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
+  const isTurn = !showAll && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
+  const count = player.handCount ?? player.hand.length;
+  const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
+  const stamp = getSeatStamp(player);
+  return (
+    <div className={`seat-box is-reactable ${isTurn ? 'is-turn' : ''} ${player.folded ? 'is-folded' : ''}`}
+      role="button" tabIndex={0} aria-label={`Tương tác với ${player.name}`} title="Chạm để ném vật phẩm hoặc gửi lì xì"
+      data-seat-id={player.id} data-anchor={anchor} onClick={e => onPick(player, e.currentTarget)}
+      onKeyDown={e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onPick(player, e.currentTarget);
+      }}>
+      <div className="seat-main">
+        <div className="seat-avatar-wrap">
+          <div className="seat-turn-ring" aria-hidden="true" />
+          <img className="seat-avatar" src={getAvatarUrl(player, player.seat)} alt="" draggable={false} />
+          {player.isDealer && <span className="seat-dealer-badge">CÁI</span>}
+          <span className="seat-react-hint" aria-hidden="true">🧧</span>
+          {!open && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
+        </div>
+        <div className="seat-info">
+          <span className="seat-name">{player.name}</span>
+          <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatChips(player.chips)}</span></span>
+          {status && <span className="seat-status">{status}</span>}
+        </div>
+      </div>
+      {open && <div className={`seat-cards-row is-open ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
+        <OpponentHand game={game} player={player} />
+      </div>}
+      {game.gameId === 'phom' && <PhomCards seat={player} showAll={showAll} />}
+      {stamp && <span className="seat-stamp" data-tone={stamp.tone}>{stamp.text}</span>}
+    </div>
+  );
+}

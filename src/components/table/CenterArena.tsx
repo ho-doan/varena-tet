@@ -1,0 +1,75 @@
+import type { PlayerAction, TableState, Viewer } from '../../game/gameTypes';
+import { formatChips } from '../../game/components/utils';
+import { selectPhomActions } from '../../game/table/selectors';
+import { CardBack, CardFace } from '../cards/PlayingCard';
+import { ChipStack } from '../icons/TableIcons';
+
+interface Props {
+  game: TableState;
+  viewer: Viewer;
+  dispatch: (action: PlayerAction) => void;
+}
+
+function CenterStage({ game, viewer, dispatch }: Props) {
+  if (game.gameId === 'tienlen') {
+    const cards = game.lastCombo?.cards ?? [];
+    const len = cards.length;
+    return (
+      <div className={`center-cards ${len >= 6 ? 'is-long' : ''}`} data-len={len} key={cards.map(c => c.id).join(',')}>
+        {len ? <span className="trick-ripple" aria-hidden="true" /> : (
+          <div style={{ fontSize: 13.5, color: 'rgba(255,244,218,0.72)' }}>Bàn trống — đánh tổ hợp mới</div>
+        )}
+        {cards.map((card, i) => (
+          <CardFace key={card.id} card={card} delay={i * 32} zIndex={i + 1}
+            tilt={(i - (len - 1) / 2) * (len >= 6 ? 1.4 : 3.2)} />
+        ))}
+      </div>
+    );
+  }
+
+  if (game.gameId === 'phom') {
+    const { canDraw, canEat } = selectPhomActions(game, viewer, 0);
+    const discard = game.lastDiscard;
+    return (
+      <div className="phom-center">
+        <div className="phom-pile">
+          <div className="phom-stock-stack">
+            <CardBack id="center-draw-stock" disabled={!canDraw} onClick={() => dispatch({ type: 'draw' })} />
+          </div>
+          <span id="phom-stock-label">Nọc ({game.stockCount ?? game.stock?.length ?? 0} lá)</span>
+        </div>
+        <div className="phom-pile">
+          <div id="phom-discard-slot">
+            {discard
+              ? <CardFace card={discard.card} id="center-eat-card" selected={canEat}
+                  onClick={canEat ? () => dispatch({ type: 'eat' }) : undefined}
+                  extraClass={canEat ? 'is-eatable-pulse' : ''} badge={canEat ? 'Ăn được' : ''} />
+              : <div className="card card-md" style={{ opacity: 0.28, background: 'rgba(0,0,0,0.2)', border: '1px dashed var(--brass)' }} />}
+          </div>
+          <span id="phom-discard-label">{discard ? `Rác của ${game.players[discard.fromIndex].name}` : 'Lá vừa đánh'}</span>
+        </div>
+      </div>
+    );
+  }
+
+  const street = game.street ?? 2;
+  const pot = game.gameId === 'binh' ? `Mậu Binh · ${formatChips(game.betAmount)}/chi`
+    : game.gameId === 'xidach' ? `Cược bàn ${formatChips(game.betAmount)}` : formatChips(game.pot ?? 0);
+  const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
+    : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
+  return <>
+    <div className="pot-display tabular-nums"><ChipStack /><span id="center-pot-text">{pot}</span></div>
+    {detail && <div id="center-pot-sub" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{detail}</div>}
+  </>;
+}
+
+export function CenterArena(props: Props) {
+  const { game } = props;
+  return (
+    <div className="center-arena" id="table-center">
+      <div className="center-stage" id="center-stage"><CenterStage {...props} /></div>
+      {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
+      <p className="center-banner" id="center-log-banner" hidden={!game.log}>{game.log}</p>
+    </div>
+  );
+}

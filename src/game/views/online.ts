@@ -2,7 +2,7 @@
  * Online Multiplayer View — WebSocket room directory, create/join forms, and waiting room.
  */
 
-import type { TableContext, TableSession } from '../table/TableSession';
+import type { TableSession } from '../table/TableSession';
 import type { RealtimeClient } from '../network';
 import { escapeHtml } from '../cards.ts';
 import { isGameId } from '../engines/meta';
@@ -16,7 +16,7 @@ function inputValue(id: string) {
   return element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? element.value : '';
 }
 
-export function renderOnline(ctx: TableContext) {
+export function renderOnline(ctx: { rootEl: HTMLElement; appState: TableSession; realtime: RealtimeClient }) {
   const { rootEl, appState, realtime } = ctx;
 
   const statusLabel = appState.wsStatus === 'connected'

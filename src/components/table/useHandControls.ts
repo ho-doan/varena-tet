@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react';
+import { playSound, toast } from '../../game/components/fx';
+import { findValidTienLenPlays } from '../../game/engines';
+import type { TableFrame } from '../../game/table/TableSession';
+
+export type HandControls = ReturnType<typeof useHandControls>;
+
+export function useHandControls({ game, viewer, ctx }: TableFrame) {
+  const [selection, setSelection] = useState<string[]>([]);
+  const [swapIndex, setSwapIndex] = useState<number | null>(null);
+  const [bySuit, setBySuit] = useState(false);
+  const [raiseAmount, setRaiseAmount] = useState(game.betAmount);
+  const [flipping, setFlipping] = useState<number[]>([]);
+  const [revealing, setRevealing] = useState(false);
+  const timers = useRef(new Set<number>());
+  const selected = selection.filter(id => viewer.hand.some(card => card.id === id));
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(id => window.clearTimeout(id));
+      pending.clear();
+    };
+  }, []);
+
+  function later(action: () => void, delay: number) {
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      if (ctx.getViewerPlayer()?.id === viewer.id && ctx.appState.gameState?.phase === 'reveal') action();
+    }, delay);
+    timers.current.add(timer);
+  }
+
+  function flip(index: number) {
+    if (revealing || flipping.includes(index) || viewer.revealed?.[index]) return;
+    setFlipping(current => [...current, index]);
+    playSound('flip');
+    later(() => ctx.dispatchPlayerAction({ type: 'flip_one', cardIndex: index }), 420);
+  }
+
+  function revealAll() {
+    setRevealing(true);
+    playSound('flip');
+    viewer.hand.forEach((_, index) => later(() => setFlipping(current => [...current, index]), index * 110));
+    later(() => ctx.dispatchPlayerAction({ type: 'reveal_all' }), 520);
+  }
+
+  function select(id: string) {
+    const lifting = !selected.includes(id);
+    playSound('select', lifting);
+    if (!lifting) setSelection(selected.filter(item => item !== id));
+    else setSelection(game.gameId === 'phom' ? [id] : [...selected, id]);
+  }
+
+  function swap(index: number) {
+    if (swapIndex !== null && index !== swapIndex) {
+      setSwapIndex(null);
+      ctx.dispatchPlayerAction({ type: 'swap', i: swapIndex, j: index });
+      return;
+    }
+    playSound('select', swapIndex === null);
+    setSwapIndex(swapIndex === null ? index : null);
+  }
+
+  function hint() {
+    const [play] = findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId);
+    if (!play) return toast('Không có bộ bài chặn được — hãy nhấn Bỏ lượt.', true);
+    setSelection(play.cards.map(card => card.id));
+    playSound('select', true);
+    toast(`Gợi ý: ${play.label}`);
+  }
+
+  function sort() {
+    playSound('select', true);
+    setBySuit(value => !value);
+  }
+
+  return { selected, select, hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
+    flipping, flip, revealing, revealAll };
+}

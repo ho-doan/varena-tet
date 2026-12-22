@@ -23,10 +23,13 @@ import type { RoundResultProps } from '../components/RoundResult';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
 import { renderOnline } from './views/online.ts';
-import { renderTable } from './views/table';
+import type { TableFrame } from './table/TableSession';
+import { computeIsMyTurn } from './table/selectors';
 
 export function mountGame(
   rootEl: HTMLElement,
+  onlineRoot: HTMLElement,
+  onTable: (frame: TableFrame | null) => void,
   onMutedChange: (muted: boolean) => void,
   onResult: (result: RoundResultProps | null) => void,
 ) {
@@ -61,16 +64,14 @@ export function mountGame(
       appState.currentRoom = room;
       if (gameState) {
         if (appState.mode !== PlayMode.Online) arenaStore.dispatch(arenaActions.modeChanged(PlayMode.Online));
+        const newRound = appState.view !== ArenaView.Table ||
+          (appState.gameState?.phase === 'gameover' && gameState.phase !== 'gameover');
         appState.isOnlineGame = true;
         appState.gameState = gameState;
-        appState.raiseAmount = Math.max(gameState.betAmount, appState.raiseAmount || gameState.betAmount);
-        if (appState.view !== ArenaView.Table) {
+        if (newRound) {
           arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
-          appState.selectedCardIds.clear();
-          appState.binhSwapIdx = null;
           appState.recordedEndKey = null;
-          appState.dealAnimPending = true;
-          appState.lastComboKey = '';
+          appState.round++;
           appState.lastBombKey = '';
         }
         render();
@@ -115,8 +116,6 @@ export function mountGame(
   function toggleMute() {
     const muted = audio.toggleMute();
     onMutedChange(muted);
-    document.getElementById('hud-icon-sound-on')?.classList.toggle('hidden', muted);
-    document.getElementById('hud-icon-sound-off')?.classList.toggle('hidden', !muted);
     toast(muted ? 'Đã tắt âm thanh.' : 'Đã bật âm thanh.');
   }
 
@@ -209,11 +208,8 @@ export function mountGame(
 
     arenaStore.dispatch(arenaActions.modeChanged(mode));
     appState.isOnlineGame = false;
-    appState.selectedCardIds.clear();
-    appState.binhSwapIdx = null;
     appState.recordedEndKey = null;
     appState.privacyLocked = false;
-    appState.raiseAmount = appState.betAmount;
 
     if (appState.profile.chips < appState.betAmount * 2) {
       arenaStore.dispatch(arenaActions.chipsRefilled());
@@ -245,14 +241,12 @@ export function mountGame(
     });
     appState.gameState = state;
     arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
-    appState.dealAnimPending = true;
-    appState.lastComboKey = '';
+    appState.round++;
     appState.lastBombKey = '';
     appState.lastPot = state.pot || 0;
     if (mode === PlayMode.LocalPair) {
       appState.activeLocalSeat = (gameId === 'binh' || gameId === 'cao') ? 0 : state.currentTurn;
       appState.privacyLocked = true;
-      appState.privacyNextSeat = appState.activeLocalSeat;
     } else {
       appState.activeLocalSeat = 0;
     }
@@ -278,9 +272,6 @@ export function mountGame(
 
     if (nextSeat !== prevSeat && nextSeat !== appState.activeLocalSeat) {
       appState.activeLocalSeat = nextSeat;
-      appState.selectedCardIds.clear();
-      appState.binhSwapIdx = null;
-      appState.privacyNextSeat = nextSeat;
       appState.privacyLocked = true;
     }
   }
@@ -305,11 +296,6 @@ export function mountGame(
       return;
     }
     if (res.sound) playSound(res.sound);
-
-    if (action.type === 'play' || action.type === 'discard' || action.type === 'submit') {
-      appState.selectedCardIds.clear();
-      appState.binhSwapIdx = null;
-    }
 
     if (gs.phase === 'gameover') recordIfNeeded(gs, false);
     else maybeHandOffLocal2(prevSeat);
@@ -401,24 +387,42 @@ export function mountGame(
       render();
       return;
     }
-    if (inTable && appState.gameState) renderTable(appCtx, appState.gameState);
-    else if (appState.view === ArenaView.Online) renderOnline(appCtx);
-    else rootEl.replaceChildren();
+    const game = appState.gameState;
+    const viewer = inTable ? getViewerPlayer() : null;
+    if (appState.view === ArenaView.Online) renderOnline({ rootEl: onlineRoot, appState, realtime });
+    else onlineRoot.replaceChildren();
+    onTable(game && viewer ? {
+      ctx: appCtx, game, viewer, isMyTurn: computeIsMyTurn(game, viewer),
+      round: appState.round, deal: appState.round !== lastDealtRound,
+    } : null);
+    if (viewer && !appState.privacyLocked) lastDealtRound = appState.round;
   }
 
+  let lastDealtRound = 0;
   const appCtx = {
-    rootEl,
-    appState,
-    realtime,
-    render,
-    startLocalGame,
-    getViewerPlayer,
-    dispatchPlayerAction,
-    clearBotTimer,
-    closeModal,
-    showEndModal,
-    sendReaction,
-    toggleMute,
+    appState, realtime, getViewerPlayer, dispatchPlayerAction, showEndModal, sendReaction, toggleMute,
+    leave() {
+      clearBotTimer();
+      closeModal();
+      if (appState.isOnlineGame) realtime.leaveRoom();
+      else {
+        appState.gameState = null;
+        navigate(ArenaView.Lobby);
+      }
+    },
+    replay() {
+      if (appState.isOnlineGame) realtime.startGame();
+      else if (appState.gameState) startLocalGame(appState.gameState.gameId, appState.mode);
+    },
+    toggleDealer() {
+      appState.xidachAsDealer = !appState.xidachAsDealer;
+      startLocalGame('xidach', PlayMode.Bot);
+    },
+    unlock() {
+      appState.privacyLocked = false;
+      playSound('flip');
+      render();
+    },
   };
 
   function navigate(view: ArenaView) {
@@ -438,19 +442,6 @@ export function mountGame(
       startLocalGame(gameId, appState.mode);
     }
   }
-
-  document.addEventListener('click', () => {
-    const pop = document.getElementById('emote-popover');
-    if (pop && !pop.hidden) pop.hidden = true;
-    const seatPop = document.getElementById('seat-react-popover');
-    if (seatPop && !seatPop.hidden) seatPop.hidden = true;
-    if (appState.pendingReactionId) {
-      appState.pendingReactionId = null;
-      document.getElementById('felt-table')?.classList.remove('is-picking-target');
-      const tip = document.getElementById('reaction-pick-tip');
-      if (tip) tip.hidden = true;
-    }
-  }, { signal: listeners.signal });
 
   function dispose() {
     listeners.abort();

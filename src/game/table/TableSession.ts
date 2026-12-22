@@ -1,21 +1,27 @@
-import type { GameId } from '../engines/meta';
-import type { GameState, OnlineState, PlayerAction, Viewer } from '../gameTypes';
+import type { GameState, OnlineState, TableState, PlayerAction, Viewer } from '../gameTypes';
 import type { RealtimeClient } from '../network';
-import type { PlayMode } from '../../state/arena';
 import { arenaStore } from '../../state/arenaStore';
 import { ConnectionStatus, type Room, type RoomSummary } from '../network';
 
-export interface TableContext {
-  rootEl: HTMLElement;
+export interface TableFrame {
+  ctx: TableContext;
+  game: TableState;
+  viewer: Viewer;
+  isMyTurn: boolean;
+  round: number;
+  deal: boolean;
+}
+
+interface TableContext {
   appState: TableSession;
   realtime: RealtimeClient;
-  render(): void;
+  leave(): void;
+  replay(): void;
+  toggleDealer(): void;
+  unlock(): void;
   toggleMute(): void;
-  startLocalGame(gameId: GameId, mode?: PlayMode): void;
   getViewerPlayer(): Viewer | null;
   dispatchPlayerAction(action: PlayerAction): void;
-  clearBotTimer(): void;
-  closeModal(): void;
   showEndModal(): void;
   sendReaction(reactionId: string, targetId?: string | null): void;
 }
@@ -30,23 +36,16 @@ export class TableSession {
   get onlineCreateGameId() { return arenaStore.getState().onlineCreateGameId; }
 
   xidachAsDealer = false;
-  tlSortBySuit = false;
   isOnlineGame = false;
   gameState: GameState | OnlineState | null = null;
-  selectedCardIds = new Set<string>();
-  binhSwapIdx: number | null = null;
-  raiseAmount = 100;
   botTimer: ReturnType<typeof setTimeout> | null = null;
   recordedEndKey: string | null = null;
-  dealAnimPending = false;
-  lastComboKey = '';
+  round = 0;
   lastPot = 0;
   lastBombKey = '';
 
   activeLocalSeat = 0;
   privacyLocked = false;
-  privacyNextSeat = 0;
-  pendingReactionId: string | null = null;
   lastReactionSentAt = 0;
 
   wsStatus = ConnectionStatus.Disconnected;

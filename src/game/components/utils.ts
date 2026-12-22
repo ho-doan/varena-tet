@@ -1,10 +1,4 @@
-/**
- * Shared formatting, DOM diffing, avatar, stamp helpers.
- */
-
-import { computeIsMyTurn } from '../table/selectors';
 import type { Player, Seat } from '../gameTypes';
-import type { TableSession } from '../table/TableSession';
 import { AVATAR_FILES } from './constants.ts';
 
 export function formatChips(num: number) {
@@ -37,31 +31,4 @@ export function getSeatStamp(op: Seat) {
     return { text: s.match(/Xì Bàng|Xì Dách|Ngũ Linh|Tới trắng|Sáp|Liêng|Ù/i)![0].toUpperCase(), tone: 'win' };
   }
   return null;
-}
-
-export function setHtmlIfChanged(el: HTMLElement | null, sig: string, buildHtml: () => string) {
-  if (!el) return false;
-  if (el.dataset.sig === sig) return false;
-  el.dataset.sig = sig;
-  el.innerHTML = buildHtml();
-  return true;
-}
-
-export function syncSelectionActionButtons(appState: TableSession, viewer: Seat | null) {
-  const gs = appState.gameState;
-  const isMyTurn = computeIsMyTurn(gs, viewer);
-  const count = appState.selectedCardIds.size;
-  const playBtn = document.getElementById('btn-tl-play');
-  if (playBtn instanceof HTMLButtonElement) {
-    const full = playBtn.querySelector('.lbl-full');
-    const short = playBtn.querySelector('.lbl-short');
-    if (full) full.textContent = `Đánh bài (${count})`;
-    if (short) short.textContent = `Đánh (${count})`;
-    if (!full && !short) playBtn.textContent = `Đánh bài (${count})`;
-    playBtn.disabled = !isMyTurn || count === 0;
-  }
-  const discBtn = document.getElementById('btn-phom-discard');
-  if (discBtn instanceof HTMLButtonElement) {
-    discBtn.disabled = !(isMyTurn && gs?.turnStep === 'discard' && count === 1);
-  }
 }

@@ -1,0 +1,88 @@
+import type { ReactNode } from 'react';
+import { formatChips, getAvatarUrl } from '../../game/components/utils';
+import { validateBinhArrangement } from '../../game/engines/binh';
+import type { TableFrame } from '../../game/table/TableSession';
+import { selectHand } from '../../game/table/selectors';
+import { CardFace, FlipCard } from '../cards/PlayingCard';
+import { CoinIcon } from '../icons/TableIcons';
+import { PhomCards } from './PlayerSeat';
+import type { HandControls } from './useHandControls';
+
+const rows = [
+  { key: 'top', label: 'Chi đầu (3)', start: 0, end: 3 },
+  { key: 'mid', label: 'Chi giữa (5)', start: 3, end: 8 },
+  { key: 'bot', label: 'Chi cuối (5)', start: 8, end: 13 },
+] as const;
+
+interface Props {
+  frame: TableFrame;
+  controls: HandControls;
+  children: ReactNode;
+}
+
+export function ViewerHand({ frame, controls, children }: Props) {
+  const { game, viewer, isMyTurn, deal } = frame;
+  const showAll = game.phase === 'gameover';
+  const { displayHand, handSummary } = selectHand(game, viewer, isMyTurn, controls.bySuit);
+  const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
+  const canSelect = !showAll && (game.gameId === 'tienlen' || game.gameId === 'phom');
+  const layout = displayHand.length <= 5 ? 'is-spread' : displayHand.length >= 11 ? 'is-compact' : '';
+  const turn = isMyTurn && !binh;
+  return (
+    <div id="table-player-zone" className="player-zone">
+      <div className="player-info-strip" id="player-info-strip">
+        <div className={`player-badge-pill ${turn ? 'is-turn' : ''}`}>
+          <span className={`mini-avatar-wrap ${turn ? 'is-turn' : ''}`}>
+            <span className="seat-turn-ring" aria-hidden="true" />
+            <img className="mini-avatar" src={getAvatarUrl(viewer, viewer.seat)} alt="" draggable={false} />
+          </span>
+          <strong>{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
+          <span className="seat-chips tabular-nums"><CoinIcon />{formatChips(viewer.chips)}</span>
+        </div>
+        {binh && (binh.isFoul
+          ? <span className="binh-foul-note">Binh lủng!</span>
+          : <span style={{ color: 'var(--emerald-win)', fontWeight: 600 }}>Hợp lệ</span>)}
+        {handSummary && <span className="player-hand-label">{handSummary}</span>}
+        {turn && <span className="player-turn-label">Lượt bạn</span>}
+        {children}
+      </div>
+      {game.gameId === 'phom' && <PhomCards seat={viewer} showAll={showAll} mine />}
+      <div className="player-cards-stage" id="player-cards-stage">
+        {binh ? (
+          <div className={`binh-board ${showAll ? 'is-showdown' : ''}`}>
+            {rows.map(row => (
+              <div key={row.key} className={`binh-chi-row ${binh.isFoul ? 'is-foul' : ''}`}>
+                <div className="binh-chi-meta"><strong>{row.label}</strong>
+                  <span data-binh-label={row.key}>{binh[row.key].label}</span>
+                </div>
+                <div className="binh-chi-cards">
+                  {viewer.hand.slice(row.start, row.end).map((card, i) => (
+                    <CardFace key={card.id} card={card} binhIndex={row.start + i} selected={controls.swapIndex === row.start + i}
+                      onClick={viewer.submitted || showAll ? undefined : () => controls.swap(row.start + i)} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="player-hand-wrap">
+            <div className={`player-hand ${layout}`}>
+              {displayHand.map((card, i) => {
+                if (game.gameId === 'cao') return (
+                  <FlipCard key={card.id} card={card} index={i} delay={deal ? i * 70 : undefined}
+                    flipped={showAll || !!viewer.revealed?.[i] || controls.flipping.includes(i)} onFlip={controls.flip} />
+                );
+                const eaten = viewer.eaten?.some(c => c.id === card.id);
+                const hole = game.gameId === 'to' && i === 0 && !showAll;
+                return <CardFace key={card.id} card={card} size={displayHand.length >= 10 ? 'md' : 'lg'}
+                  extraClass={eaten ? 'is-eaten-card' : ''} badge={hole ? 'Lá úp' : eaten ? 'Đã ăn' : ''}
+                  delay={deal ? i * 34 : undefined} zIndex={i + 1} selected={controls.selected.includes(card.id)}
+                  onClick={canSelect ? () => controls.select(card.id) : undefined} />;
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
