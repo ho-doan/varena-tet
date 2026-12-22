@@ -504,6 +504,29 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#modal-play-again').click();
     await page.locator('#btn-cao-reveal').waitFor();
   });
+  await t.test('A full hand stays visible and tappable when the table resizes', async t => {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.addInitScript(() => {
+      localStorage.setItem('songbai52_tienlen_v1', JSON.stringify({ allowInstantWin: false }));
+    });
+    await enterLobby(page, url);
+    await localRoom(page, 'tienlen');
+    await launchBots(page, 2);
+    await page.locator('.player-hand > .card').nth(12).waitFor();
+    for (const [width, height] of [[681, 850], [768, 1024], [320, 568], [375, 740], [844, 390], [1440, 960]]) {
+      await page.setViewportSize({ width, height });
+      const visible = await page.locator('.player-hand').evaluate(hand => {
+        const table = hand.closest('.felt-table')!.getBoundingClientRect();
+        return Array.from(hand.children).filter(card => {
+          const box = card.getBoundingClientRect();
+          return box.left >= table.left && box.right <= table.right &&
+            card.contains(document.elementFromPoint(box.left + 10, box.top + 15));
+        }).length;
+      });
+      assert.equal(visible, 13, `Cards reachable at ${width}×${height}`);
+    }
+  });
   await t.test('Poker seats eight opponents and fits the board and controls on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());

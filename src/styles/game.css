@@ -273,6 +273,11 @@ button:disabled {
   padding: 12px clamp(10px, 2vw, 24px) 20px;
 }
 
+/* Scale the deck with the viewport, including short landscape screens. */
+html:has(.table-shell[data-table-phase='playing']) {
+  font-size: clamp(62.5%, min(40% + 1.1vw, 2.6dvh), 100%);
+}
+
 .form-input,
 .form-select {
   height: 36px;
@@ -370,6 +375,7 @@ button:disabled {
 }
 
 .felt-table {
+  --seat-gutter: clamp(210px, 21vw, 250px);
   position: relative;
   min-height: min(74vh, 660px);
   border-radius: 110px;
@@ -392,14 +398,13 @@ button:disabled {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 132px clamp(210px, 21vw, 250px) 16px;
+  padding: 132px var(--seat-gutter) 16px;
   gap: 12px;
   overflow: hidden;
 }
 
 .felt-table[data-player-count='2'] {
-  padding-left: 48px;
-  padding-right: 48px;
+  --seat-gutter: 48px;
 }
 
 .felt-table[data-game-id='binh'] {
@@ -603,12 +608,6 @@ button:disabled {
   align-items: center;
   justify-content: center;
   z-index: 2;
-}
-
-.player-zone {
-  width: 100%;
-  flex-shrink: 0;
-  z-index: 4;
 }
 
 /* ZingPlay / iWin Style Seat Capsule + Circular Avatar + Glowing Turn Ring */
@@ -1019,13 +1018,6 @@ button:disabled {
   min-height: 112px;
 }
 
-.player-cards-stage {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
 .center-banner {
   margin: 0;
   padding: 7px 18px;
@@ -1197,21 +1189,7 @@ button:disabled {
 }
 
 /* Player Zone (Bottom) */
-.player-zone {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
 .player-info-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
   font-size: 13.5px;
   color: var(--ink-primary);
 }
@@ -1221,38 +1199,13 @@ button:disabled {
   font-weight: 600;
 }
 
-/* Generous top headroom so lifted cards NEVER clip inside scroll container */
-.player-hand-wrap {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  overflow-x: auto;
-  overflow-y: visible;
-  -webkit-overflow-scrolling: touch;
-  padding: 0 8px;
-}
-
 .player-hand {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  flex-wrap: nowrap;
-  padding: 36px 16px 12px;
-  min-width: min-content;
-  isolation: isolate;
-}
-
-.player-hand .card + .card {
-  margin-left: -22px;
-}
-
-.player-hand.is-spread .card + .card,
-.player-hand.is-spread .card-flip-slot + .card-flip-slot {
-  margin-left: 12px;
-}
-
-.player-hand.is-compact .card + .card {
-  margin-left: -26px;
+  /* Below the opponents, the hand can use half of each side gutter. */
+  max-width: calc(100% + var(--seat-gutter));
+  /* Reserve one full card. Each following column can shrink to increase overlap. */
+  grid-template-columns: max-content;
+  grid-auto-columns: minmax(0, max-content);
+  padding: 2.25rem 1rem 0.75rem;
 }
 
 /* Mậu Binh 3-chi Layout — compact & balanced so all opponents + center stay clearly visible */
@@ -1907,21 +1860,21 @@ button:disabled {
 }
 
 .card-md {
-  width: 72px;
-  height: 102px;
+  width: 4.5rem;
+  height: 6.375rem;
 }
 
 .card-md .card-inner {
-  border-radius: 7px;
+  border-radius: 0.4375rem;
 }
 
 .card-lg {
-  width: 88px;
-  height: 124px;
+  width: 5.5rem;
+  height: 7.75rem;
 }
 
 .card-lg .card-inner {
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .card.is-red,
@@ -1989,25 +1942,25 @@ button:disabled {
 }
 
 .card-corner-tl {
-  top: 4px;
-  left: 4px;
+  top: 0.25rem;
+  left: 0.25rem;
 }
 
 .card-corner-br {
-  bottom: 4px;
-  right: 4px;
+  bottom: 0.25rem;
+  right: 0.25rem;
   transform: rotate(180deg);
 }
 
 .card-rank {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: max(13px, 0.9375rem);
   letter-spacing: -0.04em;
 }
 
 .card-suit {
-  font-size: 12px;
-  margin-top: 1px;
+  font-size: max(10px, 0.75rem);
+  margin-top: 0.0625rem;
 }
 
 .card-sm .card-rank {
@@ -2028,11 +1981,11 @@ button:disabled {
 }
 
 .card-lg .card-rank {
-  font-size: 18px;
+  font-size: max(14px, 1.125rem);
 }
 
 .card-lg .card-suit {
-  font-size: 14px;
+  font-size: max(11px, 0.875rem);
 }
 
 .card-pips {
@@ -2053,12 +2006,12 @@ button:disabled {
 .pip {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1;
 }
 
 .card-lg .pip {
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .pip.is-flip {
@@ -2932,7 +2885,8 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 @media (max-width: 1024px) and (min-width: 681px) {
   .felt-table {
-    padding: 106px clamp(148px, 19vw, 196px) 12px;
+    --seat-gutter: clamp(148px, 19vw, 196px);
+    padding: 106px var(--seat-gutter) 12px;
   }
 
   .seat-box {
@@ -3160,28 +3114,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     font-size: 8px;
   }
 
-  .card-md {
-    width: 44px;
-    height: 60px;
-  }
-
-  .card-md .card-rank {
-    font-size: 12px;
-  }
-
-  .card-md .card-suit {
-    font-size: 9.5px;
-  }
-
-  .card-md .pip {
-    font-size: 10px;
-  }
-
-  .card-lg {
-    width: 54px;
-    height: 76px;
-  }
-
   .center-arena {
     flex: 1 1 auto;
     min-height: 0;
@@ -3225,7 +3157,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
   .player-zone {
     gap: 2px;
-    width: 100%;
   }
 
   .player-info-strip {
@@ -3260,21 +3191,9 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     height: 33px;
   }
 
-  .player-hand-wrap {
-    overflow: visible;
-    padding: 0;
-  }
-
   .player-hand {
-    padding: 16px 6px 2px;
-  }
-
-  .player-hand .card + .card {
-    margin-left: -16px;
-  }
-
-  .player-hand.is-compact .card + .card {
-    margin-left: -18px;
+    max-width: 100%;
+    padding: 1.6rem 0.6rem 0.2rem;
   }
 
   .card.is-selected .card-inner {
@@ -3486,39 +3405,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .card-sm .card-corner-tl {
     top: 2px;
     left: 2px;
-  }
-
-  .card-md {
-    width: 48px;
-    height: 69px;
-  }
-
-  .card-md .card-rank {
-    font-size: 13px;
-  }
-
-  .card-md .card-suit {
-    font-size: 10px;
-    margin-top: 0;
-  }
-
-  .card-md .card-corner-tl {
-    top: 3px;
-    left: 3px;
-  }
-
-  .card-md .card-corner-br {
-    bottom: 2px;
-    right: 3px;
-  }
-
-  .card-md .pip {
-    font-size: 11px;
-  }
-
-  .card-lg {
-    width: 64px;
-    height: 92px;
   }
 
   .felt-table {
@@ -3875,11 +3761,9 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     font-size: 11px;
   }
 
-  /* Bottom player hand: ZERO horizontal scroll even for 13 cards on 375px iPhone */
+  /* Bottom player hand */
   .player-zone {
     gap: 3px;
-    width: 100%;
-    min-width: 0;
   }
 
   .player-info-strip {
@@ -3889,43 +3773,9 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     text-align: center;
   }
 
-  .player-hand-wrap {
-    overflow: visible;
-    padding: 0;
-    width: 100%;
-  }
-
   .player-hand {
-    width: 100%;
-    min-width: 0;
     max-width: 100%;
-    padding: 24px 4px 4px;
-    overflow: visible;
-  }
-
-  .player-hand .card + .card {
-    margin-left: -18px;
-  }
-
-  .player-hand.is-spread .card + .card,
-  .player-hand.is-spread .card-flip-slot + .card-flip-slot {
-    margin-left: 8px;
-  }
-
-  /* Exact 13-card fit across any iPhone width (375–430px) with zero horizontal scroll */
-  .player-hand.is-compact {
-    --card-w: 46px;
-    --card-h: 68px;
-    padding: 24px 2px 4px;
-  }
-
-  .player-hand.is-compact .card {
-    width: var(--card-w);
-    height: var(--card-h);
-  }
-
-  .player-hand.is-compact .card + .card {
-    margin-left: min(-14px, calc((100% - var(--card-w)) / 12 - var(--card-w)));
+    padding: 2.25rem 0.25rem 0.375rem;
   }
 
   /* Slightly gentler lift on compact mobile viewport so lifted cards stay inside frame */
@@ -4079,13 +3929,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 }
 
-@media (max-width: 680px) and (min-width: 405px) {
-  .player-hand.is-compact {
-    --card-w: 50px;
-    --card-h: 72px;
-  }
-}
-
 @media (max-width: 680px) and (max-height: 620px) {
   /* Extra compact for short viewports like iPhone SE */
   .felt-table {
@@ -4117,11 +3960,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .binh-chi-row {
     padding: 3px 6px;
     gap: 2px;
-  }
-
-  .card-lg {
-    width: 58px;
-    height: 84px;
   }
 
   .seat-cards-row {
