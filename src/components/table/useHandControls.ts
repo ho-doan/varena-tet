@@ -2,19 +2,36 @@ import { useEffect, useRef, useState } from 'react';
 import { playSound, toast } from '../../game/components/fx';
 import { findValidTienLenPlays } from '../../game/engines';
 import { suggestSam } from '../../game/engines/sam';
+import { canQueueCards } from '../../game/turns';
 import type { TableFrame } from '../../game/table/TableSession';
 
 export type HandControls = ReturnType<typeof useHandControls>;
 
-export function useHandControls({ game, viewer, ctx }: TableFrame) {
+export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected: boolean) {
   const [selection, setSelection] = useState<string[]>([]);
+  const [pending, setPending] = useState<{ ids: string[]; deadline?: number } | null>(null);
+  const queueable = canQueueCards(game, viewer);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [bySuit, setBySuit] = useState(false);
   const [raiseAmount, setRaiseAmount] = useState(game.betAmount);
   const [flipping, setFlipping] = useState<number[]>([]);
   const [revealing, setRevealing] = useState(false);
   const timers = useRef(new Set<number>());
-  const selected = selection.filter(id => viewer.hand.some(card => card.id === id));
+  const visible = queueable
+    ? (pending && pending.deadline === game.turnEndsAt ? pending.ids : viewer.queuedCardIds ?? [])
+    : selection;
+  const selected = visible.filter(id => viewer.hand.some(card => card.id === id));
+
+  useEffect(() => {
+    if (disconnected || !queueable || (pending && (pending.deadline !== game.turnEndsAt || pending.ids.join() === (viewer.queuedCardIds ?? []).join()))) setPending(null);
+    if (queueable) setSelection(previous => previous.length ? [] : previous);
+  }, [disconnected, pending, queueable, viewer.queuedCardIds, game.turnEndsAt]);
+
+  function updateSelection(ids: string[]) {
+    if (!queueable) return setSelection(ids);
+    setPending({ ids, deadline: game.turnEndsAt });
+    ctx.preselect(ids);
+  }
 
   useEffect(() => {
     const pending = timers.current;
@@ -49,8 +66,8 @@ export function useHandControls({ game, viewer, ctx }: TableFrame) {
   function select(id: string) {
     const lifting = !selected.includes(id);
     playSound('select', lifting);
-    if (!lifting) setSelection(selected.filter(item => item !== id));
-    else setSelection(game.gameId === 'tienlen' || game.gameId === 'sam' ? [...selected, id] : [id]);
+    if (!lifting) updateSelection(selected.filter(item => item !== id));
+    else updateSelection(game.gameId === 'tienlen' || game.gameId === 'sam' ? [...selected, id] : [id]);
   }
 
   function swap(index: number) {
@@ -77,6 +94,6 @@ export function useHandControls({ game, viewer, ctx }: TableFrame) {
     setBySuit(value => !value);
   }
 
-  return { selected, select, hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
+  return { selected, select, queueable, disconnected, cancelQueue: () => updateSelection([]), hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
     flipping, flip, revealing, revealAll };
 }

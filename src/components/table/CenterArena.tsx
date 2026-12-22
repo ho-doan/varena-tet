@@ -10,8 +10,8 @@ import { ChipStack } from '../icons/TableIcons';
 
 interface Props {
   game: TableState;
-  viewer: Viewer;
-  dispatch: (action: PlayerAction) => void;
+  viewer?: Viewer;
+  dispatch?: (action: PlayerAction) => void;
 }
 
 function CenterStage({ game, viewer, dispatch }: Props) {
@@ -55,18 +55,18 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     return <>
       <div className="cate-round" id="cate-round">{phase} · {instruction}</div>
       <div className="center-cards cate-cards" key={round}>
-        {!trick.length && game.phase !== 'gameover' && <span>{game.currentTurn === viewer.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
+        {!trick.length && game.phase !== 'gameover' && <span>{game.currentTurn === viewer?.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
         {trick.map(({ seat, card, down }) => down || !isCard(card)
           ? <CardBack key={seat} />
           : <CardFace key={seat} card={card} extraClass={seat === high?.seat ? 'cate-high' : ''} delay={0} tilt={0} />)}
       </div>
-      {!!high && game.phase === 'playing' && game.currentTurn === viewer.seat &&
+      {!!high && game.phase === 'playing' && game.currentTurn === viewer?.seat &&
         <span className="cate-hint">Đè bằng lá lớn hơn cùng chất hoặc úp bài</span>}
     </>;
   }
 
   if (game.gameId === 'phom' || game.gameId === 'tala') {
-    const { canDraw, canEat } = selectPhomActions(game, viewer, 0);
+    const { canDraw, canEat } = viewer ? selectPhomActions(game, viewer, 0) : { canDraw: false, canEat: false };
     const discard = game.lastDiscard;
     return (
       <div className="phom-center">
@@ -78,7 +78,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
         )}
         <div className="phom-pile">
           <div className="phom-stock-stack">
-            <CardBack id="center-draw-stock" disabled={!canDraw} onClick={() => dispatch({ type: 'draw' })} />
+            <CardBack id="center-draw-stock" disabled={!canDraw} onClick={() => dispatch?.({ type: 'draw' })} />
           </div>
           <span id="phom-stock-label">Nọc ({game.stockCount ?? game.stock?.length ?? 0} lá)</span>
         </div>
@@ -86,7 +86,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
           <div id="phom-discard-slot">
             {discard
               ? <CardFace card={discard.card} id="center-eat-card" selected={canEat}
-                  onClick={canEat ? () => dispatch({ type: 'eat' }) : undefined}
+                  onClick={canEat ? () => dispatch?.({ type: 'eat' }) : undefined}
                   extraClass={canEat ? 'is-eatable-pulse' : ''} badge={canEat ? 'Ăn được' : ''} />
               : <div className="card card-md" style={{ opacity: 0.28, background: 'rgba(0,0,0,0.2)', border: '1px dashed var(--brass)' }} />}
           </div>
@@ -109,13 +109,15 @@ function CenterStage({ game, viewer, dispatch }: Props) {
 
 export function CenterArena(props: Props) {
   const { game } = props;
+  const log = !props.viewer && game.gameId === 'cao' ? 'Đang chờ người chơi lật bài' :
+    !props.viewer && game.gameId === 'binh' ? 'Đang chờ người chơi xếp bài' : game.log;
   return (
     <div className="center-arena" id="table-center">
       <div className="center-stage" id="center-stage"><CenterStage {...props} /></div>
       {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
         <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
-      <p className="center-banner" id="center-log-banner" hidden={!game.log}>{game.log}</p>
+      <p className="center-banner" id="center-log-banner" hidden={!log}>{log}</p>
     </div>
   );
 }

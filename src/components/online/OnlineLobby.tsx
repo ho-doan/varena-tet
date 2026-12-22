@@ -8,7 +8,7 @@ import { WaitingRoom } from './WaitingRoom';
 
 export function OnlineLobby({ appState, realtime }: OnlineSession) {
   const [name, setName] = useState(appState.profile.name);
-  if (appState.currentRoom) return <WaitingRoom room={appState.currentRoom} realtime={realtime} />;
+  if (appState.currentRoom) return <WaitingRoom room={appState.currentRoom} realtime={realtime} game={appState.watching} />;
 
   const statusLabel = appState.wsStatus === 'connected'
     ? 'Đã kết nối máy chủ WebSocket'
@@ -140,8 +140,8 @@ export function OnlineLobby({ appState, realtime }: OnlineSession) {
                   </div>
                 </div>
                 <button type="button" className="btn-emerald btn-sm" data-join-code={rm.code}
-                  onClick={() => joinCode(rm.code)} disabled={rm.status === 'playing' || rm.playerCount >= rm.maxPlayers}>
-                  Vào bàn
+                  onClick={() => joinCode(rm.code)}>
+                  Vào xem
                 </button>
               </div>
             )}

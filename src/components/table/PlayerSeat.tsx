@@ -38,6 +38,7 @@ interface SeatProps {
   game: TableState;
   player: Seat;
   anchor: string;
+  connected?: boolean;
   onPick: (player: Seat, element: HTMLElement) => void;
 }
 
@@ -60,7 +61,7 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
     : <CardBack key={i} size="sm" />)}</>;
 }
 
-export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
+export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProps) {
   const effects = usePlayerEffects(player.id);
   const showAll = game.phase === 'gameover';
   const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
@@ -87,6 +88,7 @@ export function PlayerSeat({ player, anchor, game, onPick }: SeatProps) {
         </div>
         <div className="seat-info">
           <span className="seat-name">{player.name}</span>
+          {connected !== undefined && <span className="player-presence" data-online={connected}>{connected ? 'Online' : 'AFK'}</span>}
           <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatChips(player.chips)}</span></span>
           {status && <span className="seat-status">{status}</span>}
         </div>

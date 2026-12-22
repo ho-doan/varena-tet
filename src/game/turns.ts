@@ -1,0 +1,116 @@
+import { applyAction, autoArrangeBinh, canCoverPhomEaten, evaluateXiDachHand, validateBinhArrangement } from './engines.ts';
+import { activeEaten } from './engines/phom.ts';
+import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
+
+export const TURN_MS = 15_000;
+
+export function startTurn(game: TableState, now = Date.now()) {
+  // The deadline doubles as the turn identifier, even for consecutive instant plays.
+  game.turnEndsAt = game.phase === 'gameover' ? undefined : Math.max(now + TURN_MS, (game.turnEndsAt ?? 0) + 1);
+}
+
+export function canQueueCards(game: TableState, player: Seat) {
+  if (game.phase !== 'playing' || player.finishedRank || !player.hand.length || player.seat === game.currentTurn) return false;
+  switch (game.gameId) {
+    case 'tienlen': case 'sam': return true;
+    case 'cate': return (game.cateTricks?.length ?? 0) <= 4 || !!player.tung;
+    default: return false;
+  }
+}
+
+export function queueCards(game: GameState, playerId: string, ids: string[]) {
+  const p = game.players.find(p => p.id === playerId);
+  if (!p || !canQueueCards(game, p)) return false;
+  if (ids.length > 1 && game.gameId !== 'tienlen' && game.gameId !== 'sam') return false;
+  if (ids.length > p.hand.length || new Set(ids).size !== ids.length || ids.some(id => !p.hand.some(c => c.id === id))) return false;
+  p.queuedCardIds = ids.length ? ids.slice() : undefined;
+  return true;
+}
+
+function step(game: GameState, id: string, action: PlayerAction, now: number) {
+  const { currentTurn, phase, street, turnStep } = game;
+  const result = applyAction(game, id, action);
+  if (!result.ok) return result;
+  const actor = game.players.find(p => p.id === id)!;
+  actor.queuedCardIds = undefined;
+  if (game.phase === 'gameover') {
+    for (const p of game.players) p.queuedCardIds = undefined;
+  }
+  // Drawing and discarding, repeated hits, swaps and individual flips share one clock.
+  if (game.currentTurn !== currentTurn || game.phase !== phase || game.street !== street ||
+      (game.turnStep === 'draw_or_eat' && game.turnStep !== turnStep) ||
+      action.type === 'play' || action.type === 'pass' || action.type === 'skip_sam') startTurn(game, now);
+  return result;
+}
+
+export function playTurn(game: GameState, id: string, action: PlayerAction, now = Date.now()): ActionResult {
+  let result = step(game, id, action, now);
+  if (!result.ok) return result;
+  // Consume each private selection once. Always use the live engine to revalidate it.
+  while (game.phase === 'playing') {
+    const p = game.players[game.currentTurn];
+    const ids = p.queuedCardIds;
+    if (!ids?.length) break;
+    p.queuedCardIds = undefined;
+    const next = step(game, p.id, { type: 'play', cardIds: ids }, now);
+    if (!next.ok) break;
+    result = next;
+  }
+  return result;
+}
+
+function pick<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function fallback(game: GameState, seat: number): PlayerAction {
+  const p = game.players[seat];
+  switch (game.gameId) {
+    case 'tienlen': case 'sam': {
+      if (game.phase !== 'playing') return { type: game.gameId === 'sam' ? 'skip_sam' : 'skip_pigs' };
+      if (game.lastCombo) return { type: 'pass' };
+      return { type: 'play', cardIds: [game.mustIncludeCardId ?? pick(p.hand).id] };
+    }
+    case 'phom': case 'tala': {
+      if (game.turnStep === 'draw_or_eat') return { type: 'draw' };
+      if (game.turnStep === 'send') return { type: 'finish_send' };
+      const eaten = activeEaten(p);
+      const legal = p.hand.filter(c => !eaten.some(e => e.id === c.id) &&
+        canCoverPhomEaten(p.hand.filter(other => other.id !== c.id), eaten));
+      return { type: 'discard', cardId: pick(legal).id };
+    }
+    case 'cate': {
+      const cardId = pick(p.hand).id;
+      return game.cateTricks.at(-1)!.length ? { type: 'discard', cardId } : { type: 'play', cardIds: [cardId] };
+    }
+    case 'lieng': case 'to': return { type: 'fold' };
+    case 'xidach': {
+      const ev = evaluateXiDachHand(p.hand);
+      return { type: ev.type === 'normal' && ev.score < (p.isDealer ? 15 : 16) ? 'hit' : 'stand' };
+    }
+    case 'binh': {
+      const hand = validateBinhArrangement(p.hand).isFoul ? autoArrangeBinh(p.hand) : p.hand;
+      return { type: 'submit', cardIds: hand.map(c => c.id) };
+    }
+    case 'cao': return { type: 'reveal_all' };
+  }
+}
+
+// Shared-screen play deals with one visible seat at a time. Online simultaneous games
+// expire all unfinished seats together, regardless of who swapped or flipped last.
+export function expireTurn(game: GameState, localSeat?: number, now = Date.now()) {
+  const deadline = game.turnEndsAt;
+  if (!deadline || now < deadline || game.phase === 'gameover') return [];
+  const simultaneous = game.gameId === 'binh' || game.gameId === 'cao';
+  const waiting = simultaneous ? game.players.filter(p => !p.done && !p.submitted &&
+    (localSeat === undefined || p.seat === localSeat)) : [game.players[game.currentTurn]];
+  for (const p of waiting) {
+    do {
+      const result = playTurn(game, p.id, fallback(game, p.seat), now);
+      if (!result.ok) throw new Error(`Invalid timeout for ${game.gameId}: ${result.error}`);
+    } while (!simultaneous && game.turnEndsAt === deadline && game.currentTurn === p.seat);
+  }
+  if (game.turnEndsAt === deadline) startTurn(game, now);
+  if (!simultaneous && game.turnEndsAt) game.log = `${waiting[0].name} hết giờ. ${game.log}`;
+  return waiting.map(p => p.id);
+}

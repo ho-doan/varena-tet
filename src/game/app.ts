@@ -1,7 +1,8 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
 import { audio } from './audio.ts';
-import { GAME_META, createGameState, applyAction } from './engines.ts';
+import { GAME_META, createGameState } from './engines.ts';
+import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
 import { chooseBotAction, interruptingBot } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
@@ -26,6 +27,7 @@ export function mountGame(events: GameEvents) {
   const appState = new TableSession();
   let localOpeningOrder: string[] = [];
   const closeModal = () => onResult(null);
+  let turnTimer: ReturnType<typeof setTimeout> | undefined;
 
   const clearBotTimer = () => {
     if (appState.botTimer) {
@@ -40,7 +42,7 @@ export function mountGame(events: GameEvents) {
       if (listeners.signal.aborted) return;
       appState.wsStatus = status;
       appState.wsEffectiveUrl = url;
-      if (appState.view === ArenaView.Online) render();
+      if (appState.view === ArenaView.Online || appState.isOnlineGame) render();
     },
     onWelcome: (msg) => {
       appState.rooms = msg.rooms || [];
@@ -51,14 +53,18 @@ export function mountGame(events: GameEvents) {
       if (appState.view === ArenaView.Online && !appState.currentRoom) render();
     },
     onRoomState: (room, gameState) => {
+      const previous = appState.currentRoom;
+      const newRound = previous?.code !== room.code || previous.deal !== room.deal;
+      const finished = gameState?.phase === 'gameover';
+      const firstResult = finished && (newRound || appState.gameState?.phase !== 'gameover');
+      const dealt = gameState?.players.some(p => p.id === realtime.playerId);
       appState.currentRoom = room;
-      if (gameState) {
+      appState.watching = gameState;
+      if (gameState && dealt && (!finished || appState.isOnlineGame || (newRound && previous?.code === room.code))) {
         if (appState.mode !== PlayMode.Online) arenaStore.dispatch(arenaActions.modeChanged(PlayMode.Online));
-        const newRound = appState.view !== ArenaView.Table ||
-          (appState.gameState?.phase === 'gameover' && gameState.phase !== 'gameover');
         appState.isOnlineGame = true;
         appState.gameState = gameState;
-        if (newRound) {
+        if (newRound || appState.view !== ArenaView.Table) {
           arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
           appState.recordedEndKey = null;
           appState.round++;
@@ -66,27 +72,22 @@ export function mountGame(events: GameEvents) {
         }
         render();
         notifyTable(gameState);
-        if (gameState.phase === 'gameover') {
+        if (firstResult) {
           recordIfNeeded(gameState, true);
           showEndModal();
-        } else {
+        } else if (!finished) {
           closeModal();
         }
       } else {
-        appState.isOnlineGame = false;
-        appState.gameState = null;
-        closeModal();
-        if (appState.view === ArenaView.Table) arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
-        render();
+        if (appState.isOnlineGame) returnToRoom();
+        else render();
       }
     },
     onRoomLeft: () => {
       appState.currentRoom = null;
-      appState.isOnlineGame = false;
-      appState.gameState = null;
-      closeModal();
-      if (appState.view === ArenaView.Table) arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
-      render();
+      appState.watching = null;
+      if (appState.isOnlineGame) returnToRoom();
+      else render();
     },
     onReaction: (msg) => {
       if (appState.view !== ArenaView.Table) return;
@@ -183,6 +184,7 @@ export function mountGame(events: GameEvents) {
 
   function startLocalGame(gameId: GameId, mode = appState.mode) {
     clearBotTimer();
+    clearTimeout(turnTimer);
     closeModal();
     const meta = GAME_META[gameId];
     if (!meta) return;
@@ -228,6 +230,7 @@ export function mountGame(events: GameEvents) {
       betAmount: appState.betAmount,
       dealerIndex,
     });
+    startTurn(state);
     appState.gameState = state;
     arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Table));
     appState.round++;
@@ -265,7 +268,35 @@ export function mountGame(events: GameEvents) {
     if (nextSeat !== prevSeat && nextSeat !== appState.activeLocalSeat) {
       appState.activeLocalSeat = nextSeat;
       appState.privacyLocked = true;
+      if (gs.gameId === 'binh' || gs.gameId === 'cao') startTurn(gs);
     }
+  }
+
+  function expireLocal() {
+    const gs = appState.gameState;
+    if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.view !== ArenaView.Table ||
+        !gs.turnEndsAt || Date.now() < gs.turnEndsAt) return false;
+    const seat = appState.activeLocalSeat;
+    const expired = expireTurn(gs, appState.mode === PlayMode.LocalPair ? seat : undefined);
+    if (!expired.length) return false;
+    clearBotTimer();
+    if (gs.phase === 'gameover') {
+      appState.privacyLocked = false;
+      recordIfNeeded(gs, false);
+    } else maybeHandOffLocal2(seat);
+    render();
+    notifyTable(gs);
+    if (gs.phase === 'gameover') showEndModal();
+    else if (appState.mode === PlayMode.Bot) scheduleLocalBotTurn();
+    return true;
+  }
+
+  function preselect(cardIds: string[]) {
+    const game = appState.gameState;
+    const viewer = getViewerPlayer();
+    if (!game || !viewer) return;
+    if (appState.isOnlineGame) realtime.queueCards(cardIds);
+    else if (!('stockCount' in game) && !expireLocal() && queueCards(game, viewer.id, cardIds)) render();
   }
 
   function dispatchPlayerAction(action: PlayerAction) {
@@ -279,10 +310,10 @@ export function mountGame(events: GameEvents) {
       return;
     }
 
-    if ('stockCount' in gs) return;
+    if ('stockCount' in gs || expireLocal()) return;
     const prevSeat = appState.activeLocalSeat;
     const previousPot = gs.pot ?? 0;
-    const res = applyAction(gs, viewer.id, action);
+    const res = playTurn(gs, viewer.id, action);
     if (!res.ok) {
       playSound('error');
       toast(res.error || 'Nước đi không hợp lệ.', true);
@@ -329,10 +360,10 @@ export function mountGame(events: GameEvents) {
 
     appState.botTimer = setTimeout(() => {
       appState.botTimer = null;
-      if (appState.gameState !== gs || gs.phase === 'gameover') return;
+      if (appState.gameState !== gs || gs.phase === 'gameover' || expireLocal()) return;
       const action = chooseBotAction(gs, botPlayer.id);
       if (!action) return;
-      const res = applyAction(gs, botPlayer.id, action);
+      const res = playTurn(gs, botPlayer.id, action);
       if (res.ok && res.sound) playSound(res.sound);
 
       if (isGameOver(gs)) {
@@ -348,18 +379,21 @@ export function mountGame(events: GameEvents) {
     }, 720);
   }
 
+  function returnToRoom() {
+    appState.isOnlineGame = false;
+    appState.gameState = null;
+    closeModal();
+    arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Online));
+    render();
+  }
+
   function showEndModal() {
     const game = appState.gameState;
     if (listeners.signal.aborted || appState.view !== ArenaView.Table || game?.phase !== 'gameover' || !game.results) return;
     const online = appState.isOnlineGame;
-    const canReplay = !online || appState.currentRoom?.hostId === realtime.playerId;
     onResult({
       game, online, onClose: closeModal,
-      onReplay: canReplay ? () => {
-        closeModal();
-        if (online) realtime.startGame();
-        else startLocalGame(game.gameId, appState.mode);
-      } : undefined,
+      onReplay: online ? returnToRoom : () => startLocalGame(game.gameId, appState.mode),
     });
   }
 
@@ -374,6 +408,12 @@ export function mountGame(events: GameEvents) {
     }
     const game = appState.gameState;
     const viewer = inTable ? getViewerPlayer() : null;
+    clearTimeout(turnTimer);
+    if (inTable && game?.turnEndsAt && !appState.isOnlineGame) {
+      turnTimer = setTimeout(() => {
+        if (!expireLocal()) render();
+      }, Math.max(0, game.turnEndsAt - Date.now()));
+    }
     onOnline(appState.view === ArenaView.Online ? { appState, realtime } : null);
     onTable(game && viewer ? {
       ctx: appCtx, game, viewer, isMyTurn: computeIsMyTurn(game, viewer),
@@ -384,7 +424,7 @@ export function mountGame(events: GameEvents) {
 
   let lastDealtRound = 0;
   const appCtx = {
-    appState, realtime, getViewerPlayer, dispatchPlayerAction, showEndModal, sendReaction, toggleMute,
+    appState, realtime, getViewerPlayer, dispatchPlayerAction, preselect, showEndModal, sendReaction, toggleMute,
     leave() {
       clearBotTimer();
       closeModal();
@@ -395,7 +435,7 @@ export function mountGame(events: GameEvents) {
       }
     },
     replay() {
-      if (appState.isOnlineGame) realtime.startGame();
+      if (appState.isOnlineGame) returnToRoom();
       else if (appState.gameState) startLocalGame(appState.gameState.gameId, appState.mode);
     },
     toggleDealer() {
@@ -429,6 +469,7 @@ export function mountGame(events: GameEvents) {
 
   function dispose() {
     listeners.abort();
+    clearTimeout(turnTimer);
     clearBotTimer();
     realtime.disconnect();
     closeModal();

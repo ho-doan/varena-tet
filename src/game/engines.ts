@@ -109,6 +109,7 @@ export function applyAction(state: GameState, playerId: string, action: PlayerAc
 export function sanitizeStateForPlayer(state: GameState, viewerId: string): OnlineState {
   const showAll = state.phase === 'gameover';
   const clone: OnlineState = {
+    turnEndsAt: state.turnEndsAt,
     ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
       tienLenRules: state.tienLenRules,
@@ -175,6 +176,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       isBot: p.isBot,
       seat: p.seat,
       hand: visibleHand,
+      ...(isSelf && p.queuedCardIds && { queuedCardIds: p.queuedCardIds.slice() }),
       handCount: p.hand.length,
       passed: p.passed ?? false,
       folded: p.folded ?? false,

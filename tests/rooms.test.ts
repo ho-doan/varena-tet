@@ -6,8 +6,8 @@ import { WebSocket } from 'ws';
 interface Response {
   type: string;
   error?: string;
-  room: { code: string; players: { chips: number }[] };
-  gameState: { phase: string } | null;
+  room: { code: string; players: { id: string; chips: number; position: number | null; ready: boolean; autoReady: boolean }[] };
+  gameState: { phase: string; players: { id: string; hand: { hidden?: boolean }[] }[] } | null;
 }
 
 async function request(client: WebSocket, command: object, type = 'room:state'): Promise<Response> {
@@ -16,6 +16,7 @@ async function request(client: WebSocket, command: object, type = 'room:state'):
   client.send(JSON.stringify(command));
   for await (const [raw] of messages) {
     const message = JSON.parse(String(raw));
+    if ('type' in command && command.type === 'room:start' && message.type === 'room:state' && !message.gameState) continue;
     if (message.type === type) return message;
     if (message.type === 'error') assert.fail(message.error);
   }
@@ -40,13 +41,29 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
     await once(client, 'open');
   }
   const [host] = clients;
-  const { room: { code } } = await request(host, { type: 'room:create', gameId: 'lieng' });
+  const { room: { code, players: [owner] } } = await request(host, { type: 'room:create', gameId: 'lieng' });
+  assert.equal(owner.position, null);
+  assert.equal(owner.ready, false);
+  const ready = { type: 'room:ready', ready: true, autoReady: true };
+  await request(host, ready, 'error');
   await request(host, { type: 'room:start' }, 'error');
   for (const player of clients.slice(1)) await request(player, { type: 'room:join', code });
+  await request(host, { type: 'room:seat', position: 0 });
+  await request(clients[1], { type: 'room:seat', position: 0 }, 'error');
+  await request(clients[1], { type: 'room:seat', position: 1.5 }, 'error');
+  await request(clients[1], { type: 'room:kick', playerId: owner.id }, 'error');
+  await request(host, ready);
+  for (let i = 1; i < clients.length; i++) {
+    await request(clients[i], { type: 'room:seat', position: i });
+    await request(clients[i], ready);
+  }
   await request(host, { type: 'room:change_game', gameId: 'to' }, 'error');
   const started = await request(host, { type: 'room:start' });
   assert.equal(started.room.players.length, 5);
+  assert.ok(started.room.players.every(player => !('resumeKey' in player)));
   assert.equal(started.gameState?.phase, 'betting');
+  await request(host, { type: 'room:kick', playerId: started.room.players[1].id }, 'error');
+  await request(host, { type: 'room:seat', position: null }, 'error');
   for (const type of ['room:start', 'room:add_bot', 'room:remove_bot', 'room:change_game', 'room:tienlen_rules', 'room:phom_fish', 'room:phom_progressive', 'room:sam_instant_win']) {
     const reply = await request(host, { type, gameId: 'cao' }, 'error');
     assert.match(reply.error!, /đang diễn ra/);
@@ -54,6 +71,9 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   await request(clients[1], { type: 'game:action', action: { type: 'call' } }, 'error');
   await request(host, { type: 'game:action', action: { type: 'raise', amount: 200 } });
   await request(clients[4], { type: 'room:leave' }, 'room:left');
+  await request(clients[4], {
+    type: 'room:resume', code, playerId: started.room.players[0].id, resumeKey: 'wrong-key',
+  }, 'room:left');
   const waiting = await request(host, { type: 'room:change_game', gameId: 'to' });
   assert.equal(waiting.gameState, null);
   assert.deepEqual(waiting.room.players.map(p => p.chips), [2000, 2000, 2000, 2000]);
@@ -72,7 +92,17 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   const disabled = await request(clients[1], { type: 'room:phom_progressive', enabled: true }, 'error');
   assert.match(disabled.error!, /chủ phòng/);
   await request(host, { type: 'room:phom_progressive', enabled: true });
-  await request(host, { type: 'room:start' });
+  await request(clients[1], { ...ready, ready: false, autoReady: false });
+  await request(clients[2], { ...ready, autoReady: false });
+  await request(clients[3], { type: 'room:seat', position: null });
+  const deal = await request(host, { type: 'room:start' });
+  assert.deepEqual(deal.gameState?.players.map(p => p.id), [owner.id, started.room.players[2].id]);
+  assert.equal(deal.room.players[0].ready, true);
+  assert.equal(deal.room.players[2].ready, false);
+  const spectator = await request(clients[4], { type: 'room:join', code });
+  assert.ok(spectator.gameState?.players.every(p => p.hand.every(c => c.hidden)));
+  await request(clients[1], { type: 'game:action', action: { type: 'draw' } }, 'error');
+  await request(clients[4], { type: 'room:leave' }, 'room:left');
   const midRound = await request(host, { type: 'room:phom_progressive', enabled: false }, 'error');
   assert.match(midRound.error!, /đang diễn ra/);
 });

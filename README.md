@@ -27,6 +27,10 @@ Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy
 
 Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` trong tab **Online**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
+Người tạo và người vào phòng đều đứng xem trước. Chạm ghế trống rồi chọn **Sẵn sàng** hoặc **Tự động sẵn sàng**. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
+
+Khi mất mạng, giữ nguyên tab để tự nối lại. Máy chủ giữ thời hạn lượt và kiểm tra mã khôi phục riêng của từng thành viên. Khi cập nhật phiên bản, khởi động lại máy chủ WebSocket cùng với giao diện để cả hai dùng chung giao thức.
+
 ## Kiểm thử luật bài và phòng online
 
 `npm test` chạy test luật, mô phỏng các bàn từ 2 người đến giới hạn từng game, kiểm tra phòng WebSocket trên localhost và chạy Playwright nếu được bật. Đặt `ARENA_ROUNDS=100` để chạy 100 ván mô phỏng cho từng tổ hợp game và số người. `npm run test:hands` duyệt các bộ 3 lá, 5 lá và tay Xì Dách 2–5 lá để kiểm tra bộ chấm điểm.

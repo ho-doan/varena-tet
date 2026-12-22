@@ -20,7 +20,15 @@ export function ActionBar({ frame, controls, replay }: {
     return <>
       <span style={{ color: 'var(--ink-secondary)', fontSize: 13.5 }}>{gs.log}</span>
       <button type="button" className="btn-ghost btn-sm" id="btn-show-summary" onClick={showEndModal}>Xem bảng điểm</button>
-      {replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>Ván mới</button>}
+      {replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>{ctx.appState.isOnlineGame ? 'Về phòng' : 'Ván mới'}</button>}
+    </>;
+  }
+
+  if (controls.queueable && selected.length && !(gs.gameId === 'tienlen' && selected.length === 8 &&
+      canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id)))))) {
+    return <>
+      <span className="queued-hint">Tự đánh {selected.length} lá khi đến lượt nếu hợp lệ</span>
+      <button type="button" id="btn-cancel-queue" className="btn-ghost" onClick={controls.cancelQueue}>Hủy chọn</button>
     </>;
   }
 
@@ -75,7 +83,7 @@ export function ActionBar({ frame, controls, replay }: {
     const card = viewer.hand.find(c => c.id === selected[0]);
     const opening = !trick.length;
     const label = opening ? (gs.cateTricks!.length === 5 ? 'Chưng bài' : 'Mở vòng') : 'Đè bài';
-    if (!isMyTurn) return <span>{gs.cateTricks!.length === 5 && !viewer.tung ? 'Bạn đã chết tùng · ' : ''}Đang chờ {gs.players[gs.currentTurn].name}</span>;
+    if (!isMyTurn) return <span>{controls.queueable ? 'Có thể chọn trước 1 lá để đánh' : 'Bạn đã chết tùng'} · Đang chờ {gs.players[gs.currentTurn].name}</span>;
     return <>
       <button type="button" id="btn-cate-play" className="btn-gold" disabled={!card || !canPlayCate(trick, card)}
         onClick={() => dispatch({ type: 'play', cardIds: selected })}>{label}</button>

@@ -29,6 +29,7 @@ export interface Player {
 }
 
 export interface Seat extends Player {
+  queuedCardIds?: string[];
   hand: TableCard[];
   seat: number;
   handCount?: number;
@@ -74,6 +75,7 @@ export interface PlayerResult {
 
 // Common fields consumed by the table for both local and server-projected games.
 export interface TableState {
+  turnEndsAt?: number;
   gameId: GameId;
   players: Seat[];
   phase: 'playing' | 'betting' | 'arranging' | 'reveal' | 'declaring' | 'catching' | 'gameover';

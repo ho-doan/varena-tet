@@ -17,7 +17,7 @@ const viewport = { width: 1440, height: 960 };
 const names = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Nam'];
 
 interface Snapshot {
-  room: { code: string; players: { id: string }[] };
+  room: { code: string; players: { id: string; position: number | null; ready: boolean; autoReady: boolean }[] };
   gameState: OnlineState | null;
 }
 
@@ -65,6 +65,15 @@ async function update(clients: Client[], click: () => Promise<void>) {
   return states;
 }
 
+async function seatPlayers(clients: Client[]) {
+  for (const [i, client] of clients.entries()) {
+    assert.equal(client.state!.room.players[i].position, null);
+    await update(clients, () => client.page.locator(`[data-position="${i}"]`).click());
+    await update(clients, () => client.page.locator('#auto-ready').click());
+    await client.page.locator('#auto-ready:checked').waitFor();
+  }
+}
+
 async function runRoom(browser: Browser, url: string, id: GameId, count: number) {
   const tag = `${id}-${count}`;
   const clients: Client[] = [];
@@ -87,14 +96,16 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       await update(clients.slice(0, i + 1), () => guest.locator('#form-join-room button').click());
       assert.equal(await guest.locator('#btn-start-online').count(), 0);
     }
+    await seatPlayers(clients);
     if (count === 4 && GAME_META[id].maxPlayers === 4) {
       const extra = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
       try {
         await extra.connect(url, 4);
         await extra.page.locator('#ws-join-code').fill(initial.room.code);
         await extra.page.locator('#form-join-room button').click();
-        await extra.page.getByText('Phòng đã đầy.', { exact: true }).waitFor();
-        assert.deepEqual(extra.errors, ['Phòng đã đầy.']);
+        await extra.page.getByText(/Bàn đã đủ ghế/).waitFor();
+        assert.deepEqual(extra.errors, []);
+        await update(clients, () => extra.page.locator('#btn-leave-room').click());
       } finally {
         await extra.page.context().close();
       }
@@ -155,8 +166,10 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.deepEqual(errors, []);
     }
     await host.screenshot({ path: `${output}/${tag}-result.png` });
-    assert.equal(await clients[1].page.locator('#modal-play-again').count(), 0);
-    const replay = await update(clients, () => host.locator('#modal-play-again').click());
+    await Promise.all(clients.map(c => c.page.locator('#modal-play-again').click()));
+    assert.equal(await clients[1].page.locator('#btn-start-online').count(), 0);
+    assert.ok(await host.locator('#auto-ready').isChecked());
+    const replay = await update(clients, () => host.locator('#btn-start-online').click());
     checkViews(replay, count);
     if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
     if (id === 'sam') {
@@ -205,6 +218,147 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Spectator host deals to ready seats in position order and can kick and readmit after a hand', async t => {
+    const clients = await Promise.all([0, 1, 2].map(async i => new Client(await browser.newPage({
+      viewport: i === 0 ? { width: 375, height: 800 } : viewport, reducedMotion: 'no-preference',
+    }))));
+    t.after(() => Promise.all(clients.map(c => c.page.close())));
+    const [host, b, c] = clients;
+    await Promise.all(clients.map((client, i) => client.connect(url, i)));
+    await host.page.locator('#ws-game').selectOption('cao');
+    const [created] = await update([host], () => host.page.locator('#form-create-room button').click());
+    for (const [i, client] of [b, c].entries()) {
+      await client.page.locator('#ws-join-code').fill(created.room.code);
+      await update(clients.slice(0, i + 2), () => client.page.locator('#form-join-room button').click());
+    }
+    for (const [i, client] of [c, host, b].entries()) {
+      await update(clients, () => client.page.locator(`[data-position="${i}"]`).click());
+    }
+    await update(clients, () => b.page.locator('#auto-ready').click());
+    assert.ok(await host.page.locator('#btn-start-online').isDisabled());
+    await update(clients, () => c.page.locator('#auto-ready').click());
+    await update(clients, () => c.page.locator('#btn-stand-up').click());
+    assert.ok(await host.page.locator('#btn-start-online').isDisabled());
+    await update(clients, () => c.page.locator('[data-position="0"]').click());
+    assert.equal(await c.page.locator('#auto-ready').isChecked(), false);
+    await update(clients, () => c.page.locator('#btn-ready').click());
+    await host.page.screenshot({ path: output + '/room-seats.png', fullPage: true });
+    const [start] = await update(clients, () => host.page.locator('#btn-start-online').click());
+    assert.deepEqual(start.gameState!.players.map(p => p.id), [start.room.players[2].id, start.room.players[1].id]);
+    assert.ok(start.gameState!.players.every(p => p.hand.every(card => 'hidden' in card)));
+    await host.page.locator('#watch-table').waitFor();
+    assert.equal(await host.page.locator('.seat-kick, #player-cards-stage').count(), 0);
+    await host.page.screenshot({ path: output + '/room-watch.png', fullPage: true });
+    for (const client of [b, c]) await update(clients, () => client.page.locator('#btn-cao-reveal').click());
+    await host.page.locator('.waiting-results').waitFor();
+    assert.ok(await host.page.locator('#btn-start-online').isDisabled());
+    await update([host, c], () => host.page.getByRole('button', { name: 'Đuổi Bình' }).click());
+    await b.page.locator('#ws-join-code').fill(created.room.code);
+    const [again] = await update(clients, () => b.page.locator('#form-join-room button').click());
+    const returned = again.room.players.at(-1)!;
+    assert.equal(returned.position, null);
+    assert.equal(returned.ready || returned.autoReady, false);
+    await b.page.getByText(/Bạn đang đứng xem/).waitFor();
+    assert.deepEqual(clients.flatMap(client => client.errors), []);
+  });
+  await t.test('Timed Phỏm: reconnect to the same private seat, then draw and discard once on expiry', async t => {
+    const host = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
+    const guest = new Client(await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' }));
+    t.after(() => Promise.all([host.page.close(), guest.page.close()]));
+    await guest.page.addInitScript(() => {
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          window.addEventListener('test-drop-connection', () => this.close(), { once: true });
+        }
+      };
+    });
+    await Promise.all([host.connect(url, 0), guest.connect(url, 1)]);
+    await host.page.locator('#ws-game').selectOption('phom');
+    const [created] = await update([host], () => host.page.locator('#form-create-room button').click());
+    await guest.page.locator('#ws-join-code').fill(created.room.code);
+    const clients = [host, guest];
+    await update(clients, () => guest.page.locator('#form-join-room button').click());
+    await seatPlayers(clients);
+    const [, start] = await update(clients, () => host.page.locator('#btn-start-online').click());
+    const original = start.gameState!;
+    await guest.page.locator('#turn-clock').waitFor();
+    assert.equal(await guest.page.locator('#player-cards-stage button[data-card-id]').count(), 0);
+    await guest.page.evaluate(() => window.dispatchEvent(new Event('test-drop-connection')));
+    await host.page.locator('.seat-box .player-presence[data-online="false"]').waitFor();
+    await host.page.screenshot({ path: output + '/phom-afk.png' });
+    await guest.page.getByText(/Đang giữ ghế/).waitFor();
+    await guest.page.locator('#player-cards-stage[inert]').waitFor();
+    await guest.page.locator('.player-info-strip .player-presence[data-online="true"]').waitFor({ timeout: 9000 });
+    await host.page.locator('.seat-box .player-presence[data-online="true"]').waitFor();
+    assert.deepEqual(guest.state!.gameState!.players[1].hand, original.players[1].hand);
+    assert.equal(guest.state!.gameState!.turnEndsAt, original.turnEndsAt);
+    await guest.page.locator('#player-cards-stage:not([inert])').waitFor();
+    await host.page.locator('#player-cards-stage [data-card-id]').first().click();
+    const [next] = await update(clients, () => host.page.locator('#btn-phom-discard').click());
+    assert.equal(next.gameState!.currentTurn, 1);
+    await guest.page.screenshot({ path: output + '/phom-reconnected.png' });
+    await host.page.locator('.seat-box .player-presence[data-online="false"]').waitFor({ timeout: 18000 });
+    const after = host.state!.gameState!;
+    assert.equal(after.stockCount, original.stockCount - 1);
+    assert.equal(after.players[1].discards?.length, 1);
+    assert.equal(after.players[1].hand.length, 9);
+    assert.equal(after.currentTurn, 0);
+    assert.match(after.log, /hết giờ/);
+    assert.ok(after.turnEndsAt! - next.gameState!.turnEndsAt! >= 15000);
+    assert.deepEqual([...host.errors, ...guest.errors], []);
+  });
+  await t.test('Local two-player countdown expires inside the privacy veil without revealing a hand', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    await page.clock.install();
+    await page.goto(url);
+    await page.getByRole('button', { name: '2 người', exact: true }).click();
+    await page.locator('[data-launch-game="tala"]').click();
+    await page.locator('#btn-unlock-veil').waitFor();
+    await page.clock.fastForward(16000);
+    await page.locator('#privacy-veil').getByText(/Người chơi 2/).waitFor();
+    assert.equal(await page.locator('#player-cards-stage').count(), 0);
+    await page.locator('#btn-unlock-veil').click();
+    await page.locator('#btn-phom-draw').click();
+    await page.clock.fastForward(16000);
+    await page.locator('#privacy-veil').getByText(/Người chơi 1/).waitFor();
+    await page.locator('#btn-unlock-veil').click();
+    assert.equal(await page.locator('#phom-stock-label').innerText(), 'Nọc (32 lá)');
+  });
+  await t.test('Off-turn selection is private, cancellable and executes once on a valid lead', async t => {
+    const clients = await Promise.all([0, 1].map(async () => new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }))));
+    t.after(() => Promise.all(clients.map(c => c.page.close())));
+    const [host, guest] = clients;
+    await Promise.all(clients.map((client, i) => client.connect(url, i)));
+    await host.page.locator('#ws-game').selectOption('sam');
+    const [created] = await update([host], () => host.page.locator('#form-create-room button').click());
+    await guest.page.locator('#ws-join-code').fill(created.room.code);
+    await update(clients, () => guest.page.locator('#form-join-room button').click());
+    await update(clients, () => host.page.getByRole('checkbox', { name: 'Sâm Lốc · Tới trắng' }).click());
+    await seatPlayers(clients);
+    let [snap] = await update(clients, () => host.page.locator('#btn-start-online').click());
+    for (let i = 0; i < 2; i++) {
+      [snap] = await update(clients, () => clients[snap.gameState!.currentTurn].page.locator('#btn-sam-skip').click());
+    }
+    const first = snap.gameState!.currentTurn;
+    const leader = clients[first];
+    const follower = clients[1 - first];
+    const card = follower.page.locator('#player-cards-stage [data-card-id]').last();
+    const id = await card.getAttribute('data-card-id');
+    await update([follower], () => card.click());
+    assert.deepEqual(follower.state!.gameState!.players[1 - first].queuedCardIds, [id]);
+    assert.equal(leader.state!.gameState!.players[1 - first].queuedCardIds, undefined);
+    await follower.page.screenshot({ path: output + '/sam-queued.png' });
+    await update([follower], () => follower.page.locator('#btn-cancel-queue').click());
+    assert.equal(follower.state!.gameState!.players[1 - first].queuedCardIds, undefined);
+    await update([follower], () => card.click());
+    await leader.page.locator('#player-cards-stage [data-card-id]').first().click();
+    const [result] = await update(clients, () => leader.page.locator('#btn-tl-play').click());
+    assert.equal(result.gameState!.currentTurn, first);
+    assert.equal(result.gameState!.lastCombo?.cards[0].id, id);
+    assert.ok(result.gameState!.players.every(p => p.hand.length === 9));
+  });
   await t.test('Sâm Lốc settings persist, two players can declare, sort, use hints and catch', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
@@ -313,6 +467,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await settings.getByLabel('Bắt thúi heo').check();
     await update([host, guest], () => settings.getByRole('button', { name: 'Lưu luật' }).click());
     await guest.page.getByRole('button', { name: 'Đóng' }).click();
+    await seatPlayers([host, guest]);
     const snapshots = await update([host, guest], () => page.locator('#btn-start-online').click());
     for (const { gameState } of snapshots) {
       assert.equal(gameState?.tienLenRules?.threeSpades, true);

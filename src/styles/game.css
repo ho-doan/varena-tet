@@ -592,6 +592,41 @@ button:disabled {
   border: 1px solid var(--border-subtle);
 }
 
+.turn-clock, .player-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.turn-clock {
+  color: var(--ink-secondary);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 50px;
+}
+
+.turn-clock.mine { color: var(--brass-bright); }
+.turn-clock.urgent { color: #ff978a; }
+.player-presence { font-size: 11px; color: #ffb78c; }
+.player-presence[data-online='true'] { color: #77e4b0; }
+.player-presence::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.queued-hint { font-size: 13px; text-align: center; }
+@media (max-width: 550px) {
+  .turn-clock { font-size: 12px; min-width: 42px; }
+  .turn-clock svg { width: 15px; }
+  .player-presence { font-size: 10px; }
+  .queued-hint { max-width: 55%; }
+}
+
 .hud-mobile-only {
   display: none;
 }
@@ -2853,8 +2888,97 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 .room-waiting-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
   gap: 20px;
+}
+
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.seat-actions, .room-member, .seat-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.seat-actions {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.seat-actions h3 { margin: 0; }
+.seat-actions label { cursor: pointer; padding-block: 6px; }
+.seat-actions input { vertical-align: middle; accent-color: var(--emerald-win); }
+.room-member, .seat-open {
+  justify-content: space-between;
+  background: rgba(58, 9, 13, .72);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+.room-member[data-mine=true] { border-color: var(--brass); }
+.room-member[data-active=true] { border-color: var(--emerald-win); }
+.seat-grid > * { min-height: 105px; }
+.seat-open {
+  justify-content: center;
+  background: rgba(40, 6, 9, .32);
+  border: 1px dashed rgba(243, 203, 130, .5);
+  color: var(--brass-bright);
+  cursor: pointer;
+}
+.seat-open:hover, .seat-open:focus-visible {
+  background: rgba(243, 203, 130, .09);
+  border-color: var(--brass-bright);
+}
+.seat-open span { font-size: 22px; }
+.member-details { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; color: var(--ink-secondary); }
+.member-details strong { color: var(--ink-primary); font-size: 15px; }
+.seat-number {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 7px;
+  border-radius: 50%;
+  color: var(--brass-bright);
+  background: rgba(234, 185, 100, .14);
+  font-size: 12px;
+}
+.seat-ready[data-ready=true] { color: var(--emerald-win); }
+.seat-kick {
+  flex: none;
+  cursor: pointer;
+  color: #ffc9b9;
+  background: rgba(154, 48, 42, .3);
+  border: 1px solid rgba(255, 172, 146, .35);
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 9px 10px;
+}
+.seat-kick:hover { background: rgba(154, 48, 42, .7); }
+.room-watchers { display: grid; gap: 8px; margin-top: 20px; }
+.watch-table {
+  background: radial-gradient(ellipse, #145744, #0b342b);
+  border: 1px solid var(--brass);
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+  padding: 10px;
+  overflow: hidden;
+}
+.watch-table .center-arena { position: relative; inset: auto; transform: none; width: 100%; }
+.watch-table .center-banner { white-space: normal; text-align: center; }
+.waiting-results { margin-bottom: 16px; font-size: 14px; line-height: 1.7; }
+@media (max-width: 560px) {
+  .room-waiting-grid > .panel { padding: 16px; }
+  .seat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .seat-grid > * { min-height: 86px; padding: 9px; gap: 6px; }
+  .seat-grid .room-member { align-items: stretch; flex-direction: column; }
+  .seat-grid .member-details { font-size: 12px; }
+  .seat-grid .member-details strong { font-size: 14px; }
+  .seat-grid .seat-kick { padding: 6px; }
+  .seat-open { font-size: 13px; }
 }
 
 .chat-box {

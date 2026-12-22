@@ -30,12 +30,13 @@ export interface RoomSummary extends RoomInfo {
 }
 
 export interface Room extends RoomInfo {
+  deal: number;
   phomFish: boolean;
   phomProgressive: boolean;
   samInstantWin: boolean;
   tienLenRules: TienLenRules;
   hostId: string;
-  players: (Player & { ready: boolean; connected: boolean })[];
+  players: (Player & { position: number | null; ready: boolean; autoReady: boolean; connected: boolean })[];
   chat: { id: string; sender: string; text: string; ts: number }[];
 }
 
@@ -56,8 +57,9 @@ type ServerMessage =
   | WelcomeMessage
   | ReactionMessage
   | { type: 'room:list'; rooms: RoomSummary[] }
-  | { type: 'room:state'; room: Room; gameState: OnlineState | null }
-  | { type: 'room:left' | 'pong' }
+  | { type: 'room:state'; room: Room; gameState: OnlineState | null; resumeKey: string; serverTime: number }
+  | { type: 'room:left'; playerId?: string; kicked?: boolean }
+  | { type: 'pong' }
   | { type: 'sfx'; sound: string }
   | { type: 'error'; error: string };
 
@@ -78,6 +80,9 @@ export class RealtimeClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private manualClose = false;
+  private resume: { code: string; playerId: string; resumeKey: string; url: string } | null = null;
+  private turnEndsAt?: number;
+  clockOffset = 0;
   playerId: string | null = null;
   status = ConnectionStatus.Disconnected;
   rooms: RoomSummary[] = [];
@@ -138,12 +143,20 @@ export class RealtimeClient {
 
     socket.onopen = () => {
       if (this.ws !== socket) return;
-      this.setStatus(ConnectionStatus.Connected);
+      let lastReply = Date.now();
+      socket.addEventListener('message', () => { lastReply = Date.now(); });
       this.pingTimer = setInterval(() => {
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(JSON.stringify({ type: 'ping' }));
+        if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
+        if (Date.now() - lastReply >= 9_000) {
+          this.clearTimers();
+          this.ws = null;
+          socket.close();
+          this.setStatus(ConnectionStatus.Disconnected);
+          this.scheduleReconnect();
+        } else {
+          socket.send(JSON.stringify({ type: 'ping' }));
         }
-      }, 20000);
+      }, 3000);
     };
 
     socket.onmessage = (ev) => {
@@ -156,8 +169,16 @@ export class RealtimeClient {
       }
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'welcome') {
-        this.playerId = msg.playerId;
         this.rooms = msg.rooms || [];
+        if (this.resume?.url === socket.url) {
+          const { code, playerId, resumeKey } = this.resume;
+          this.playerId = playerId;
+          this.send({ type: 'room:resume', code, playerId, resumeKey });
+          return;
+        }
+        this.resume = null;
+        this.playerId = msg.playerId;
+        this.setStatus(ConnectionStatus.Connected);
         this.handlers.onWelcome?.(msg);
         return;
       }
@@ -167,11 +188,22 @@ export class RealtimeClient {
         return;
       }
       if (msg.type === 'room:state') {
+        if (this.playerId && msg.resumeKey) {
+          this.resume = { playerId: this.playerId, code: msg.room.code, resumeKey: msg.resumeKey, url: socket.url };
+        }
+        this.turnEndsAt = msg.gameState?.turnEndsAt;
+        this.clockOffset = msg.serverTime ? msg.serverTime - Date.now() : 0;
+        if (this.status !== ConnectionStatus.Connected) this.setStatus(ConnectionStatus.Connected);
         this.handlers.onRoomState?.(msg.room, msg.gameState);
         return;
       }
       if (msg.type === 'room:left') {
+        if (msg.playerId) this.playerId = msg.playerId;
+        this.resume = null;
+        this.turnEndsAt = undefined;
+        if (this.status !== ConnectionStatus.Connected) this.setStatus(ConnectionStatus.Connected);
         this.handlers.onRoomLeft?.();
+        if (msg.kicked) this.handlers.onError?.('Bạn đã bị chủ bàn đưa ra sảnh. Bạn có thể vào lại để xem.');
         return;
       }
       if (msg.type === 'room:reaction') {
@@ -260,7 +292,24 @@ export class RealtimeClient {
   }
 
   leaveRoom() {
+    this.resume = null;
+    if (this.status !== ConnectionStatus.Connected) {
+      this.handlers.onRoomLeft?.();
+      return true;
+    }
     return this.send({ type: 'room:leave' });
+  }
+
+  chooseSeat(position: number | null) {
+    return this.send({ type: 'room:seat', position });
+  }
+
+  setReady(ready: boolean, autoReady: boolean) {
+    return this.send({ type: 'room:ready', ready, autoReady });
+  }
+
+  kick(playerId: string) {
+    return this.send({ type: 'room:kick', playerId });
   }
 
   addBot() {
@@ -280,7 +329,11 @@ export class RealtimeClient {
   }
 
   sendAction(action: PlayerAction) {
-    return this.send({ type: 'game:action', action });
+    return this.send({ type: 'game:action', action, turnEndsAt: this.turnEndsAt });
+  }
+
+  queueCards(cardIds: string[]) {
+    return this.send({ type: 'game:queue', cardIds, turnEndsAt: this.turnEndsAt });
   }
 
   sendChat(text: string) {

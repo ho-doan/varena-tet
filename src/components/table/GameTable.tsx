@@ -13,6 +13,26 @@ import { ViewerHand } from './ViewerHand';
 import { EmoteDock, SeatMenu, type Menu } from './Reactions';
 import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
+import { ConnectionStatus } from '../../game/network';
+import { TURN_MS } from '../../game/turns';
+
+export function TurnClock({ deadline, mine }: { deadline: number; mine: boolean }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+  const seconds = Math.max(0, Math.ceil(Math.min(TURN_MS, deadline - now) / 1000));
+  return <span role="timer" id="turn-clock" className={`turn-clock${mine ? ' mine' : ''}${seconds <= 5 ? ' urgent' : ''}`}
+    aria-label={`Lượt còn ${seconds} giây`}>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" opacity=".22" />
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" pathLength="15"
+        strokeDasharray={`${seconds} 15`} transform="rotate(-90 12 12)" />
+    </svg>{seconds}s
+  </span>;
+}
 
 interface GameTableProps {
   frame: TableFrame;
@@ -32,14 +52,16 @@ function TableLayout({ frame, muted }: GameTableProps) {
   const { game, viewer, ctx } = frame;
   const { appState, realtime } = ctx;
   const room = appState.isOnlineGame ? appState.currentRoom : null;
+  const disconnected = !!room && realtime.status !== ConnectionStatus.Connected;
+  const present = (id: string) => room?.players.find(p => p.id === id)?.connected;
   const name = GAME_META[game.gameId].name;
   const mode = room ? `Phòng ${room.code}` : appState.mode === PlayMode.LocalPair ? '2 người cùng máy' : 'Đấu Bot thông minh';
-  const controls = useHandControls(frame);
+  const controls = useHandControls(frame, disconnected);
   const [menu, setMenu] = useState<Menu>(null);
   const opponents = mapOpponentSeats(game.players, viewer.seat, game.gameId === 'tala');
   const last = room?.chat?.at(-1);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
-  const replay = !room || (room.hostId === realtime.playerId && game.phase === 'gameover') ? ctx.replay : undefined;
+  const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
 
   useEffect(() => {
     if (!menu) return;
@@ -64,6 +86,8 @@ function TableLayout({ frame, muted }: GameTableProps) {
           <span className="hud-title">{name}</span>
           <span className="hud-meta" id="hud-meta-text">{mode} · Cược {formatChips(game.betAmount)} chip</span>
         </div>
+        {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
+          deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
           <button type="button" className="icon-btn hud-mobile-only" id="btn-hud-mute" onClick={ctx.toggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
@@ -78,7 +102,7 @@ function TableLayout({ frame, muted }: GameTableProps) {
               <span className="lbl-short">{appState.xidachAsDealer ? 'Làm Con' : 'Làm Cái'}</span>
             </button>
           )}
-          {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>Ván mới</button>}
+          {replay && <button type="button" className="btn-gold btn-sm" id="btn-redeal" onClick={replay}>{room ? 'Về phòng' : 'Ván mới'}</button>}
         </div>
       </div>
       <section className={`felt-table${shaking ? ' is-shaking' : ''}${menu?.type === 'target' ? ' is-picking-target' : ''}`} id="felt-table"
@@ -98,7 +122,8 @@ function TableLayout({ frame, muted }: GameTableProps) {
         </div>}
         <div className="table-seats-layer" id="table-seats-layer">
           {opponents.map(({ player, anchor }) => (
-            <PlayerSeat key={player.id} player={player} anchor={anchor} game={game} onPick={(seat, element) => {
+            <PlayerSeat key={player.id} player={player} anchor={anchor} game={game}
+              connected={player.isBot ? undefined : present(player.id)} onPick={(seat, element) => {
               if (menu?.type === 'target') send(menu.item, seat.id);
               else setMenu({ type: 'seat', seat, rect: element.getBoundingClientRect() });
             }} />
@@ -110,6 +135,9 @@ function TableLayout({ frame, muted }: GameTableProps) {
         {!locked && <>
           <CenterArena game={game} viewer={viewer} dispatch={ctx.dispatchPlayerAction} />
           <ViewerHand frame={frame} controls={controls}>
+            {room && <span className="player-presence" data-online={!disconnected && present(viewer.id)}>
+              {disconnected ? 'Đang kết nối lại…' : present(viewer.id) ? 'Online' : 'AFK'}
+            </span>}
             <EmoteDock open={menu?.type === 'dock'} onToggle={() => setMenu(menu ? null : { type: 'dock' })}
               onEmote={send} onPick={id => {
                 if (opponents.length === 1) send(id, opponents[0].player.id);
@@ -119,7 +147,8 @@ function TableLayout({ frame, muted }: GameTableProps) {
         </>}
       </section>
       <div className="action-bar" id="table-action-bar">
-        {!locked && <ActionBar frame={frame} controls={controls} replay={replay} />}
+        {disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
+          : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />}
       </div>
       {room && <form className="mini-chat-strip" id="table-chat-form" onSubmit={e => {
         e.preventDefault();

@@ -32,10 +32,36 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê và Sâm Lốc mô tả các 
 - Sảnh chơi với 1–5 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
 - Chơi cùng máy, mỗi người có 2.000 chip khi bắt đầu ván và kết quả không đổi hồ sơ. Chơi với bot, người chơi dùng số dư hồ sơ, bot có 2.000. Trong phòng online, mỗi ghế mới có 2.000 và giữ số dư qua các ván đã kết thúc trong phòng.
 - Trước ván, nếu số dư dưới 2B thì game đặt lại thành 2.000. Khi ghi kết quả vào hồ sơ, số dư thấp nhất là 0. Một số trò vẫn trừ đủ tiền phạt trên bàn dù người thua không đủ chip. Ví dụ Mậu Binh lủng trước một đối thủ với B = 500 phải trả 3.000 chip.
-- Chủ phòng online bắt đầu ván, đổi trò, thêm hoặc bỏ bot khi bàn đang chờ. Nếu một người rời hoặc mất kết nối giữa ván, máy chủ hủy ván và giữ số dư phòng đã chốt trước đó. Nếu chủ phòng rời, người thật đầu tiên còn lại tiếp quản.
+- Chủ phòng online bắt đầu ván, đổi trò, thêm hoặc bỏ bot khi bàn đang chờ. Nếu chủ phòng rời, người thật đầu tiên còn lại tiếp quản.
 - Khi đang chơi online, bài trên tay đối thủ được che, trừ lá ngửa Xì Tố và lá Cào đã lật. Hết ván, máy chủ gửi toàn bộ bài, kể cả bài của người đã úp bỏ.
 
 Nguồn chung gồm [bộ bài](src/game/cards.ts), [giới hạn bàn](src/game/engines/meta.ts), [trạng thái gửi cho người chơi](src/game/engines.ts), [ván cục bộ](src/game/app.ts), [hồ sơ](src/state/arenaStore.ts) và [phòng online](server.ts).
+
+### Ghế và chia bài online
+
+- Người tạo và người vào phòng đều **đứng xem** lúc đầu. Có thể vào xem khi đang chơi hoặc đã kín ghế. Chạm ghế trống để ngồi. **Đứng lên** hoặc đổi ghế sẽ xóa cả hai lựa chọn sẵn sàng.
+- **Sẵn sàng** có hiệu lực cho một lần chia. **Tự động sẵn sàng** áp dụng từ ván tới và giữ qua các ván sau. Bỏ dấu chọn tự động vẫn giữ lần sẵn sàng hiện tại. **Hủy sẵn sàng** tắt cả hai. Bot luôn sẵn sàng.
+- Khi có ít nhất hai ghế online sẵn sàng, chủ bàn bấm **Bắt đầu**. Chủ bàn có thể đứng xem. Chỉ các ghế đủ điều kiện nhận bài, theo thứ tự ghế. Ghế chưa sẵn sàng vẫn được giữ chỗ, chỉ thấy bài công khai và không chịu tiền cược. Người ngồi giữa ván có thể sẵn sàng cho ván kế.
+- Khi chưa chia hoặc đã hết ván, chủ bàn có thể đuổi bất kỳ thành viên nào khác. Người bị đuổi về sảnh và được vào lại ngay, bắt đầu ở trạng thái đứng xem.
+- Người xem rời phòng không ảnh hưởng đến ván. Nếu người đang có bài chủ động rời, ván bị hủy và phòng giữ số dư đã chốt trước đó. Mất mạng tạm thời vẫn giữ bài và đồng hồ. Cùng tab sẽ tự kết nối lại. Máy chủ dọn ghế mất kết nối từ 90 giây khi bàn chờ hoặc hết ván và dọn cả phòng nếu tất cả người thật đều mất kết nối từ 90 giây.
+
+### Đồng hồ và chọn trước
+
+Mỗi lượt có **15 giây**, kể cả các thao tác liên tiếp trong lượt. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
+
+Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt. Người khác không thấy lựa chọn này. Có thể đổi hoặc **Hủy chọn** khi đang chờ. Đến lượt, game tự đánh nếu còn hợp lệ. Nếu không, lựa chọn bị xóa và người chơi có đủ 15 giây để đi bài. Phỏm và Tá Lả không cho chọn trước.
+
+| Trò | Khi hết giờ |
+| --- | --- |
+| Tiến Lên, Sâm Lốc | Bỏ lượt nếu có thể. Khi phải mở lượt, đánh ngẫu nhiên một lá hợp lệ, ưu tiên lá bắt buộc. Bỏ qua khai hoặc bắt heo và báo Sâm. |
+| Phỏm, Tá Lả | Bốc từ nọc nếu còn phải bốc, rồi đánh ngẫu nhiên một lá hợp lệ. Đã bốc hoặc ăn thì chỉ đánh. Giữ các lá ăn và phỏm bắt buộc. Nếu đang gửi bài thì kết thúc gửi. |
+| Cát Tê | Úp một lá ngẫu nhiên khi có thể, đánh ngửa một lá nếu phải mở vòng. |
+| Liêng, Xì Tố | Bỏ bài. |
+| Xì Dách | Rút đến khi được phép dằn rồi dằn. |
+| Mậu Binh | Báo binh theo cách xếp hiện tại, tự xếp lại nếu lủng. |
+| Bài Cào | Lật hết bài còn úp. |
+
+Mậu Binh và Bài Cào dùng chung đồng hồ cho các ghế chơi đồng thời. Nếu chơi hai người cùng máy, mỗi người có 15 giây riêng. Xem [mã xử lý lượt](src/game/turns.ts).
 
 <a id="tienlen"></a>
 ## 1. Tiến Lên miền Nam

@@ -5,7 +5,7 @@ import { ConnectionStatus, type RealtimeClient, type Room, type RoomSummary } fr
 export interface RoundSummary {
   game: TableState;
   online: boolean;
-  onReplay?: () => void;
+  onReplay: () => void;
   onClose: () => void;
 }
 
@@ -31,6 +31,7 @@ interface TableContext extends OnlineSession {
   toggleMute(): void;
   getViewerPlayer(): Viewer | null;
   dispatchPlayerAction(action: PlayerAction): void;
+  preselect(cardIds: string[]): void;
   showEndModal(): void;
   sendReaction(reactionId: string, targetId?: string | null): void;
 }
@@ -60,4 +61,5 @@ export class TableSession {
   wsEffectiveUrl = '';
   rooms: RoomSummary[] = [];
   currentRoom: Room | null = null;
+  watching: OnlineState | null = null;
 }

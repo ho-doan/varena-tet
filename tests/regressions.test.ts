@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDeck } from '../src/game/cards.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
+import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import {
   GAME_LIST, applyAction, canCoverPhomEaten, createGameState, findBestPhomPartition,
   sanitizeStateForPlayer, validateBinhArrangement,
@@ -22,6 +23,137 @@ test('Every engine enforces its advertised seat limits before dealing', () => {
     for (const n of [game.minPlayers - 1, game.maxPlayers + 1]) {
       assert.throws(() => createGameState(game.id, players(n)), RangeError, game.id);
     }
+  }
+});
+
+test('A passive table finishes in every game, with one fixed 15-second deadline per turn', t => {
+  let seed = 95;
+  t.mock.method(Math, 'random', () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  for (const meta of GAME_LIST) {
+    const game = createGameState(meta.id, players(meta.maxPlayers), {
+      samInstantWin: false, tienLenRules: { allowInstantWin: false, declarePigs: true, catchPigs: true },
+    });
+    startTurn(game, 100);
+    assert.equal(game.turnEndsAt, 15100, meta.id);
+    let steps = 0;
+    while (game.phase !== 'gameover') {
+      assert.ok(++steps <= 350, meta.id);
+      const deadline: number = game.turnEndsAt!;
+      assert.deepEqual(expireTurn(game, undefined, deadline - 1), []);
+      assert.ok(expireTurn(game, undefined, deadline).length > 0, meta.id);
+      if (game.turnEndsAt) assert.equal(game.turnEndsAt, deadline + 15000, meta.id);
+    }
+    assert.equal(game.turnEndsAt, undefined);
+    assert.equal(game.results?.length, meta.maxPlayers);
+    assert.equal(game.players.reduce((sum, p) => sum + p.delta, 0), 0, meta.id);
+  }
+});
+
+test('Only unfinished seats expire in simultaneous games. Partial actions do not extend the clock', () => {
+  const g = createGameState('cao', players(3));
+  startTurn(g, 0);
+  assert.ok(playTurn(g, '0', { type: 'flip_one', cardIndex: 0 }, 9000).ok);
+  assert.ok(playTurn(g, '1', { type: 'reveal_all' }, 11000).ok);
+  assert.equal(g.turnEndsAt, 15000);
+  assert.deepEqual(expireTurn(g, undefined, 15000), ['0', '2']);
+  assert.equal(g.phase, 'gameover');
+  const binh = createGameState('binh', players(2));
+  startTurn(binh, 0);
+  assert.ok(playTurn(binh, '0', { type: 'swap', i: 0, j: 1 }, 14000).ok);
+  assert.deepEqual(expireTurn(binh, 0, 15000), ['0']);
+  assert.equal(binh.players[1].submitted, false);
+  assert.equal(binh.turnEndsAt, 30000);
+  assert.deepEqual(expireTurn(binh, 1, 30000), ['1']);
+  assert.equal(binh.phase, 'gameover');
+});
+
+test('Phỏm and Tá Lả never queue. Expiry draws once, protects eaten melds and only discards legal cards', t => {
+  for (const id of ['phom', 'tala'] as const) {
+    const g = createGameState(id, players(2));
+    g.players[1].hand = hand('3S 3C 3D 4S 7D 8H 10C 12S 13H');
+    g.players[1].eaten = hand('3S');
+    g.players[0].hand = hand('2S 5C 6C 7S 8C 9H 10H 11S 12C 13S');
+    g.stock = hand('14H 9D 11C');
+    startTurn(g, 0);
+    assert.ok(!queueCards(g, '1', ['4S']));
+    assert.ok(playTurn(g, '0', { type: 'discard', cardId: '2S' }, 1000).ok);
+    assert.equal(g.turnEndsAt, 16000);
+    const partial = structuredClone(g);
+    assert.ok(playTurn(partial, '1', { type: 'draw' }, 15000).ok);
+    assert.equal(partial.turnEndsAt, 16000);
+    const random = t.mock.method(Math, 'random', () => 0);
+    for (const state of [g, partial]) {
+      assert.deepEqual(expireTurn(state, undefined, 16000), ['1']);
+      assert.equal(state.currentTurn, 0);
+      assert.equal(state.stock.length, 2);
+      assert.equal(state.players[1].hand.length, 9);
+      assert.equal(state.players[1].discards[0].id, '4S');
+      assert.ok(canCoverPhomEaten(state.players[1].hand, state.players[1].eaten));
+    }
+    random.mock.restore();
+  }
+});
+
+test('Timed passes, folds, Cát Tê covers and forced Xì Dách draws never require another manual action', () => {
+  for (const id of ['lieng', 'to'] as const) {
+    const g = createGameState(id, players(3));
+    startTurn(g, 0);
+    const actor = g.players[g.currentTurn];
+    expireTurn(g, undefined, 15000);
+    assert.equal(actor.folded, true);
+  }
+  const xi = createGameState('xidach', players(2), { dealerIndex: 1 });
+  xi.players[0].hand = hand('3S 4D');
+  xi.deck = hand('2D 9C');
+  startTurn(xi, 0);
+  expireTurn(xi, undefined, 15000);
+  assert.equal(xi.players[0].hand.length, 3);
+  assert.equal(xi.players[0].stood, true);
+  assert.equal(xi.currentTurn, 1);
+  const cate = createGameState('cate', players(3));
+  cate.phase = 'playing';
+  cate.currentTurn = 0;
+  startTurn(cate, 0);
+  expireTurn(cate, undefined, 15000);
+  expireTurn(cate, undefined, 30000);
+  assert.deepEqual(cate.cateTricks[0].map(p => p.down), [false, true]);
+  const tl = createGameState('tienlen', players(3), { tienLenRules: { allowInstantWin: false } });
+  tl.currentTurn = 0;
+  tl.players[0].hand = hand('3S 7S');
+  tl.mustIncludeCardId = '3S';
+  startTurn(tl, 0);
+  expireTurn(tl, undefined, 15000);
+  assert.equal(tl.lastCombo?.cards[0].id, '3S');
+  expireTurn(tl, undefined, 30000);
+  assert.equal(tl.players[1].passed, true);
+});
+
+test('Queued plays are private, one-shot and checked against the actual lead, including chains', () => {
+  for (const gameId of ['tienlen', 'sam', 'cate'] as const) {
+    const game = createGameState(gameId, players(3), { samInstantWin: false, tienLenRules: { allowInstantWin: false } });
+    game.currentTurn = 0;
+    game.phase = 'playing';
+    game.mustIncludeCardId = null;
+    game.players[0].hand = hand('4C 10C 3S');
+    game.players[1].hand = hand('5C 8C 6S');
+    game.players[2].hand = hand('9C 7C 4D');
+    startTurn(game, 0);
+    assert.ok(!queueCards(game, '0', ['4C']));
+    assert.ok(!queueCards(game, '1', ['9C']));
+    assert.ok(!queueCards(game, '1', ['5C', '5C']));
+    assert.ok(queueCards(game, '1', ['5C']));
+    assert.equal(sanitizeStateForPlayer(game, '0').players[1].queuedCardIds, undefined);
+    assert.deepEqual(sanitizeStateForPlayer(game, '1').players[1].queuedCardIds, ['5C']);
+    const invalid = structuredClone(game);
+    assert.ok(playTurn(invalid, '0', { type: 'play', cardIds: ['10C'] }, 100).ok);
+    assert.equal(invalid.currentTurn, 1);
+    assert.equal(invalid.players[1].queuedCardIds, undefined);
+    assert.equal(invalid.players[1].hand.length, 3);
+    assert.equal(invalid.turnEndsAt, 15100);
+    assert.ok(queueCards(game, '2', ['9C']));
+    assert.ok(playTurn(game, '0', { type: 'play', cardIds: ['4C'] }, 100).ok);
+    assert.ok(game.players.every(p => p.hand.length === 2 && !p.queuedCardIds));
+    assert.equal(game.currentTurn, gameId === 'cate' ? 2 : 0);
   }
 });
 
