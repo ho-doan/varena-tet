@@ -1,6 +1,4 @@
-import type { TableState } from '../gameTypes';
 import { audio } from '../audio.ts';
-import { formatChips } from './utils.ts';
 
 export function playSound(name: string, arg?: boolean | string) {
   switch (name) {
@@ -40,15 +38,4 @@ export function emitEffect(effect: Effect) {
 
 export function toast(text: string, isError = false) {
   emitEffect({ kind: 'toast', text, isError });
-}
-
-export function emitResultEffect(game: Pick<TableState, 'phase' | 'results'>, viewerId: string | undefined) {
-  if (game.phase !== 'gameover') return;
-  const me = game.results?.find(row => row.playerId === viewerId);
-  if (!me) return;
-  if (me.delta > 0) {
-    emitEffect({ kind: 'callout', text: me.handLabel + ' · +' + formatChips(me.delta), tone: 'win', fireworks: true });
-  } else if (/Quắc|Binh lủng/i.test(me.handLabel)) {
-    emitEffect({ kind: 'callout', text: me.handLabel, tone: 'danger', fireworks: false });
-  }
 }

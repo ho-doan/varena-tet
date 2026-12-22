@@ -7,6 +7,7 @@ import { formatChips } from '../../game/components/utils';
 import { mapOpponentSeats } from '../../game/table/seats';
 import type { TableFrame } from '../../game/table/TableSession';
 import { Lantern, TableIcon } from '../icons/TableIcons';
+import { RoundResult } from '../RoundResult';
 import { ActionBar } from './ActionBar';
 import { PlayerSeat } from './PlayerSeat';
 import { CenterArena } from './CenterArena';
@@ -56,10 +57,11 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
   const shaking = useTableShake();
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
-  const phase = frame ? 'playing' : watching ? 'watching' : 'ready';
+  const finished = frame?.game.phase === 'gameover';
+  const phase = finished ? 'finished' : frame ? 'playing' : watching ? 'watching' : 'ready';
   return <div className="table-shell flex h-full min-h-0 flex-col gap-2" data-table-phase={phase}>
     <div className="table-hud shrink-0" ref={setHeader}>{!frame && hud}</div>
-    <section className={`felt-table min-h-0 flex-1 ${!frame ? 'gap-0! px-2! py-1.5!' : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!' : 'pt-[clamp(6.25rem,14dvh,8.25rem)]'} ${shaking ? 'is-shaking' : ''}`} id="felt-table"
+    <section className={`felt-table min-h-0 flex-1 ${!frame || finished ? 'gap-0! px-2! py-1.5!' : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!' : 'pt-[clamp(6.25rem,14dvh,8.25rem)]'} ${shaking ? 'is-shaking' : ''}`} id="felt-table"
       data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
       <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
       <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
@@ -90,6 +92,9 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
   const controls = useHandControls(frame, disconnected);
   const [menu, setMenu] = useState<Menu>(null);
   const opponents = mapOpponentSeats(game.players, viewer.seat);
+  const finished = game.phase === 'gameover';
+  const [details, setDetails] = useState(false);
+  useEffect(() => { if (finished) setMenu(null); }, [finished]);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
   const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
 
@@ -120,7 +125,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
           {game.phase === 'gameover' && <button type="button" className="icon-btn" id="btn-show-summary"
-            aria-label="Kết quả" title="Kết quả" onClick={ctx.showEndModal}><TableIcon name="results" /></button>}
+            aria-label="Kết quả" title={details ? 'Xem bài trên bàn' : 'Chi tiết kết quả'} aria-pressed={details} onClick={() => setDetails(!details)}><TableIcon name="results" /></button>}
           {chat}
           <button type="button" className="icon-btn" id="btn-hud-mute" onClick={ctx.toggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
@@ -139,39 +144,45 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
             title="Ván mới" aria-label="Ván mới" onClick={replay}><TableIcon name="replay" /></button>}
         </div>
       </>, header)}
-        {locked && <div className="privacy-veil" id="privacy-veil">
-          <h3 id="veil-title">Đến lượt {viewer.name}</h3>
-          <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
-          <button type="button" className="btn-gold" id="btn-unlock-veil" onClick={ctx.unlock}>Tôi sẵn sàng — Xem bài</button>
-        </div>}
-        <div className={`table-seats-layer ${game.gameId === 'poker' ? 'inset-x-2! top-1! bottom-[min(10rem,17dvh)]! portrait:bottom-[min(11rem,20dvh)]!' : ''}`} id="table-seats-layer">
-          {opponents.map(({ player, anchor }, index) => (
-            <PlayerSeat key={player.id} player={player} anchor={anchor} offset={index + 1} game={game}
-              connected={player.isBot ? undefined : present(player.id)} onPick={(seat, element) => {
-              if (menu?.type === 'target') send(menu.item, seat.id);
-              else setMenu({ type: 'seat', seat, rect: element.getBoundingClientRect() });
-            }} />
-          ))}
-        </div>
-        {menu?.type === 'target' && <div className="reaction-pick-tip" id="reaction-pick-tip">
-          Chọn đối thủ để {REACTION_MAP[menu.item].label.toLowerCase()} (chạm nền để hủy)
-        </div>}
-        {!locked && <>
-          <CenterArena game={game} viewer={viewer} dispatch={ctx.dispatchPlayerAction} />
-          <ViewerHand frame={frame} controls={controls} onChat={() => setMenu({ type: 'dock' })}>
-            {room && !disconnected && <span className="player-presence" data-online={present(viewer.id)} title={present(viewer.id) ? 'Online' : 'AFK'}>
-              {!present(viewer.id) && 'AFK'}
-            </span>}
-          </ViewerHand>
-          {menu?.type === 'dock' && <QuickChat send={sendChat} onClose={() => setMenu(null)}>
+        {finished ? <RoundResult game={game} viewerId={appState.mode === PlayMode.LocalPair ? undefined : viewer.id}
+          bottomSeat={viewer.seat} details={details} onChat={() => setMenu({ type: 'dock' })} /> : <>
+          {locked && <div className="privacy-veil" id="privacy-veil">
+            <h3 id="veil-title">Đến lượt {viewer.name}</h3>
+            <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
+            <button type="button" className="btn-gold" id="btn-unlock-veil" onClick={ctx.unlock}>Tôi sẵn sàng — Xem bài</button>
+          </div>}
+          <div className={`table-seats-layer ${game.gameId === 'poker' ? 'inset-x-2! top-1! bottom-[min(10rem,17dvh)]! portrait:bottom-[min(11rem,20dvh)]!' : ''}`} id="table-seats-layer">
+            {opponents.map(({ player, anchor }, index) => (
+              <PlayerSeat key={player.id} player={player} anchor={anchor} offset={index + 1} game={game}
+                connected={player.isBot ? undefined : present(player.id)} onPick={(seat, element) => {
+                if (menu?.type === 'target') send(menu.item, seat.id);
+                else setMenu({ type: 'seat', seat, rect: element.getBoundingClientRect() });
+              }} />
+            ))}
+          </div>
+          {menu?.type === 'target' && <div className="reaction-pick-tip" id="reaction-pick-tip">
+            Chọn đối thủ để {REACTION_MAP[menu.item].label.toLowerCase()} (chạm nền để hủy)
+          </div>}
+          {!locked && <>
+            <CenterArena game={game} viewer={viewer} dispatch={ctx.dispatchPlayerAction} />
+            <ViewerHand frame={frame} controls={controls} onChat={() => setMenu({ type: 'dock' })}>
+              {room && !disconnected && <span className="player-presence" data-online={present(viewer.id)} title={present(viewer.id) ? 'Online' : 'AFK'}>
+                {!present(viewer.id) && 'AFK'}
+              </span>}
+            </ViewerHand>
+          </>}
+        </>}
+        {menu?.type === 'dock' && <QuickChat send={sendChat} onClose={() => setMenu(null)}>
             <EmoteDock onEmote={send} onPick={id => {
               if (opponents.length === 1) send(id, opponents[0].player.id);
               else setMenu({ type: 'target', item: id });
             }} />
-          </QuickChat>}
-        </>}
+        </QuickChat>}
       {createPortal(disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
-        : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />, bar)}
+        : finished ? <>
+          {details && <button type="button" className="btn-ghost btn-sm" onClick={() => setDetails(false)}>Xem bài</button>}
+          <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={ctx.replay}>{room ? 'Ván tiếp' : 'Ván mới'}</button>
+        </> : !locked && <ActionBar frame={frame} controls={controls} />, bar)}
       {menu?.type === 'seat' && createPortal(<SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />, document.body)}
     </>
   );

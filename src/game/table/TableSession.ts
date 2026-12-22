@@ -2,14 +2,6 @@ import type { GameState, OnlineState, TableState, PlayerAction, Viewer } from '.
 import { arenaStore } from '../../state/arenaStore';
 import { ConnectionStatus, type RealtimeClient, type Room, type RoomSummary } from '../network';
 
-export interface RoundSummary {
-  viewerId?: string;
-  game: TableState;
-  online: boolean;
-  onReplay?: () => void;
-  onClose: () => void;
-}
-
 export interface OnlineSession {
   appState: TableSession;
   realtime: RealtimeClient;
@@ -34,7 +26,6 @@ interface TableContext extends OnlineSession {
   getViewerPlayer(): Viewer | null;
   dispatchPlayerAction(action: PlayerAction): void;
   preselect(cardIds: string[]): void;
-  showEndModal(): void;
   sendReaction(reactionId: string, targetId?: string | null): void;
 }
 

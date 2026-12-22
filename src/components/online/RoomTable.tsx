@@ -59,7 +59,16 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   const reviewing = seated.filter(p => p.reviewing && connected(p)).length;
   const ready = seated.filter(p => (p.id === r.hostId || p.ready) && connected(p)).length;
   const meta = GAME_META[r.gameId];
-  const [panel, setPanel] = useState<'people' | 'results' | 'chat' | null>(null);
+  const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
+  const [watchedDeal, setWatchedDeal] = useState<number | null>(null);
+  const [details, setDetails] = useState(false);
+  // A spectator who saw the deal also sees the reveal. New arrivals land in the waiting room.
+  const watchingHand = !frame && !!live;
+  useEffect(() => {
+    setWatchedDeal(watchingHand ? r.deal : null);
+    setDetails(false);
+  }, [r.deal, !!frame]);
+  const reviewingHand = game?.phase === 'gameover' && watchedDeal === r.deal;
   const chatHistory = <ChatHistory chat={r.chat} players={startPair && frame ? frame.game.players : r.players}
     clockOffset={realtime.clockOffset} />;
   const sendChat = (text: string) => realtime.sendChat(text);
@@ -161,7 +170,10 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     {live?.turnEndsAt && <TurnClock deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
       {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
-        aria-label="Kết quả" title="Kết quả" onClick={() => setPanel('results')}><TableIcon name="results" /></button>}
+        aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand && details} onClick={() => {
+          if (!reviewingHand) setWatchedDeal(r.deal);
+          setDetails(reviewingHand && !details);
+        }}><TableIcon name="results" /></button>}
       {chatHistory}
       {!!watching.length && <button type="button" className="btn-ghost btn-sm" aria-label="Người đứng xem" title="Người đứng xem"
         onClick={() => setPanel('people')}><TableIcon name="watchers" /> {watching.length}</button>}
@@ -179,7 +191,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   return <GameTable gameId={r.gameId} frame={frame} muted={muted} watching={!!live}
     hud={hud}
     chat={chatHistory} sendChat={sendChat}
-    actions={<>
+    actions={reviewingHand ? <button type="button" className="btn-gold btn-sm" id="btn-return-room"
+      onClick={() => setWatchedDeal(null)}>Về bàn</button> : <>
       {!hasSeat && me && <div className="room-avatar relative grid shrink-0 justify-items-center gap-0.5"><RoomAvatar player={me} onChat={() => setPanel('chat')} /></div>}
       {hasSeat && !isHost && <>
         <button type="button" className={me.ready && connected(me) ? 'btn-ghost' : 'btn-emerald'} id="btn-ready"
@@ -198,6 +211,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: 0 }}>Chờ chủ bàn…</p>
       )}
     </>}>
+    {reviewingHand ? <RoundResult game={game} viewerId={me?.id} details={details} animate={false} /> : <>
     <div className="seat-grid room-felt relative z-3 w-full flex-1 text-[#fff0c6]" data-seats={r.maxPlayers}>
       <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[44%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
         {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>
@@ -219,6 +233,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     </div>
     {realtime.status !== 'connected' ? <p className={statusClass} role="status">Đang kết nối lại…</p>
       : !hasSeat && <p className={statusClass} role="status">{seated.length === r.maxPlayers ? 'Bàn đã đủ ghế.' : 'Bạn đang đứng xem'}</p>}
+    </>}
     {hasSeat && settingsOpen && <FestivalDialog title="Cài đặt bàn" onClose={() => setSettingsOpen(false)}>
       <div className="room-settings flex flex-wrap items-end gap-3 max-sm:[&_.form-select]:px-2! max-sm:[&_.form-select]:text-sm!" id="room-settings">
         <label className="min-w-0 flex-auto max-sm:basis-full">Trò chơi<select id="room-change-game" disabled={!canManage} aria-label="Thể loại bài" value={r.gameId}
@@ -255,7 +270,5 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         else if (me) emitEffect({ kind: 'reaction', reactionId: id, fromId: me.id, targetId: target.id });
       }} />, document.body)}
     {panel === 'chat' && <QuickChat send={sendChat} onClose={() => setPanel(null)} />}
-    {panel === 'results' && game?.phase === 'gameover' && <RoundResult game={game} online
-      viewerId={me?.id} onClose={() => setPanel(null)} />}
   </GameTable>;
 }

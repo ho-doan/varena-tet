@@ -242,25 +242,29 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       states = await update(clients, () => clients[i].page.locator(action).click());
     }
     const results = states[0].gameState!.results!;
-    await Promise.all(clients.map(async ({ page }) => {
-      await page.getByRole('dialog').waitFor();
-      const compare = page.locator('#btn-show-score');
-      if (await compare.count()) {
-        assert.equal(await page.locator('.result-row').count(), 0);
-        assert.equal(await page.locator('.compare-hand').count(), count);
-        await compare.click();
-      }
-    }));
-    if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
     assert.equal(results.length, count);
     assert.equal(results.reduce((sum, row) => sum + row.delta, 0), 0);
-    for (const { page, errors } of clients) {
-      await page.getByRole('dialog').waitFor();
-      assert.equal(await page.locator('.result-row').count(), count);
+    await Promise.all(clients.map(async ({ page, errors }) => {
+      const table = page.locator('#felt-table #round-result');
+      await table.waitFor();
+      assert.equal(await page.locator('dialog[open]').count(), 0);
+      assert.equal(await table.locator('[data-result-seat]').count(), count);
+      for (const row of results) {
+        const seat = table.locator(`[data-result-seat="${row.playerId}"]`);
+        assert.equal(Number(await seat.locator('[data-payout]').getAttribute('data-payout')), row.delta);
+      }
+      if (results.some(r => r.delta > 0)) assert.ok(await table.locator('[data-crown]').count());
       assert.deepEqual(errors, []);
-    }
+    }));
     await host.screenshot({ path: `${output}/${tag}-result.png` });
-    await Promise.all(clients.map(c => c.page.locator('#modal-play-again').click()));
+    await host.locator('#btn-show-summary').click();
+    await host.locator('#round-breakdown').waitFor();
+    assert.equal(await host.locator('dialog[open]').count(), 0);
+    assert.equal(await host.locator('.result-row').count(), count);
+    if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
+    await host.getByRole('button', { name: 'Xem bài', exact: true }).click();
+    await host.locator('#round-result').waitFor();
+    await Promise.all(clients.map(c => c.page.locator('#btn-bar-redeal').click()));
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     assert.equal(await clients[1].page.locator('#btn-start-online').count(), 0);
     assert.equal(await host.locator('#auto-ready, #btn-ready').count(), 0);
@@ -285,7 +289,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.equal(next.mustIncludeCardId, null);
     }
     if (replay[0].gameState?.phase !== 'gameover') {
-      await Promise.all(clients.map(c => c.page.getByRole('dialog').waitFor({ state: 'hidden' })));
+      await Promise.all(clients.map(c => c.page.locator('#round-result').waitFor({ state: 'detached' })));
     }
     await writeFile(`${output}/${tag}.json`, JSON.stringify({ id, count, events, results }, null, 2));
     console.log('PASS', tag, events.length, 'moves');
@@ -529,8 +533,12 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.deepEqual(await page.locator('.seat-caption small').allTextContents(), ['Bot · 0 lộc', 'Bạn · 0 lộc']);
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
-    await page.locator('#btn-show-score').click();
-    await page.locator('#modal-play-again').click();
+    await page.locator('#round-result').waitFor();
+    assert.equal(await page.locator('#round-result [data-card-id]').count(), 6);
+    assert.equal(await page.locator('[data-winner=true] [data-crown]').count(), 1);
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    assert.ok(await page.locator('[data-coin]').count() > 0);
+    await page.locator('#btn-bar-redeal').click();
     await page.locator('#btn-start-online').waitFor();
     const scores = await page.locator('.seat-caption small').allTextContents();
     assert.ok(scores.some(text => text.includes('+50 lộc')) && scores.some(text => text.includes('-50 lộc')));
@@ -543,8 +551,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.ok(await page.locator('#btn-start-online').isEnabled());
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
-    await page.locator('#btn-show-score').click();
-    await page.locator('#modal-play-again').click();
+    await page.locator('#btn-bar-redeal').click();
     await page.locator('#btn-start-online').waitFor();
   });
   await t.test('A full hand stays visible and tappable when the table resizes', async t => {
@@ -628,6 +635,9 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.equal(await host.page.locator('.seat-kick, #player-cards-stage').count(), 0);
     await host.page.screenshot({ path: output + '/room-watch.png', fullPage: true });
     for (const client of [b, c]) await update(clients, () => client.page.locator('#btn-cao-reveal').click());
+    await host.page.locator('#round-result').waitFor();
+    assert.equal(await host.page.locator('#round-result [data-card-id]').count(), 6);
+    await host.page.locator('#btn-return-room').click();
     await host.page.locator('.waiting-results').waitFor();
     await host.page.locator('.waiting-results + .chat-history-toggle').waitFor();
     assert.ok(await host.page.locator('#btn-start-online').isDisabled());
@@ -779,14 +789,13 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await launchBots(page, 5);
     await page.locator('#felt-table[data-player-count="6"] .seat-box').nth(4).waitFor();
     await page.screenshot({ path: output + '/cate-mobile-six.png' });
-    if (await page.getByRole('dialog').count()) await page.locator('#modal-close-review').click();
     await page.locator('#btn-back-lobby').click();
     await localRoom(page, 'cate');
     await closeSettings(page);
     await page.locator('#start-pair').click();
-    await page.locator('#btn-unlock-veil, #modal-play-again').first().waitFor();
+    await page.locator('#btn-unlock-veil, #btn-bar-redeal').first().waitFor();
     // A rare instant win ends a deal before there is a handoff.
-    if (await page.getByRole('dialog').count()) await page.locator('#modal-play-again').click();
+    if (await page.locator('#round-result').count()) await page.locator('#btn-bar-redeal').click();
     await page.locator('#btn-unlock-veil').click();
     await page.locator('#player-cards-stage [data-card-id]').first().click();
     assert.ok(await page.locator('#btn-cate-down').isDisabled());
@@ -889,7 +898,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
         button = plays.length ? '#btn-tl-play' : '#btn-tl-pass';
       } else if (game.phase === 'catching') {
         await actor.page.locator('#turn-clock').waitFor();
-        assert.equal(await actor.page.locator('#modal-root[open]').count(), 0);
+        assert.equal(await actor.page.locator('#round-result, dialog[open]').count(), 0);
         assert.ok(game.turnEndsAt && game.turnEndsAt > Date.now());
         button = '[data-catch]';
       }
@@ -898,7 +907,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     }
     assert.equal(game.results!.reduce((sum, r) => sum + r.delta, 0), 0);
     assert.ok(game.settlements?.some(s => /Bắt thúi heo|Đền bắt sai|Cóng ×3/.test(s)));
-    await page.getByRole('dialog', { name: 'Kết quả ván Tiến Lên' }).waitFor();
+    await page.getByRole('region', { name: 'Kết quả ván Tiến Lên' }).waitFor();
     assert.deepEqual([...host.errors, ...guest.errors], []);
   });
   await t.test('Motion follows system changes without an automatic prompt', async t => {

@@ -30,3 +30,15 @@ export function scoreDetail(game: TableState, row: PlayerResult) {
   if (game.gameId === 'cate') return `${signed(row.delta / game.betAmount)} × ${stake} lộc`;
   return '';
 }
+
+// Animate net changes only. Rankings and balances remain authoritative in the engine.
+export function roundAwards(game: Pick<TableState, 'gameId' | 'results'>) {
+  const results = game.results ?? [];
+  const pot = results.reduce((sum, row) => sum + Math.max(0, row.delta), 0);
+  const separateWins = game.gameId === 'xidach' || game.gameId === 'poker';
+  return results.map(row => ({
+    row,
+    winner: pot > 0 && (separateWins ? row.delta > 0 : row.rank === 1),
+    coins: pot && row.delta ? Math.max(1, Math.round(14 * Math.abs(row.delta) / pot)) : 0,
+  }));
+}

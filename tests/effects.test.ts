@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emitEffect, emitResultEffect, subscribeEffects, toast, type Effect } from '../src/game/components/fx.ts';
+import { roundAwards } from '../src/game/showdown.ts';
+import { emitEffect, subscribeEffects, toast, type Effect } from '../src/game/components/fx.ts';
 
 test('table events carry seat IDs and stop reaching a detached listener', t => {
   const received: Effect[] = [];
@@ -14,19 +15,16 @@ test('table events carry seat IDs and stop reaching a detached listener', t => {
   assert.deepEqual(received, [reaction]);
 });
 
-test('only the current viewer receives their result after the game ends', t => {
-  const received: Effect[] = [];
-  t.after(subscribeEffects(effect => received.push(effect)));
-  const results = [
-    { rank: 1, name: 'A', playerId: 'p1', delta: 100, handLabel: 'Xì dách' },
-    { rank: 2, name: 'B', playerId: 'p2', delta: -100, handLabel: 'Quắc' },
-  ];
-  emitResultEffect({ phase: 'playing', results }, 'p1');
-  emitResultEffect({ phase: 'gameover', results }, undefined);
-  emitResultEffect({ phase: 'gameover', results }, 'p2');
-  emitResultEffect({ phase: 'gameover', results }, 'p1');
-  assert.deepEqual(received, [
-    { kind: 'callout', text: 'Quắc', tone: 'danger', fireworks: false },
-    { kind: 'callout', text: 'Xì dách · +100', tone: 'win', fireworks: true },
-  ]);
+test('Round awards follow net payouts without changing scores or crowning a draw', () => {
+  const results = [200, 100, -300, 0].map((delta, i) => ({
+    delta, rank: i + 1, name: String(i), playerId: String(i), handLabel: '',
+  }));
+  const ranked = roundAwards({ gameId: 'tienlen', results });
+  assert.deepEqual(ranked.map(a => a.winner), [true, false, false, false]);
+  assert.deepEqual(ranked.map(a => a.coins), [9, 5, 14, 0]);
+  const winners = roundAwards({ gameId: 'poker', results }).filter(a => a.winner);
+  assert.equal(winners.length, 2);
+  assert.deepEqual(results.map(r => r.delta), [200, 100, -300, 0]);
+  assert.ok(roundAwards({ gameId: 'xidach', results: results.map(r => ({ ...r, delta: 0 })) })
+    .every(a => !a.winner && !a.coins));
 });

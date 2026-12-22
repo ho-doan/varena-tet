@@ -1,24 +1,3 @@
-.round-panel[open] {
-  display: flex;
-  flex-direction: column;
-  margin: auto;
-  width: min(570px, 100vw - 20px);
-  max-width: none;
-  max-height: calc(100dvh - 24px);
-  padding: clamp(12px, 3vw, 22px);
-  color: var(--ink-primary);
-  text-align: left;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.round-panel::backdrop { background: rgba(25, 3, 6, .93); backdrop-filter: blur(10px); }
-.round-panel .round-scroll { overflow: auto; overscroll-behavior: contain; }
-.round-panel .panel-sub { font-size: 14px; line-height: 1.5; margin: 0 0 10px; }
-.round-panel small, .chi-details { display: block; color: var(--ink-secondary); font-size: 13px; line-height: 1.5; }
-.round-panel .score-detail, .chi-details div::first-line { color: var(--brass-bright); }
-.round-panel .result-row > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.round-panel .modal-actions { margin-top: 12px; gap: 6px; flex-wrap: wrap; }
-.round-panel .modal-actions button { padding-inline: clamp(9px, 2vw, 16px); flex: 1 0 auto; }
 .compare-hand, .chi-details div {
   background: rgba(62, 8, 11, .75);
   border: 1px solid #f4ce672b;

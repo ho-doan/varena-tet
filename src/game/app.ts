@@ -1,6 +1,5 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
-import { needsComparison } from './showdown.ts';
 import { audio } from './audio.ts';
 import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, dealAtTable } from './engines.ts';
@@ -9,8 +8,8 @@ import { chooseBotAction, interruptingBot } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, tableScore, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient, type Room } from './network';
-import { TableSession, type TableFrame, type RoundSummary, type OnlineSession } from './table/TableSession';
-import { emitEffect, playSound, emitResultEffect, toast } from './components/fx.ts';
+import { TableSession, type TableFrame, type OnlineSession } from './table/TableSession';
+import { emitEffect, playSound, toast } from './components/fx.ts';
 import { REACTION_MAP } from './components/constants.ts';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
@@ -21,15 +20,13 @@ interface GameEvents {
   onOnline(rooms: OnlineSession | null): void;
   onTable(frame: TableFrame | null): void;
   onMutedChange(muted: boolean): void;
-  onResult(result: RoundSummary | null): void;
 }
 
 export function mountGame(events: GameEvents) {
-  const { onOnline, onTable, onMutedChange, onResult } = events;
+  const { onOnline, onTable, onMutedChange } = events;
   const appState = new TableSession();
   let localOpeningOrder: string[] = [];
   let localPlayers: Room['players'] = [];
-  const closeModal = () => onResult(null);
   let turnTimer: ReturnType<typeof setTimeout> | undefined;
 
   const clearBotTimer = () => {
@@ -77,12 +74,7 @@ export function mountGame(events: GameEvents) {
         }
         render();
         notifyTable(gameState);
-        if (firstResult) {
-          recordIfNeeded(gameState, true);
-          showEndModal();
-        } else if (!finished) {
-          closeModal();
-        }
+        if (firstResult) recordIfNeeded(gameState, true);
       } else {
         if (appState.isOnlineGame) returnToRoom();
         else render();
@@ -128,7 +120,6 @@ export function mountGame(events: GameEvents) {
       appState.lastBombKey = game.bombEvent;
       emitEffect({ kind: 'callout', text: game.bombEvent, tone: 'danger', fireworks: !appState.isOnlineGame });
     }
-    if (!appState.isOnlineGame && !needsComparison(game)) emitResultEffect(game, getViewerPlayer()?.id);
   }
 
   function playReactionVisual(reactionId: string, fromId: string, targetId: string | null) {
@@ -185,6 +176,7 @@ export function mountGame(events: GameEvents) {
     if (dealId && arenaStore.getState().history.some(match => match.dealId === dealId)) return;
     const myRow = gs.results?.find((r) => r.playerId === viewerId) || gs.results?.[0];
     const isLocal2 = appState.mode === PlayMode.LocalPair;
+    playSound(isLocal2 || !myRow?.delta ? 'flip' : myRow.delta > 0 ? 'win' : 'lose');
 
     arenaStore.dispatch(arenaActions.matchRecorded({
       affectsProfile: !isLocal2 && Boolean(myRow),
@@ -203,7 +195,6 @@ export function mountGame(events: GameEvents) {
   function startLocalGame(gameId: GameId, mode = appState.mode) {
     clearBotTimer();
     clearTimeout(turnTimer);
-    closeModal();
     const meta = GAME_META[gameId];
     if (!meta) return;
 
@@ -246,7 +237,6 @@ export function mountGame(events: GameEvents) {
     if (state.phase === 'gameover') {
       appState.privacyLocked = false;
       recordIfNeeded(state, false);
-      showEndModal();
     } else if (mode === PlayMode.Bot) scheduleLocalBotTurn();
   }
 
@@ -285,8 +275,7 @@ export function mountGame(events: GameEvents) {
     } else maybeHandOffLocal2(seat);
     render();
     notifyTable(gs);
-    if (gs.phase === 'gameover') showEndModal();
-    else if (appState.mode === PlayMode.Bot) scheduleLocalBotTurn();
+    if (gs.phase !== 'gameover' && appState.mode === PlayMode.Bot) scheduleLocalBotTurn();
     return true;
   }
 
@@ -318,7 +307,7 @@ export function mountGame(events: GameEvents) {
       toast(res.error || 'Nước đi không hợp lệ.', true);
       return;
     }
-    if (res.sound && !(isGameOver(gs) && needsComparison(gs))) playSound(res.sound);
+    if (res.sound && !isGameOver(gs)) playSound(res.sound);
 
     if (gs.phase === 'gameover') recordIfNeeded(gs, false);
     else maybeHandOffLocal2(prevSeat);
@@ -329,12 +318,7 @@ export function mountGame(events: GameEvents) {
       emitEffect({ kind: 'chips', amount: Math.max(0, (gs.pot ?? 0) - previousPot) });
     }
 
-    if (gs.phase === 'gameover') {
-      if (needsComparison(gs)) showEndModal();
-      else setTimeout(showEndModal, 280);
-    } else if (appState.mode === PlayMode.Bot) {
-      scheduleLocalBotTurn();
-    }
+    if (gs.phase !== 'gameover' && appState.mode === PlayMode.Bot) scheduleLocalBotTurn();
   }
 
   // Each engine updates the existing match when applying an action.
@@ -364,14 +348,12 @@ export function mountGame(events: GameEvents) {
       const action = chooseBotAction(gs, botPlayer.id);
       if (!action) return;
       const res = playTurn(gs, botPlayer.id, action);
-      if (res.ok && res.sound && !(isGameOver(gs) && needsComparison(gs))) playSound(res.sound);
+      if (res.ok && res.sound && !isGameOver(gs)) playSound(res.sound);
 
       if (isGameOver(gs)) {
         recordIfNeeded(gs, false);
         render();
         notifyTable(gs);
-        if (needsComparison(gs)) showEndModal();
-        else setTimeout(showEndModal, 340);
       } else {
         render();
         notifyTable(gs);
@@ -383,7 +365,6 @@ export function mountGame(events: GameEvents) {
   function returnToRoom() {
     appState.isOnlineGame = false;
     appState.gameState = null;
-    closeModal();
     arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
     render();
   }
@@ -393,17 +374,6 @@ export function mountGame(events: GameEvents) {
     if (appState.isOnlineGame && room?.players.some(p => p.id === realtime.playerId && p.reviewing)) {
       realtime.finishReview(room.deal);
     }
-  }
-
-  function showEndModal() {
-    const game = appState.gameState;
-    if (listeners.signal.aborted || appState.view !== ArenaView.Table || game?.phase !== 'gameover' || !game.results) return;
-    const online = appState.isOnlineGame;
-    onResult({
-      game, online, onClose: () => { finishReview(); closeModal(); },
-      viewerId: appState.mode === PlayMode.LocalPair ? undefined : getViewerPlayer()?.id,
-      onReplay: appCtx.replay,
-    });
   }
 
   function render() {
@@ -433,10 +403,9 @@ export function mountGame(events: GameEvents) {
 
   let lastDealtRound = 0;
   const appCtx = {
-    appState, realtime, closeLocal, getViewerPlayer, dispatchPlayerAction, preselect, showEndModal, sendReaction, toggleMute,
+    appState, realtime, closeLocal, getViewerPlayer, dispatchPlayerAction, preselect, sendReaction, toggleMute,
     leave() {
       clearBotTimer();
-      closeModal();
       if (appState.isOnlineGame) realtime.leaveRoom();
       else {
         appState.gameState = null;
@@ -456,7 +425,6 @@ export function mountGame(events: GameEvents) {
           gameId: game.gameId,
           players: localPlayers,
         };
-        closeModal();
         arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
         render();
         return;
@@ -495,7 +463,6 @@ export function mountGame(events: GameEvents) {
     clearTimeout(turnTimer);
     clearBotTimer();
     realtime.disconnect();
-    closeModal();
   }
 
   onMutedChange(audio.muted);

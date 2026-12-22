@@ -1,68 +1,145 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { GAME_META } from '../game/engines/meta';
-import { formatChips } from '../game/components/utils';
-import { playSound } from '../game/components/fx';
-import { needsComparison, scoreDetail } from '../game/showdown';
-import type { RoundSummary } from '../game/table/TableSession';
+import { formatScore, getAvatarUrl } from '../game/components/utils';
+import { roundAwards } from '../game/showdown';
+import { isCard, type Seat, type TableCard, type TableState } from '../game/gameTypes';
+import { getOpponentDisplayCards, seatPoint } from '../game/table/seats';
+import { CardBack, CardFace } from './cards/PlayingCard';
+import { CoinIcon } from './icons/TableIcons';
+import { useMotion } from './MotionSettings';
+import { usePlayerEffects } from './table/TableEffects';
 import { Showdown } from './Showdown';
 import '../styles/round.css';
 
-export function RoundResult({ game, viewerId, online, onReplay, onClose }: RoundSummary) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const compare = needsComparison(game);
-  const [scoring, setScoring] = useState(!compare);
-  const played = useRef(false);
-  const name = GAME_META[game.gameId].name;
-  useLayoutEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    return () => node.close();
-  }, []);
-  useLayoutEffect(() => {
-    dialog.current?.querySelector('button')?.focus();
-    if (scoring && compare && !played.current) {
-      const row = game.results?.find(r => r.playerId === viewerId);
-      playSound(row?.delta ? row.delta > 0 ? 'win' : 'lose' : 'flip');
-      played.current = true;
-    }
-  }, [scoring, compare, viewerId]);
+function Crown() {
+  return <svg viewBox="0 0 40 30" className="shrink-0 w-[clamp(1.1rem,3vw,2rem)] drop-shadow-md" role="img"
+    aria-label="Thắng ván" data-crown="">
+    <path fill="#e39616" stroke="#ffed9a" strokeWidth="1.6" strokeLinejoin="round" d="M7 22 3 7l10 6 7-10 7 10 10-6-4 15Z" />
+    <path fill="#ffe27a" d="m7 22 6-9 7 9 7-9 6 9zM20 3l-3 11 3 5 3-5z" />
+    <path fill="#c4292f" stroke="#fff3ae" d="m20 10 3 4-3 4-3-4z" />
+    <g fill="#ffed97"><circle cx="3" cy="6" r="2.5"/><circle cx="20" cy="3" r="2.5"/><circle cx="37" cy="6" r="2.5"/>
+      <rect x="6" y="24" width="28" height="4" rx="2"/></g>
+  </svg>;
+}
 
-  return <dialog id="modal-root" ref={dialog} className="modal-panel round-panel" aria-labelledby="result-title"
-    onCancel={e => { e.preventDefault(); if (scoring) onClose(); }}>
-    <h2 id="result-title">{scoring ? 'Kết quả ván ' : 'So bài · '}{name}</h2>
-    <div className="round-scroll" id="modal-content" key={String(scoring)}>
-      {!scoring ? <Showdown game={game} viewerId={viewerId} /> : <>
-        <p className="panel-sub">{game.log}</p>
-        <small>Mức bàn · {formatChips(game.betAmount)} lộc</small>
-        <div className="modal-results">
-          {game.results?.map(row => (
-            <div key={row.playerId} className={'result-row' + (row.delta > 0 ? ' is-first' : '')}>
-              <div>
-                <strong>{row.rank !== 99 && game.gameId !== 'xidach' && row.rank + '. '}{row.name}{row.playerId === viewerId && ' · Bạn'}</strong>
-                <small>{row.handLabel}</small>
-                <small className="score-detail">{scoreDetail(game, row)}</small>
-              </div>
-              <strong className={row.delta > 0 ? 'text-win' : row.delta < 0 ? 'text-loss' : ''}>
-                {row.delta > 0 && '+'}{formatChips(row.delta)}
-              </strong>
-            </div>
-          ))}
-        </div>
-        {!!game.settlements?.length && <div className="round-settlements">
-          {game.settlements.map((line, i) => <div key={i}>{line}</div>)}
-        </div>}
-        {!!game.chiComparisons?.length && <div className="chi-details">
-          <strong>Đối chiếu từng cặp</strong>
-          {game.chiComparisons.map((line, i) => <div key={i}>{line}</div>)}
-        </div>}
-      </>}
+function Cards({ cards }: { cards: TableCard[] }) {
+  if (!cards.length) return null;
+  const gaps = cards.length - 1;
+  const sizing = {
+    '--face': `min(5rem, 70cqh, 100cqi / ${1 + gaps * (gaps < 4 ? .7 : .42)})`,
+    '--step': `min(1.05 * var(--face), (100cqi - var(--face)) / ${Math.max(1, gaps)})`,
+  } as CSSProperties;
+  return <div className="grid h-full w-full place-items-center [container-type:size]">
+    <div style={sizing} className="isolate grid auto-cols-(--step) grid-flow-col pr-[calc(var(--face)-var(--step))]
+      [&>.card]:h-[calc(1.4*var(--face))]! [&>.card]:w-(--face)! [&_.card-inner]:rounded-[min(.4rem,10%)]! [&_.card-corner-br]:right-[6%]! [&_.card-corner-br]:bottom-[4%]!
+      [&_.card-rank]:text-[clamp(.55rem,calc(.25*var(--face)),1.1rem)]! [&_.card-suit]:text-[clamp(.5rem,calc(.2*var(--face)),.95rem)]!
+      [&_.card-corner-tl]:top-[4%]! [&_.card-corner-tl]:left-[6%]! [&_.pip]:text-[calc(.2*var(--face))]!">
+      {cards.map((card, i) => isCard(card) ? <CardFace key={card.id} card={card} size="md" /> : <CardBack key={i} size="md" />)}
     </div>
-    <div className="modal-actions">
-      {scoring ? <>
-        {compare && <button className="btn-ghost" onClick={() => setScoring(false)}>So lại bài</button>}
-        <button className="btn-ghost" id="modal-close-review" onClick={onClose}>{compare ? 'Về bàn' : 'Xem lại bài'}</button>
-        {onReplay && <button className="btn-gold" id="modal-play-again" onClick={onReplay}>{online ? 'Ván tiếp' : 'Chơi lại'}</button>}
-      </> : <button className="btn-gold" id="btn-show-score" onClick={() => setScoring(true)}>Xem bảng điểm</button>}
+  </div>;
+}
+
+type Award = ReturnType<typeof roundAwards>[number];
+
+function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
+  game: TableState; seat: Seat; award: Award; bottomSeat: number; onChat?: () => void;
+}) {
+  const { row, winner } = award;
+  const { ref, className } = usePlayerEffects(seat.id);
+  const count = game.players.length;
+  const compact = count > 6;
+  const size = compact ? 'h-[21%] w-[20%] landscape:max-lg:flex-row'
+    : count === 2 ? 'h-[39%] w-[86%]'
+    : game.gameId === 'poker' ? 'h-[30%] w-[29%]'
+    : count === 3 ? 'h-[39%] w-[44%]'
+    : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
+  // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
+  let cards = onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
+  if (!cards.length && seat.seat === game.lastPlayerIndex && game.lastCombo) cards = game.lastCombo.cards;
+  if (game.gameId === 'cate') {
+    cards = [...game.cateTricks?.flat().filter(play => play.seat === seat.seat).map(play => play.card) ?? [], ...cards];
+  }
+  const avatar = <img src={getAvatarUrl(seat, seat.seat)} data-chat-avatar={seat.id} alt=""
+    className="block size-[clamp(1.5rem,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
+  const label = game.gameId === 'tienlen' && row.handLabel.includes(' · Hạng ') ? 'Hạng ' + row.rank : row.handLabel;
+  return <div className={`absolute @container flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center ${size}`}
+    data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
+    <div ref={ref} className={`relative flex max-w-full shrink-0 items-center justify-center gap-1 rounded-xl border bg-[#300608ed] px-1.5 py-1 shadow-lg
+      text-[clamp(.72rem,1.4vw,1rem)] leading-tight sm:gap-2 sm:px-2 ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'}
+      ${compact ? 'max-md:flex-col max-md:gap-0.5 max-md:px-1 landscape:max-lg:max-w-[48%] landscape:max-lg:px-0.5 landscape:max-lg:py-0.5 landscape:max-lg:text-[.65rem]' : ''} ${className}`}>
+      {winner && <span className={compact ? 'max-lg:absolute max-lg:-top-2 max-lg:-left-2' : 'shrink-0'}><Crown /></span>}
+      {onChat ? <button type="button" onClick={onChat} className={`shrink-0 rounded-full border-0 bg-transparent p-0 ${compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}`}
+        aria-label="Chat nhanh">{avatar}</button> : <span className={compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}>{avatar}</span>}
+      <div className="min-w-0">
+        <strong className="block truncate" title={row.name}>{row.name}</strong>
+        <small className={`block truncate font-normal text-(--ink-secondary) landscape:max-lg:hidden ${compact ? 'max-md:hidden' : ''}`} title={row.handLabel}>{label}</small>
+      </div>
+      <strong data-payout={row.delta} className={`shrink-0 tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
+        {formatScore(row.delta)}
+      </strong>
     </div>
-  </dialog>;
+    {!!cards.length && <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
+  </div>;
+}
+
+// Coins move between the actual score badges and a shared pot. A fresh round mounts a new board.
+function animatePayout(board: HTMLElement) {
+  const bounds = board.getBoundingClientRect();
+  const animations: Animation[] = [];
+  const pile = board.querySelectorAll<HTMLElement>('[data-coin]');
+  const payouts = board.querySelectorAll<HTMLElement>('[data-payout]');
+  payouts.forEach((badge, index) => {
+    const rect = badge.getBoundingClientRect();
+    const x = rect.x + rect.width / 2 - bounds.x - bounds.width / 2;
+    const y = rect.y + rect.height / 2 - bounds.y - bounds.height / 2;
+    const collecting = Number(badge.dataset.payout) < 0;
+    pile.forEach(coin => {
+      if (Number(coin.dataset.coin) !== index) return;
+      const i = Number(coin.dataset.order);
+      const dx = Math.sin(i * 2.4 + index) * (6 + i);
+      const dy = Math.cos(i * 2.4 + index) * 9;
+      const move = (tx: number, ty: number, scale: number) => `translate(${tx}px,${ty}px) scale(${scale})`;
+      const atSeat = { transform: move(x, y, .5), opacity: 0 };
+      const inPot = { transform: move(dx, dy, 1), opacity: 1 };
+      const arc = { transform: move(x * .5 + dx, y * .5 - 28 + dy, 1.2), opacity: 1 };
+      animations.push(coin.animate(collecting
+        ? [atSeat, arc, inPot, { ...inPot, opacity: 0 }]
+        : [inPot, arc, atSeat], {
+        delay: (collecting ? 120 : 870) + i * 23, duration: collecting ? 800 : 590, easing: 'ease-in-out',
+      }));
+    });
+  });
+  board.querySelectorAll('[data-crown]').forEach(crown => animations.push(crown.animate(
+    [{ transform: 'translateY(-50%) scale(.5)', opacity: 0 }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }],
+    { duration: 490, easing: 'ease-out' })));
+  return () => animations.forEach(animation => animation.cancel());
+}
+
+export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true }: {
+  game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean;
+}) {
+  const { reduced } = useMotion();
+  const board = useRef<HTMLDivElement>(null);
+  const awards = roundAwards(game);
+  useLayoutEffect(() => {
+    if (!reduced && animate && board.current) return animatePayout(board.current);
+  }, [reduced, animate]);
+  const middle = game.board;
+  return <>
+    <div id="round-result" role="region" aria-label={`Kết quả ván ${GAME_META[game.gameId].name}`} hidden={details}
+      ref={board} className="absolute inset-[3%] z-10">
+      {awards.map(award => {
+        const seat = game.players.find(p => p.id === award.row.playerId)!;
+        return <ResultSeat key={seat.id} seat={seat} game={game} award={award} bottomSeat={bottomSeat}
+          onChat={seat.id === viewerId ? onChat : undefined} />;
+      })}
+      <div role="status" className="absolute top-1/2 left-1/2 h-[19%] w-[38%] -translate-1/2 text-center text-xs text-amber-100 sm:text-base">
+        {middle?.length ? <Cards cards={middle} /> : <span className={game.players.length === 2 ? 'grid h-full place-items-center overflow-hidden leading-tight' : 'sr-only'}>{game.log}</span>}
+      </div>
+      {!reduced && animate && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
+        <span key={row.playerId + '-' + i} data-coin={index} data-order={i} aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-1/2 z-20 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
+    </div>
+    {details && <Showdown game={game} viewerId={viewerId} />}
+  </>;
 }

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { mountGame } from '../game/app';
 import { Effects } from './Effects';
-import { RoundResult } from './RoundResult';
-import type { TableFrame, OnlineSession, RoundSummary } from '../game/table/TableSession';
+import type { TableFrame, OnlineSession } from '../game/table/TableSession';
 import { RoomTable } from './online/RoomTable';
 import { LocalRoom } from './online/LocalRoom';
 import { Header } from './Header';
@@ -58,7 +57,6 @@ function ActiveTab({ account }: { account: string }) {
 
 function Arena() {
   const [local, setLocal] = useState(false);
-  const [result, setResult] = useState<RoundSummary | null>(null);
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState<TableFrame | null>(null);
   const [online, setOnline] = useState<OnlineSession | null>(null);
@@ -69,7 +67,6 @@ function Arena() {
       onOnline: setOnline,
       onTable: setFrame,
       onMutedChange: setMuted,
-      onResult: setResult,
     });
     controller.current = game;
     return () => {
@@ -106,7 +103,6 @@ function Arena() {
         </div>
       </main>
       <Effects />
-      {inTable && result && <RoundResult {...result} />}
     </>
   );
 }

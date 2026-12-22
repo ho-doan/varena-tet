@@ -9,18 +9,13 @@ import { formatCardText } from '../../game/cards';
 import { canPlayCate } from '../../game/engines/cate';
 import { TableIcon } from '../icons/TableIcons';
 
-export function ActionBar({ frame, controls, replay }: {
+export function ActionBar({ frame, controls }: {
   frame: TableFrame;
   controls: HandControls;
-  replay?: () => void;
 }) {
   const { game: gs, viewer, isMyTurn, ctx } = frame;
   const { dispatchPlayerAction: dispatch } = ctx;
   const { selected, bySuit, raiseAmount, setRaiseAmount } = controls;
-  if (gs.phase === 'gameover') {
-    return replay && <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={replay}>Ván mới</button>;
-  }
-
   const canInterrupt = gs.gameId === 'tienlen' && !isMyTurn && selected.length === 8 && !controls.blockedByPig &&
     canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id))));
   if (controls.queueable && selected.length && !canInterrupt) {

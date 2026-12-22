@@ -1,5 +1,8 @@
 import { formatCardText, RANK_LABEL, type Card, type Rank } from '../game/cards';
 import { isCard, type Seat, type TableState } from '../game/gameTypes';
+import { formatScore } from '../game/components/utils';
+import { needsComparison, scoreDetail } from '../game/showdown';
+import { showPokerHand } from '../game/engines/poker';
 import { evaluateCaoHand } from '../game/engines/cao';
 import { evaluateLiengHand } from '../game/engines/lieng';
 import { bestHoldem } from '../game/engines/poker';
@@ -28,7 +31,7 @@ function handName(ev: PokerEval) {
 function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   const cards = seat.hand.filter(isCard);
   if (seat.folded) return <small>Đã úp bỏ</small>;
-  if (cards.length !== seat.hand.length) return <small>Bài úp</small>;
+  if (cards.length !== seat.hand.length || (game.gameId === 'poker' && !showPokerHand(game, seat))) return <small>Bài úp</small>;
   const label = game.results?.find(r => r.playerId === seat.id)?.handLabel ?? '';
   if (game.gameId === 'binh' && seat.chiEval) {
     const { top, mid, bot, isFoul } = seat.chiEval;
@@ -70,14 +73,30 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
 }
 
 export function Showdown({ game, viewerId }: { game: TableState; viewerId?: string }) {
-  const priority = (p: Seat) => p.isDealer && game.gameId === 'xidach' ? 2 : Number(p.id === viewerId);
-  const seats = game.players.slice().sort((a, b) => priority(b) - priority(a));
-  return <>
-    <p className="panel-sub">{game.gameId === 'tala' ? rules.phom : rules[game.gameId as keyof typeof rules]}</p>
+  const compare = needsComparison(game);
+  const rule = game.gameId === 'tala' ? rules.phom : rules[game.gameId as keyof typeof rules];
+  return <section id="round-breakdown" aria-label="Chi tiết kết quả" tabIndex={0}
+    className="round-scroll absolute inset-[5%] z-10 mx-auto max-w-3xl overflow-y-auto overscroll-contain rounded-xl bg-[#41090bea] p-3 text-sm text-(--ink-primary) sm:p-5 [&_small]:block [&_small]:text-(--ink-secondary)">
+    <p className="m-0 text-center font-semibold text-(--brass-bright)">{game.log}</p>
     {!!game.board?.length && <div className="compare-line"><strong>Bài chung</strong><Cards cards={game.board} /></div>}
-    {seats.map(p => <section className="compare-hand" key={p.id} data-self={p.id === viewerId}>
-      <strong>{p.name}{p.id === viewerId && ' · Bạn'}{p.isDealer && game.gameId === 'xidach' && ' · Nhà cái'}</strong>
-      <Hand game={game} seat={p} />
-    </section>)}
-  </>;
+    {game.results?.map(row => {
+      const seat = game.players.find(p => p.id === row.playerId)!;
+      return <section className="compare-hand result-row" key={seat.id} data-self={seat.id === viewerId}>
+        <div className="flex items-center justify-between gap-2">
+          <strong className="min-w-0 wrap-anywhere">{row.rank !== 99 && game.gameId !== 'xidach' && row.rank + '. '}{row.name}{seat.id === viewerId && ' · Bạn'}</strong>
+          <strong className={row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : ''}>{formatScore(row.delta)}</strong>
+        </div>
+        {compare ? <Hand game={game} seat={seat} /> : <small>{row.handLabel}</small>}
+        <small className="score-detail">{scoreDetail(game, row)}</small>
+      </section>;
+    })}
+    {!!game.settlements?.length && <div className="round-settlements mt-3">
+      {game.settlements.map((line, i) => <div key={i}>{line}</div>)}
+    </div>}
+    {!!game.chiComparisons?.length && <div className="chi-details mt-3">
+      <strong>Đối chiếu từng cặp</strong>
+      {game.chiComparisons.map((line, i) => <div key={i}>{line}</div>)}
+    </div>}
+    {rule && <p className="mb-0 text-xs text-(--ink-secondary)">{rule}</p>}
+  </section>;
 }

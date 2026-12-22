@@ -2456,12 +2456,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   color: var(--ink-secondary);
 }
 
-.modal-panel:has(.round-settlements) {
-  max-height: 90dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .round-settlements {
   display: block;
   color: var(--ink-secondary);
@@ -2485,29 +2479,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 .motion-dialog .modal-actions button {
   padding-inline: 14px;
-}
-
-.modal-results {
-  margin: 18px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.result-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(54, 8, 12, 0.76);
-  border: 1px solid rgba(253, 224, 71, 0.14);
-}
-
-.result-row.is-first {
-  border-color: var(--brass-bright);
-  background: rgba(154, 24, 30, 0.62);
 }
 
 .modal-actions {

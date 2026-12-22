@@ -195,14 +195,14 @@ try {
     await pause(410);
   }
   assert.ok(played.every(n => n > 0));
-  await both(p => p.locator('#modal-play-again').waitFor());
+  await both(p => p.locator('#btn-bar-redeal').waitFor());
   const results = clients[0].state.gameState.results;
   assert.equal(results.length, 2);
   assert.equal(results[0].delta + results[1].delta, 0);
   for(const c of clients) assert.equal(c.reactions.length,2);
   mark('results',results.map(r => r.name + ' ' + r.delta).join(' · '));
   await pause(3500);
-  await both(p => p.locator('#modal-play-again').tap());
+  await both(p => p.locator('#btn-bar-redeal').tap());
   await a.locator('#btn-start-online').waitFor();
   await b.locator('#btn-ready').waitFor();
   assert.ok(await table.evaluate(el => el === document.getElementById('felt-table')));
