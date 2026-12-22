@@ -127,10 +127,8 @@ function collectCandidateMelds(cards: Card[]) {
   return unique;
 }
 
-function phomCardPoint(card: Card) {
-  if (card.r === 14) return 1;
-  if (card.r >= 11) return card.r;
-  return card.r;
+export function phomCardPoint(card: Card) {
+  return card.r === 14 ? 1 : card.r;
 }
 
 export function findBestPhomPartition(hand: Card[], eaten: Card[] = []) {
@@ -335,7 +333,8 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     const discP = state.players[fromIndex];
     discP.discards.pop();
     const eatNumber = player.eaten.length + 1;
-    const eatPenalty = state.betAmount * (state.phomProgressive ? eatNumber : 1);
+    const isFish = state.fishCard?.r === card.r;
+    const eatPenalty = state.betAmount * (isFish ? 3 : state.phomProgressive ? eatNumber : 1);
     discP.chips -= eatPenalty;
     discP.delta -= eatPenalty;
     player.chips += eatPenalty;
@@ -345,8 +344,8 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     player.eaten.push(card);
     state.lastDiscard = null;
     state.turnStep = 'discard';
-    state.log = `${player.name} ăn ${formatCardText(card)} của ${discP.name} (+${eatPenalty})!`;
-    (state.settlements ??= []).push(`Ăn cây ${eatNumber} · ${discP.name} → ${player.name} · ${eatPenalty} chip`);
+    state.log = `${player.name} ăn ${formatCardText(card)}${isFish ? ' (cá ×3)' : ''} của ${discP.name} (+${eatPenalty})!`;
+    (state.settlements ??= []).push(`Ăn cây ${eatNumber}${isFish ? ' · Cá ×3' : ''} · ${discP.name} → ${player.name} · ${eatPenalty} chip`);
 
     // Ăn 3 cây = Ù đền ngay!
     if (player.eaten.length >= 3) {

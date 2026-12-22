@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {
   GAME_LIST,
   createGameState,
+  dealAtTable,
   applyAction,
   sanitizeStateForPlayer,
   classifyTienLenCombo,
@@ -419,6 +420,60 @@ test('Phỏm: an ù counts matching cards in melds, excluding the final discard'
   assert.deepEqual(g.players.map(p => p.delta), [1000, -1000]);
 });
 
+test('A signed table score carries over without limiting the betting stack', () => {
+  const players = makePlayers(2, 0);
+  players[0].chips = -500;
+  players[1].chips = 500;
+  for (const id of ['phom', 'lieng', 'to', 'poker'] as const) {
+    const game = dealAtTable(id, players, { betAmount: 100 });
+    assert.deepEqual(game.players.map(p => p.openingScore), [-500, 500]);
+    if (id === 'phom') assert.deepEqual(game.players.map(p => p.chips), [-500, 500]);
+    else assert.ok(game.players.every(p => p.chips > 0 && !p.allIn));
+  }
+  assert.deepEqual(players.map(p => p.chips), [-500, 500]);
+});
+
+test('A captured fish costs exactly three bets, including with progressive eats', () => {
+  for (const game of ['phom', 'tala'] as const) {
+    for (const phomProgressive of [true, false]) {
+      for (const fish of ['8H', '5D', null]) {
+        const g = createGameState(game, makePlayers(2), { betAmount: 250, phomProgressive });
+        if (fish) g.fishCard = c(fish);
+        g.turnStep = 'discard';
+        g.currentTurn = 0;
+        g.players[0].hand = cards('8S', '4C', '5H', '6S', 'JD', 'AD', 'QC', '9D', '3S', '7H');
+        g.players[1].hand = cards('8H', '8D', '3C', '6H', 'KS', '2S', '10H', '5S', 'AC');
+        assert.ok(applyAction(g, 'p0', { type: 'discard', cardId: c('8S').id }).ok);
+        assert.deepEqual(g.players.map(p => p.delta), [0, 0]);
+        const skipped = structuredClone(g);
+        assert.ok(applyAction(skipped, 'p1', { type: 'draw' }).ok);
+        assert.deepEqual(skipped.players.map(p => p.delta), [0, 0]);
+        assert.ok(applyAction(g, 'p1', { type: 'eat' }).ok);
+        const cost = fish === '8H' ? 750 : 250;
+        assert.deepEqual(g.players.map(p => p.delta), [-cost, cost]);
+        assert.equal(g.settlements?.[0].includes('Cá ×3'), fish === '8H');
+      }
+    }
+  }
+});
+
+test('Phỏm bot keeps a fish unless high deadwood justifies discarding it', () => {
+  const g = createGameState('phom', makePlayers(2));
+  g.currentTurn = 1;
+  g.turnStep = 'discard';
+  g.fishCard = c('KH');
+  g.players[1].hand = cards('KS', '5H', '3S', '6C', '6D', '6S', '2D', '4C', '9H', '9S');
+  assert.notDeepEqual(chooseBotAction(g, 'p1'), { type: 'discard', cardId: c('KS').id });
+  g.players[1].hand[1] = c('KD');
+  const action = chooseBotAction(g, 'p1');
+  assert.ok(action?.type === 'discard' && cards('KS', 'KD').some(c => c.id === action.cardId));
+  g.fishCard = c('9D');
+  g.players[1].discardCount = 3;
+  g.players[1].hand = cards('4S', '5H', '3S', '6C', '6D', '6S', '2D', '4C', '9H', '9S');
+  const last = chooseBotAction(g, 'p1');
+  assert.ok(last?.type === 'discard' && !cards('9H', '9S').some(c => c.id === last.cardId));
+});
+
 test('Phỏm: the third eaten card counts once in a fish payout alongside ù đền', () => {
   const g = createGameState('phom', makePlayers(3), { phomFish: true, betAmount: 100 });
   g.fishCard = c('8H');
@@ -431,7 +486,7 @@ test('Phỏm: the third eaten card counts once in a fish payout alongside ù đ�
   g.players[0].discards = cards('8H');
   g.lastDiscard = { card: c('8H'), fromIndex: 0 };
   assert.ok(applyAction(g, 'p1', { type: 'eat' }).ok);
-  assert.deepEqual(g.players.map(p => p.delta), [-900, 1100, -200]);
+  assert.deepEqual(g.players.map(p => p.delta), [-1100, 1300, -200]);
   assertZeroSum(g);
 });
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { formatChips, getAvatarUrl } from '../../game/components/utils';
+import { formatScore, getAvatarUrl } from '../../game/components/utils';
+import { tableScore } from '../../game/gameTypes';
 import { validateBinhArrangement } from '../../game/engines/binh';
 import { canBeatSam, classifySam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
@@ -19,10 +20,11 @@ const rows = [
 interface Props {
   frame: TableFrame;
   controls: HandControls;
+  onChat(): void;
   children: ReactNode;
 }
 
-export function ViewerHand({ frame, controls, children }: Props) {
+export function ViewerHand({ frame, controls, children, onChat }: Props) {
   const { game, viewer, isMyTurn, deal } = frame;
   const effects = usePlayerEffects(viewer.id);
   const showAll = game.phase === 'gameover';
@@ -44,14 +46,15 @@ export function ViewerHand({ frame, controls, children }: Props) {
   return (
     <div id="table-player-zone" className="player-zone relative z-4 flex w-full min-w-0 shrink-0 flex-col items-center gap-1.5">
       <div ref={effects.ref} className={`player-info-strip flex flex-wrap items-center justify-center gap-2.5 ${effects.className}`} id="player-info-strip">
-        <div className={`player-badge-pill ${turn ? 'is-turn' : ''}`}>
+        <button type="button" className={`player-badge-pill ${turn ? 'is-turn' : ''}`}
+          title="Chat nhanh" aria-label="Chat nhanh" aria-haspopup="dialog" onClick={onChat}>
           <span className={`mini-avatar-wrap ${turn ? 'is-turn' : ''}`}>
             <span className="seat-turn-ring" aria-hidden="true" />
             <img className="mini-avatar" data-chat-avatar={viewer.id} src={getAvatarUrl(viewer, viewer.seat)} alt="" draggable={false} />
           </span>
           <strong>{game.gameId === 'poker' && viewer.seat === game.dealerIndex && 'Ⓓ '}{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
-          <span className="seat-chips tabular-nums"><CoinIcon />{formatChips(viewer.chips)}</span>
-        </div>
+          <span className="seat-chips tabular-nums"><CoinIcon />{formatScore(tableScore(viewer, game))}</span>
+        </button>
         {binh && (binh.isFoul
           ? <span className="binh-foul-note">Binh lủng!</span>
           : <span style={{ color: 'var(--emerald-win)', fontWeight: 600 }}>Hợp lệ</span>)}

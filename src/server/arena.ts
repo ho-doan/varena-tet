@@ -1,8 +1,8 @@
 /** Shared authoritative room rules. Node pushes updates, Sites pulls snapshots on demand. */
 import { needsComparison } from '../game/showdown.ts';
 import { BOT_NAMES, isGameId, type GameId } from '../game/engines/meta.ts';
-import { isPlayerAction, type GameState, type Seat } from '../game/gameTypes.ts';
-import { GAME_META, createGameState, sanitizeStateForPlayer } from '../game/engines.ts';
+import { isPlayerAction, tableScore, type GameState, type Seat } from '../game/gameTypes.ts';
+import { GAME_META, dealAtTable, sanitizeStateForPlayer } from '../game/engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../game/turns.ts';
 import { nextPokerDealer } from '../game/engines/poker.ts';
 import { chooseBotAction, interruptingBot } from '../game/bots.ts';
@@ -108,7 +108,7 @@ export function createArena(pull = false) {
   function getRoomSummary(room: Room) {
     const meta = GAME_META[room.gameId];
     const seats = occupied(room).map(p => ({
-      position: p.position, name: p.name, isBot: p.isBot, ready: p.ready, connected: online(p),
+      position: p.position, name: p.name, isBot: p.isBot, ready: p.id === room.hostId || p.ready, connected: online(p),
     }));
     return {
       code: room.code,
@@ -158,7 +158,7 @@ export function createArena(pull = false) {
       avatar: p.avatar,
       chips: p.chips,
       isBot: p.isBot,
-      ready: p.ready,
+      ready: p.position !== null && (p.id === room.hostId || p.ready),
       position: p.position,
       autoReady: p.autoReady,
       reviewing: !!p.reviewing,
@@ -194,14 +194,14 @@ export function createArena(pull = false) {
     }
   }
 
-  function syncChipsFromGame(room: Room) {
-    // Keep the pre-deal balance until settlement. Aborting a hand must not burn the pot.
+  function settleTableScores(room: Room) {
+    // Repeated snapshots and aborted hands cannot count a payout twice.
     if (room.gameState?.phase !== 'gameover') return;
     room.tienLenOpeningOrder = tienLenOpeningOrder(room.gameState);
     for (const gp of room.gameState.players) {
       const rp = room.players.find((x) => x.id === gp.id);
       if (rp) {
-        rp.chips = gp.chips;
+        rp.chips = tableScore(gp, room.gameState);
         rp.reviewing = !rp.isBot && needsComparison(room.gameState);
       }
     }
@@ -245,7 +245,7 @@ export function createArena(pull = false) {
   }
 
   function publishTurn(room: Room, sound: string) {
-    syncChipsFromGame(room);
+    settleTableScores(room);
     scheduleDeadline(room);
     broadcastRoomState(room);
     if (sound) room.players.forEach(p => sendJson(p.ws, { type: 'sfx', sound }));
@@ -421,7 +421,7 @@ export function createArena(pull = false) {
         id: meta.playerId,
         avatar: meta.avatar,
         name: safeName(msg.name),
-        chips: 2000,
+        chips: 0,
         isBot: false,
         position: 0, ready: false, autoReady: false,
         ws,
@@ -465,7 +465,7 @@ export function createArena(pull = false) {
         id: meta.playerId,
         avatar: meta.avatar,
         name: safeName(msg.name),
-        chips: 2000,
+        chips: 0,
         isBot: false,
         position: null, ready: false, autoReady: false,
         ws,
@@ -598,7 +598,7 @@ export function createArena(pull = false) {
       room.players.push({
         id: makeId('bot'),
         name: `Bot ${botName}`,
-        chips: 2000,
+        chips: 0,
         isBot: true,
         position, ready: true, autoReady: true,
         ws: null,
@@ -642,7 +642,7 @@ export function createArena(pull = false) {
 
     if (msg.type === 'room:start') {
       if (room.hostId !== meta.playerId) return;
-      const ready = occupied(room).filter(p => p.ready && online(p));
+      const ready = occupied(room).filter(p => (p.id === room.hostId || p.ready) && online(p));
       if (ready.length < 2) {
         sendJson(ws, { type: 'error', error: 'Cần ít nhất 2 ghế sẵn sàng để chia bài.' });
         return;
@@ -652,9 +652,8 @@ export function createArena(pull = false) {
       for (const p of room.players) p.reviewing = false;
       ready.forEach((p) => {
         p.ready = p.autoReady;
-        if (p.chips < room.betAmount * 2) p.chips = 2000;
       });
-      room.gameState = createGameState(room.gameId, ready, {
+      room.gameState = dealAtTable(room.gameId, ready, {
         samInstantWin: room.samInstantWin,
         samOpenerId: room.gameState?.gameId === 'sam' ? room.gameState.results?.[0]?.playerId : undefined,
         cateOpenerId: room.gameState?.gameId === 'cate' ? room.gameState.results?.[0]?.playerId : undefined,

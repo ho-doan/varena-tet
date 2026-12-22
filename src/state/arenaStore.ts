@@ -52,18 +52,14 @@ const arenaSlice = createSlice({
     playerRenamed(state, { payload }: PayloadAction<string>) {
       state.profile.name = payload.trim().slice(0, 20) || 'Bạn';
     },
-    chipsRefilled(state) {
-      state.profile.chips = DEFAULT_PROFILE.chips;
-    },
     matchRecorded(
       state,
       { payload }: PayloadAction<{ match: MatchResult; affectsProfile: boolean }>,
     ) {
       const { match, affectsProfile } = payload;
       if (affectsProfile) {
-        state.profile.chips = Math.max(0, state.profile.chips + match.delta);
-        if (match.delta >= 0) state.profile.wins += 1;
-        else state.profile.losses += 1;
+        if (match.delta > 0) state.profile.wins += 1;
+        if (match.delta < 0) state.profile.losses += 1;
       }
       state.history = [match, ...state.history].slice(0, HISTORY_LIMIT);
     },

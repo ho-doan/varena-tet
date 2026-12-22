@@ -4,7 +4,6 @@ import { signOut } from '../state/accounts';
 import { useArenaSelector } from '../state/hooks';
 import { AVATAR_FILES, isAvatar } from '../game/components/constants';
 import type { OnlineSession } from '../game/table/TableSession';
-import { formatChips } from '../game/components/utils';
 import type { RoomSummary } from '../game/network';
 import { GAME_META } from '../game/engines/meta';
 import { FestivalDialog } from './FestivalDialog';
@@ -99,7 +98,7 @@ export function Lobby({ session, onLocal }: Props) {
           </span>
           <TablePreview room={r} />
           <strong>{r.gameName}</strong>
-          <span className="spring-host">{r.hostName} · {formatChips(r.betAmount)} lộc</span>
+          <span className="spring-host">{r.hostName}</span>
           <span className="spring-occupants">{r.seats.map(p => `${p.position + 1}. ${p.name}${p.connected ? '' : ' (AFK)'}`).join(' · ') || 'Chưa ai ngồi'}</span>
           <span className="spring-card-base"><span>{r.watchers} đứng xem</span><b>Ghé xem →</b></span>
         </button>)}

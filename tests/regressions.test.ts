@@ -177,6 +177,10 @@ test('Phỏm and Tá Lả never queue. Expiry draws once, protects eaten melds a
     assert.ok(playTurn(partial, '1', { type: 'draw' }, 15000).ok);
     assert.equal(partial.turnEndsAt, 16000);
     const random = t.mock.method(Math, 'random', () => 0);
+    const withFish = structuredClone(partial);
+    withFish.fishCard = hand('4H')[0];
+    assert.deepEqual(expireTurn(withFish, undefined, 16000), ['1']);
+    assert.ok(withFish.players[1].hand.some(c => c.id === '4S'));
     for (const state of [g, partial]) {
       assert.deepEqual(expireTurn(state, undefined, 16000), ['1']);
       assert.equal(state.currentTurn, 0);

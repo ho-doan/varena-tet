@@ -49,7 +49,7 @@ export const RULES_TEXT = [
     id: 'phom',
     title: 'Phỏm',
     body: 'Người đi đầu cầm 10 lá, mỗi người còn lại 9 lá. Bốc hoặc ăn rồi đánh 1 lá. Mặc định mỗi cây ăn được 1 cược. Khi bật Ăn tăng dần, ba cây ăn lần lượt tính ×1, ×2, ×3 và người bị ăn cây thứ ba đền thêm 4 cược. Các nhà khác chỉ được miễn tiền ù. Mọi lá đã ăn hoặc bị ăn vẫn tính tiền.',
-    extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Cuối ván, ai giữ nhiều lá cùng hạng cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
+    extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Đánh lá cùng hạng cá và bị ăn phải trả đúng 3 cược thay cho tiền ăn thường. Cuối ván, ai giữ nhiều cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
   },
   {
     id: 'tala',

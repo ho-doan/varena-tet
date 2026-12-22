@@ -23,16 +23,15 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê, Sâm Lốc và Poker mô t�
 | Mức | Việc cần làm | Căn cứ |
 |---|---|---|
 | 1 · Lỗi đã tái hiện | Xử lý pot phụ không còn người đủ điều kiện nhận | [Ván Xì Tố 800 chip](#pot-trong) chỉ phân phối 600 chip |
-| 1 · Số dư | Chốt giới hạn thua và cách xử lý khi thiếu chip | Cấp lại 2.000 chip khi dưới 2B vẫn có thể thiếu tiền trả thưởng hoặc phạt. Hồ sơ và số dư bàn có thể khác nhau |
 | 2 · Hướng dẫn | Sửa mô tả Ảnh trong Liêng và cách chia pot | [Mục Luật](src/game/components/constants.ts) chưa thể hiện đầy đủ các trường hợp này |
-| 2 · Kết quả | Hiển thị riêng tiền thu từng pot, phân biệt hòa với thắng | Nhật ký Liêng và Xì Tố ghi người có bài mạnh nhất thắng cả pot. Hồ sơ tính cả ván lãi 0 vào số thắng |
+| 2 · Kết quả | Hiển thị riêng tiền thu từng pot | Nhật ký Liêng và Xì Tố ghi người có bài mạnh nhất thắng cả pot |
 
 ## Quy tắc chung
 
 - Dùng một bộ 52 lá, không Joker, xáo mới khi tạo ván. Khi cần so chất, Tiến Lên và Xì Tố dùng **♠ < ♣ < ♦ < ♥**. Liêng và Cào dùng **♠ < ♣ < ♥ < ♦**. Mậu Binh không xét chất để phá hòa.
 - Bàn tại máy chơi với 1–8 bot tùy giới hạn từng trò hoặc 2 người cùng máy. Phòng online có thể thêm bot đến giới hạn từng trò. Cả hai giao diện cho chọn B bằng 50, 100, 250 hoặc 500. Máy chủ chấp nhận khoảng 50–5.000.
-- Chơi cùng máy, mỗi người có 2.000 chip khi bắt đầu ván và kết quả không đổi hồ sơ. Chơi với bot, người chơi dùng số dư hồ sơ, bot có 2.000. Trong phòng online, mỗi ghế mới có 2.000 và giữ số dư qua các ván đã kết thúc trong phòng.
-- Trước ván, nếu số dư dưới 2B thì game đặt lại thành 2.000. Khi ghi kết quả vào hồ sơ, số dư thấp nhất là 0. Một số trò vẫn trừ đủ tiền phạt trên bàn dù người thua không đủ chip. Ví dụ Mậu Binh lủng trước một đối thủ với B = 500 phải trả 3.000 chip.
+- Mọi người và bot đều vào bàn với 0 lộc. Kết thúc mỗi ván, bàn cộng lãi hoặc trừ lỗ vào tổng của từng người. Điểm có thể âm. Rời phòng rồi vào lại thì bắt đầu từ 0. Đổi ghế hoặc kết nối lại trong cùng phiên vẫn giữ điểm.
+- Trong Liêng, Xì Tố và Poker, mỗi người có 2.000 chip để cược trong từng ván, hoặc 2B nếu mức này cao hơn. Người đang âm điểm vẫn được tố và tất tay. Ván hòa không tăng số trận thắng hay thua.
 - Chủ phòng online bắt đầu ván, đổi trò, thêm hoặc bỏ bot khi bàn đang chờ. Nếu chủ phòng rời, người thật đầu tiên còn lại tiếp quản.
 - Khi đang chơi online, bài trên tay đối thủ được che, trừ lá ngửa Xì Tố và lá Cào đã lật. Hết ván, máy chủ gửi toàn bộ bài trừ Poker. Poker chỉ lật bài của những người còn tranh pot khi phải so bài.
 
@@ -40,9 +39,9 @@ Nguồn chung gồm [bộ bài](src/game/cards.ts), [giới hạn bàn](src/game
 
 ### Ghế và chia bài online
 
-Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn để vào xem. Bấm **Tạo bàn** để ngồi ngay ghế 1 của bàn mới. Chủ bàn mở ⚙ **Cài đặt bàn** để đổi trò, mức lộc và luật. Một lộc tương ứng một chip. Bấm **Chat nhanh** để chọn một câu hoặc tự viết. Tin nhắn hiện trên avatar người gửi trong 5 giây. Bấm **Lịch sử chat** để đọc lại.
+Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn để vào xem. Bấm **Tạo bàn** để ngồi ngay ghế 1 của bàn mới. Chủ bàn mở ⚙ **Cài đặt bàn** để đổi trò, mức lộc và luật. Một lộc tương ứng một chip. Chạm avatar của mình để mở **Chat nhanh** và chọn một câu hoặc tự viết. Tin nhắn hiện trên avatar người gửi trong 5 giây. Bấm **Lịch sử chat** cạnh **Kết quả** để đọc lại.
 
-- Chủ bàn tự ngồi và bắt đầu ở trạng thái **Chưa sẵn sàng**. Người vào sau **đứng xem** và có thể chạm ghế trống để ngồi. Có thể vào xem khi đang chơi hoặc đã kín ghế. Khi đã ngồi, chủ bàn chạm ghế trống khác để gọi bot vào đúng vị trí trước ván. Bấm **×** cạnh avatar để bỏ bot. **Đứng lên** hoặc đổi ghế sẽ xóa cả hai lựa chọn sẵn sàng.
+- Chủ bàn luôn sẵn sàng khi ngồi và chỉ cần bấm **Bắt đầu**. Người vào sau **đứng xem** và có thể chạm ghế trống để ngồi. Có thể vào xem khi đang chơi hoặc đã kín ghế. Khi đã ngồi, chủ bàn chạm ghế trống khác để gọi bot vào đúng vị trí trước ván. Bấm **×** cạnh avatar để bỏ bot. Khi khách **Đứng lên** hoặc đổi ghế, cả hai lựa chọn sẵn sàng đều bị xóa.
 - **Sẵn sàng** có hiệu lực cho một lần chia. **Tự động sẵn sàng** áp dụng từ ván tới và giữ qua các ván sau. Bỏ dấu chọn tự động vẫn giữ lần sẵn sàng hiện tại. **Hủy sẵn sàng** tắt cả hai. Bot luôn sẵn sàng.
 - Khi có ít nhất hai ghế online sẵn sàng, chủ bàn bấm **Bắt đầu**. Chủ bàn có thể đứng xem. Chỉ các ghế đủ điều kiện nhận bài, theo thứ tự ghế. Ghế chưa sẵn sàng vẫn được giữ chỗ, chỉ thấy bài công khai và không chịu tiền cược. Người ngồi giữa ván có thể sẵn sàng cho ván kế.
 - Khi chưa chia hoặc đã hết ván, chủ bàn có thể đuổi bất kỳ thành viên nào khác. Người bị đuổi về sảnh và được vào lại ngay, bắt đầu ở trạng thái đứng xem.
@@ -190,7 +189,9 @@ Ví dụ trước khi B ù đền, D đã ăn hai cây của C. Nếu không có
 
 Mặc định tắt. Bật **Tính cá** tại bàn chơi với bot hoặc trong **Cài đặt bàn** nếu bạn là chủ phòng. Trước khi chia mỗi ván, game bốc một lá công khai từ bộ bài 52 lá riêng. Bộ bài chơi vẫn có đủ 52 lá. Nếu bốc 5♥ thì mọi lá 5 đều là cá, bất kể chất.
 
-Chỉ đếm bài còn trên tay **lúc kết thúc ván**, gồm cả lá trong phỏm và bài rác. Lá đã ăn còn trên tay tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
+**Chỉ khi đánh cá và bị ăn**, người đánh trả cho người ăn đúng **3 × B**. Mức này thay cho tiền ăn của lá đó, kể cả khi bật **Ăn tăng dần**. Nếu người sau bốc nọc, hai bên không mất hay nhận tiền ăn. Bot thường giữ cá, nhưng có thể đánh bớt để giảm điểm rác cao, chẳng hạn khi cầm hai K rác là cá.
+
+Khi tính thưởng cá **lúc kết thúc ván**, đếm cả cá trong phỏm và cá rác. Lá đã ăn còn trên tay tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
 
 Người giữ nhiều cá nhất phải có ít nhất 2 cá mới được nhận. Mỗi người còn lại trả **(số cá của người thắng − 1) × B** cho từng người đồng thắng. Người đồng thắng không trả cho nhau.
 

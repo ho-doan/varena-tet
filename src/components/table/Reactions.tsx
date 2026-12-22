@@ -20,26 +20,20 @@ function Items({ seat, onPick }: { seat?: boolean; onPick: (id: string) => void 
 }
 
 interface DockProps {
-  open: boolean;
-  onToggle: () => void;
   onEmote: (id: string) => void;
   onPick: (id: string) => void;
 }
 
-export function EmoteDock({ open, onToggle, onEmote, onPick }: DockProps) {
+export function EmoteDock({ onEmote, onPick }: DockProps) {
   return (
-    <div className="emote-dock">
-      <button type="button" className="emote-trigger" id="btn-emote-toggle" aria-label="Gửi biểu cảm hoặc ném vật phẩm"
-        aria-expanded={open} title="Biểu cảm & Tương tác" onClick={onToggle}>🧨</button>
-      {open && <div className="emote-popover" id="emote-popover">
-        <div className="emote-row-emoji">
-          {EMOTE_LIST.map(em => <button type="button" key={em} className="emote-emoji-btn" data-emote={em}
-            title="Biểu cảm" onClick={() => onEmote(em)}>{em}</button>)}
-        </div>
-        <div className="emote-divider" role="separator" />
-        <div className="emote-row-label">Chạm để ném / tặng đối thủ</div>
-        <Items onPick={onPick} />
-      </div>}
+    <div className="grid gap-2">
+      <div className="emote-row-emoji">
+        {EMOTE_LIST.map(em => <button type="button" key={em} className="emote-emoji-btn" data-emote={em}
+          title="Biểu cảm" onClick={() => onEmote(em)}>{em}</button>)}
+      </div>
+      <div className="emote-divider" role="separator" />
+      <div className="emote-row-label">Chạm để ném / tặng đối thủ</div>
+      <Items onPick={onPick} />
     </div>
   );
 }

@@ -26,7 +26,7 @@ Tailwind CSS được build cùng CSS giao diện của bàn chơi.
 Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhập tên, mật khẩu từ 6 ký tự và chọn nhân vật. Khi mở lại trên cùng trình duyệt và địa chỉ web, app tự vào sảnh sau màn hình chào. **Đăng xuất** trong sảnh để đổi tài khoản. Bạn có thể chọn nhân vật khác khi đăng nhập lại.
 
 - Tài khoản và phiên đăng nhập được lưu trong `localStorage`. Cần HTTPS hoặc localhost để dùng Web Crypto. Mật khẩu được lưu dưới dạng giá trị kiểm tra PBKDF2 kèm salt riêng. Xóa dữ liệu trang sẽ xóa tài khoản trên trình duyệt đó.
-- Tài khoản đầu tiên kế thừa lộc và lịch sử cũ. Các tài khoản tiếp theo có hồ sơ, nhân vật và lịch sử riêng. Đổi tên hiển thị ở sảnh vẫn giữ nguyên tên đăng nhập.
+- Tài khoản đầu tiên kế thừa lịch sử cũ. Các tài khoản tiếp theo có hồ sơ, nhân vật và lịch sử riêng. Đổi tên hiển thị ở sảnh vẫn giữ nguyên tên đăng nhập.
 - Đổi `PUBLIC_INVITE_KEY` trong `.env` rồi build lại nếu muốn thay mã mời. Mã này có trong frontend tĩnh và chỉ dùng cho màn chào. Máy chủ WebSocket không xác thực tài khoản hoặc mã mời.
 
 ## Sảnh Xuân
@@ -34,7 +34,8 @@ Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhậ
 - Chạm sơ đồ bàn hoặc tên một người đang ở bàn để đứng xem. Nếu có mã, nhập mã rồi bấm **Vào xem**. Mục **Đang online** hiển thị tên công khai của những người đang kết nối và bàn hiện tại của họ.
 - **Tạo bàn** đưa chủ bàn vào ghế 1 của bàn Tiến Lên. Bấm ⚙ **Cài đặt bàn** để đổi trò, mức lộc và luật. Người ngồi khác chỉ xem cài đặt. Trạng thái sẵn sàng nằm trên avatar. Chủ bàn chạm ghế trống để gọi bot vào đúng chỗ hoặc bấm **×** cạnh avatar để cho bot nghỉ trước ván.
 - Muốn chơi riêng, tích **Chỉ chơi tại máy** rồi bấm **Tạo bàn tại máy**. Khi mất kết nối, nút này có sẵn. Có thể chọn **2 người cùng máy** để chuyền máy, mỗi người xem bài riêng.
-- Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Trong bàn chung, bấm **Chat nhanh** để chọn câu có sẵn hoặc tự nhập tin. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** để xem lại 25 tin gần nhất.
+- Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Vào bàn, chạm avatar của mình để mở **Chat nhanh**. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** cạnh **Kết quả** để xem lại 25 tin gần nhất.
+- Mỗi người vào bàn với 0 lộc. Điểm được cộng hoặc trừ sau mỗi ván và có thể âm. Khi rời phòng rồi vào lại, bạn bắt đầu từ 0.
 
 ## Kết nối bàn chung
 
@@ -42,7 +43,7 @@ Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy
 
 Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` bằng cách chạm trạng thái kết nối cạnh **Tên của bạn**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
-Chủ bàn tự ngồi khi tạo bàn. Người vào sau đứng xem và có thể chạm ghế trống để ngồi. Mỗi người chọn **Sẵn sàng** hoặc **Tự động sẵn sàng** để được chia bài. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Bài được chia ngay trên bàn, các nút sẵn sàng chuyển thành thao tác chơi bài. Hết ván online, bấm **Ván tiếp** để chuẩn bị ngay tại chỗ. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
+Chủ bàn tự ngồi khi tạo bàn và luôn sẵn sàng khi ngồi. Người vào sau đứng xem, có thể chạm ghế trống để ngồi rồi chọn **Sẵn sàng** hoặc **Tự động sẵn sàng**. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Hết ván online, bấm **Ván tiếp** để chuẩn bị ngay tại chỗ. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
 
 Khi mất mạng, giữ nguyên tab để tự nối lại. Máy chủ giữ thời hạn lượt và kiểm tra mã khôi phục riêng của từng thành viên. Khi cập nhật phiên bản, khởi động lại máy chủ WebSocket cùng với giao diện để cả hai dùng chung giao thức.
 

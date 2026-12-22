@@ -86,7 +86,7 @@ try {
   await other.close();
   assert.equal(await myId(guest), id);
   assert.equal(await guest.locator('.seat-grid .room-member').count(), 2);
-  await Promise.all(pages.map(p => p.locator('#auto-ready').check()));
+  await guest.locator('#auto-ready').check();
   await host.locator('#btn-start-online').click();
   await guest.locator('#btn-cao-reveal').waitFor();
   await guest.goto('about:blank');

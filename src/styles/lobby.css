@@ -140,6 +140,7 @@ body:has(#lobby-view) { min-height: 100dvh; }
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-areas: ". . s2 s2 . ." "s1 s1 mark mark s3 s3" ". . s0 s0 . .";
   grid-auto-rows: minmax(82px, 1fr);
+  min-height: 0;
   width: 100%;
   flex: 1;
   z-index: 3;
@@ -189,10 +190,11 @@ body:has(#lobby-view) { min-height: 100dvh; }
   .table-shell:not([data-table-phase=playing]) #table-action-bar > button { min-height: 36px; font-size: 11px; padding-inline: 3px; }
 }
 @media (max-height: 620px) {
+  .seat-grid.room-felt { min-height: auto; }
   .room-felt .room-avatar img { width: 30px; height: 30px; }
   .room-felt .seat-ready { font-size: 10px; padding: 1px 4px; }
   .room-felt .room-avatar, .room-felt .room-member { gap: 2px; }
-  .room-felt .seat-caption small { display: none; }
+  .room-felt .seat-caption small { font-size: .625rem; line-height: 1.1; }
   .room-felt .seat-open span { width: 34px; height: 34px; }
   .room-felt .seat-open { padding: 0; gap: 2px; }
   .table-shell:not([data-table-phase=playing]) #felt-table { overflow-y: auto; }
@@ -272,7 +274,7 @@ body:has(#lobby-view) { min-height: 100dvh; }
 }
 .festival-dialog h2 { font-size: 23px; }
 .festival-content { padding: 18px; }
-.quick-phrases { display: grid; gap: 7px; }
+.quick-phrases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 7px; }
 .quick-phrases button { font-size: 13px; text-align: left; white-space: normal; }
 .chat-bubble {
   position: fixed;
@@ -339,7 +341,6 @@ body:has(#lobby-view) { min-height: 100dvh; }
   .topbar-actions { gap: 5px; }
   .topbar .brand { font-size: 17px; gap: 5px; }
   .topbar .icon-btn { width: 32px; height: 34px; }
-  .topbar .chip-readout { display: none; }
   .spring-heading h1 { margin-right: auto; }
   #form-join-room { order: 3; width: 100%; }
   #ws-join-code { flex: 1; }
@@ -350,7 +351,4 @@ body:has(#lobby-view) { min-height: 100dvh; }
   .room-settings > label:has(select) { flex: 1 1 100%; }
   .festival-content { padding: 12px; }
   .festival-dialog .rules-grid { grid-template-columns: minmax(0,1fr); }
-}
-@media (max-width: 680px) {
-  .mini-chat-strip > .btn-sm { font-size: 12px; padding: 5px 12px; min-height: 30px; }
 }

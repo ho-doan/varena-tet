@@ -6,18 +6,18 @@ import { WebSocket } from 'ws';
 interface Response {
   type: string;
   error?: string;
-  room: { code: string; players: { id: string; chips: number; position: number | null; ready: boolean; autoReady: boolean }[] };
-  gameState: { phase: string; players: { id: string; hand: { hidden?: boolean }[] }[] } | null;
+  room: { code: string; deal: number; players: { id: string; chips: number; position: number | null; ready: boolean; autoReady: boolean }[] };
+  gameState: { phase: string; players: { id: string; openingScore: number; delta: number; hand: { hidden?: boolean }[] }[] } | null;
 }
 
-async function request(client: WebSocket, command: object, type = 'room:state'): Promise<Response> {
+async function request(client: WebSocket, command: object, type = 'room:state', matches: (msg: Response) => boolean = () => true): Promise<Response> {
   const signal = AbortSignal.timeout(3000);
   const messages = on(client, 'message', { signal });
   client.send(JSON.stringify(command));
   for await (const [raw] of messages) {
     const message = JSON.parse(String(raw));
     if ('type' in command && command.type === 'room:start' && message.type === 'room:state' && !message.gameState) continue;
-    if (message.type === type) return message;
+    if (message.type === type && matches(message)) return message;
     if (message.type === 'error') assert.fail(message.error);
   }
   throw new Error('Missing response for ' + JSON.stringify(command));
@@ -43,7 +43,8 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   const [host] = clients;
   const { room: { code, players: [owner] } } = await request(host, { type: 'room:create', gameId: 'lieng' });
   assert.equal(owner.position, 0);
-  assert.equal(owner.ready, false);
+  assert.equal(owner.ready, true);
+  assert.equal(owner.chips, 0);
   await request(host, { type: 'room:seat', position: null });
   const unseated = await request(host, { type: 'room:change_game', gameId: 'cao' }, 'error');
   assert.match(unseated.error!, /chọn ghế/);
@@ -55,7 +56,6 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   await request(clients[1], { type: 'room:seat', position: 0 }, 'error');
   await request(clients[1], { type: 'room:seat', position: 1.5 }, 'error');
   await request(clients[1], { type: 'room:kick', playerId: owner.id }, 'error');
-  await request(host, ready);
   for (let i = 1; i < clients.length; i++) {
     await request(clients[i], { type: 'room:seat', position: i });
     await request(clients[i], ready);
@@ -79,7 +79,7 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   }, 'room:left');
   const waiting = await request(host, { type: 'room:change_game', gameId: 'to' });
   assert.equal(waiting.gameState, null);
-  assert.deepEqual(waiting.room.players.map(p => p.chips), [2000, 2000, 2000, 2000]);
+  assert.deepEqual(waiting.room.players.map(p => p.chips), [0, 0, 0, 0]);
   await request(host, { type: 'room:change_game', gameId: 'tienlen' });
   const rejected = await request(clients[1], { type: 'room:tienlen_rules', tienLenRules: { payout: 'cards' } }, 'error');
   assert.match(rejected.error!, /chủ phòng/);
@@ -108,4 +108,35 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   await request(clients[4], { type: 'room:leave' }, 'room:left');
   const midRound = await request(host, { type: 'room:phom_progressive', enabled: false }, 'error');
   assert.match(midRound.error!, /đang diễn ra/);
+
+  // A fresh table starts at zero, even for people who played together in a different room.
+  const [newHost, guest] = clients.slice(3);
+  await request(newHost, { type: 'room:leave' }, 'room:left');
+  const fresh = await request(newHost, { type: 'room:create', gameId: 'cao', betAmount: 100 });
+  await request(guest, { type: 'room:join', code: fresh.room.code });
+  await request(guest, { type: 'room:seat', position: 1 });
+  await request(newHost, { type: 'room:start' }, 'error');
+  await request(guest, ready);
+  let scores = [0, 0];
+  for (let round = 0; round < 2; round++) {
+    const start = await request(newHost, { type: 'room:start' }, 'room:state', msg => msg.gameState?.phase === 'reveal');
+    assert.deepEqual(start.room.players.map(p => p.chips), scores);
+    assert.deepEqual(start.gameState!.players.map(p => p.openingScore), scores);
+    const reveal = { type: 'game:action', action: { type: 'reveal_all' } };
+    const partial = await request(newHost, reveal);
+    assert.deepEqual(partial.room.players.map(p => p.chips), scores);
+    // The guest can still receive the host's reveal before its own action is processed.
+    const end = await request(guest, reveal, 'room:state', msg => msg.gameState?.phase === 'gameover');
+    assert.equal(end.gameState!.phase, 'gameover');
+    scores = end.gameState!.players.map((seat, i) => scores[i] + seat.delta);
+    assert.deepEqual(end.room.players.map(p => p.chips), scores);
+    assert.equal(scores[0] + scores[1], 0);
+    if (!round) assert.equal(Math.abs(scores[0]), 100);
+    const reviewed = { type: 'room:reviewed', deal: end.room.deal };
+    await request(newHost, reviewed);
+    await request(guest, reviewed);
+  }
+  await request(guest, { type: 'room:leave' }, 'room:left');
+  const back = await request(guest, { type: 'room:join', code: fresh.room.code });
+  assert.deepEqual(back.room.players.map(p => p.chips), [scores[0], 0]);
 });

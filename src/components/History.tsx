@@ -1,16 +1,10 @@
 import { arenaStore, arenaActions } from '../state/arenaStore';
 import { useArenaSelector } from '../state/hooks';
 import { formatChips } from '../game/components/utils.ts';
-import { toast } from '../game/components/fx.ts';
 
 export function History() {
   const profile = useArenaSelector(state => state.profile);
   const history = useArenaSelector(state => state.history);
-
-  function refillChips() {
-    arenaStore.dispatch(arenaActions.chipsRefilled());
-    toast('Đã nhận lại 2.000 lộc.');
-  }
 
   return (
     <>
@@ -18,14 +12,10 @@ export function History() {
         <div>
           <p className="m-0 text-(--ink-secondary)">
             <strong className="text-(--ink-primary)">{profile.name}</strong> ·{' '}
-            <span className="tabular-nums">{formatChips(profile.chips)} lộc</span> ·{' '}
             {profile.wins} thắng / {profile.losses} thua
           </p>
         </div>
         <div className="flex gap-2.5">
-          <button type="button" className="btn-ghost btn-sm" id="btn-refill-chips" onClick={refillChips}>
-            Nhận lại 2.000 lộc
-          </button>
           <button type="button" className="btn-danger btn-sm" id="btn-clear-history"
             onClick={() => arenaStore.dispatch(arenaActions.historyCleared())}>
             Xóa lịch sử

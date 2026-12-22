@@ -77,7 +77,8 @@ function fallback(game: GameState, seat: number): PlayerAction {
       const eaten = activeEaten(p);
       const legal = p.hand.filter(c => !eaten.some(e => e.id === c.id) &&
         canCoverPhomEaten(p.hand.filter(other => other.id !== c.id), eaten));
-      return { type: 'discard', cardId: pick(legal).id };
+      const nonFish = game.fishCard ? legal.filter(c => c.r !== game.fishCard?.r) : legal;
+      return { type: 'discard', cardId: pick(nonFish.length ? nonFish : legal).id };
     }
     case 'cate': {
       const cardId = pick(p.hand).id;

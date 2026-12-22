@@ -70,7 +70,8 @@ async function create(client: Client, game: GameId, seat = 0) {
   const [room] = await update([client], () => page.getByRole('button', { name: 'Tạo bàn', exact: true }).click());
   await page.locator('.seat-open').first().waitFor();
   assert.equal(room.room.players[0].position, 0);
-  assert.equal(room.room.players[0].ready, false);
+  assert.equal(room.room.players[0].ready, true);
+  assert.equal(await page.locator('#btn-ready, #auto-ready').count(), 0);
   if (seat !== 0) {
     await update([client], () => page.locator('#btn-stand-up').click());
     await page.locator('#btn-room-settings').waitFor({ state: 'detached' });
@@ -94,7 +95,7 @@ async function closeSettings(page: Page) {
 async function localRoom(page: Page, game: GameId) {
   await page.locator('#open-local').check();
   await page.locator('#open-table').click();
-  await page.locator('#btn-ready').waitFor();
+  await page.locator('#btn-start-online').waitFor();
   assert.equal(await page.locator('dialog[open], [data-position="0"]').count(), 0);
   await page.locator('#btn-room-settings').click();
   await page.locator('#room-change-game').selectOption(game);
@@ -103,17 +104,18 @@ async function localRoom(page: Page, game: GameId) {
 async function launchBots(page: Page, count: number) {
   await closeSettings(page);
   for (let seat = 1; seat <= count; seat++) await page.locator(`[data-position="${seat}"]`).click();
-  await page.locator('#btn-ready').click();
+  assert.equal(await page.locator('#btn-ready, #auto-ready').count(), 0);
   await page.locator('#btn-start-online').click();
 }
 
 async function seatPlayers(clients: Client[]) {
   for (const [i, client] of clients.entries()) {
-    if (i === 0) assert.equal(client.state!.room.players[i].position, 0);
-    else {
-      assert.equal(client.state!.room.players[i].position, null);
-      await update(clients, () => client.page.locator(`[data-position="${i}"]`).click());
+    if (i === 0) {
+      assert.equal(client.state!.room.players[i].position, 0);
+      continue;
     }
+    assert.equal(client.state!.room.players[i].position, null);
+    await update(clients, () => client.page.locator(`[data-position="${i}"]`).click());
     await update(clients, () => client.page.locator('#auto-ready').click());
     await client.page.locator('#auto-ready:checked').waitFor();
   }
@@ -235,7 +237,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     await Promise.all(clients.map(c => c.page.locator('#modal-play-again').click()));
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     assert.equal(await clients[1].page.locator('#btn-start-online').count(), 0);
-    assert.ok(await host.locator('#auto-ready').isChecked());
+    assert.equal(await host.locator('#auto-ready, #btn-ready').count(), 0);
     const replay = await update(clients, () => host.locator('#btn-start-online').click());
     checkViews(replay, count);
     if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
@@ -367,10 +369,11 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const account = page.getByLabel('Tên tài khoản');
     const password = page.getByLabel('Mật khẩu');
     const logout = page.getByRole('button', { name: 'Đăng xuất' });
-    const checkProgress = async (chips: string, rows: number) => {
-      assert.equal(await page.locator('#header-chips').innerText(), chips);
+    const checkProgress = async (rows: number) => {
+      assert.equal(await page.locator('#header-chips').count(), 0);
       await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
       await page.getByRole('dialog').waitFor();
+      assert.equal(await page.locator('#btn-refill-chips').count(), 0);
       assert.equal(await page.locator('.data-table tbody tr').count(), rows);
       await page.keyboard.press('Escape');
     };
@@ -380,15 +383,14 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
       await account.fill(name);
       await password.fill(secret);
       await password.press('Enter');
-      if (name === 'An') await checkProgress('3.800 lộc', 1);
-      else await checkProgress('2.000 lộc', 0);
+      await checkProgress(name === 'An' ? 1 : 0);
       await logout.click();
     }
     await unlock(page);
     await account.fill('An');
     await password.fill(secret);
     await password.press('Enter');
-    await checkProgress('3.800 lộc', 1);
+    await checkProgress(1);
   });
   await t.test('Spring lobby shows seats and online players, opens dialogs and joins as a spectator', async t => {
     const host = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
@@ -411,11 +413,10 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const card = page.locator(`[data-join-code="${created.room.code}"]`);
     const avatar = host.page.locator('[data-mine="true"] .room-avatar');
     assert.equal(await avatar.locator('img').getAttribute('src'), '/images/avatars/bot3.jpg');
-    const badge = avatar.getByText('Chưa sẵn sàng');
-    await badge.waitFor();
-    const labelRect = await badge.boundingBox();
-    const imageRect = await avatar.locator('img').boundingBox();
-    assert.ok(labelRect && imageRect && labelRect.y + labelRect.height <= imageRect.y);
+    assert.equal(await avatar.locator('.seat-ready').count(), 0);
+    await avatar.locator('img').click();
+    await host.page.getByRole('dialog', { name: 'Chat nhanh' }).waitFor();
+    await host.page.keyboard.press('Escape');
     await host.page.getByRole('button', { name: 'Cài đặt bàn', exact: true }).click();
     await host.page.getByRole('dialog', { name: 'Cài đặt bàn' }).waitFor();
     await update([host], async () => { await host.page.locator('#room-change-game').selectOption('poker'); });
@@ -425,7 +426,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await host.page.getByRole('button', { name: 'Xong' }).click();
     await update([host], () => host.page.locator('[data-position="3"]').click());
     await card.locator('[data-position-number="4"][data-state="bot"]').waitFor();
-    await card.locator('[data-position-number="2"][data-state="taken"]').waitFor();
+    await card.locator('[data-position-number="2"][data-state="ready"]').waitFor();
     assert.match(await card.locator('[data-position-number="2"]').innerText(), /An/);
     assert.equal(await card.locator('[data-state="empty"]').filter({ hasText: 'Trống' }).count(), 2);
     await page.screenshot({ path: output + '/spring-lobby.png' });
@@ -435,7 +436,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const [, joined] = await update(clients, () => page.locator('.spring-person').filter({ hasText: created.room.code }).click());
     assert.equal(joined.room.players.at(-1)?.position, null);
     assert.equal(await page.locator('#btn-room-settings, #btn-ready, .chat-messages').count(), 0);
-    await page.locator('.quick-chat-toggle').click();
+    await page.getByRole('button', { name: 'Chat nhanh' }).click();
     await update(clients, () => page.getByText('Nhẹ tay, người nhà cả!').click());
     const fromGuest = host.page.locator('.chat-bubble').filter({ hasText: 'Nhẹ tay' });
     await fromGuest.waitFor();
@@ -443,12 +444,11 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await host.page.getByRole('button', { name: 'Lịch sử chat' }).click();
     await host.page.getByRole('dialog', { name: 'Lịch sử chat' }).getByText(/Nhẹ tay/).waitFor();
     await host.page.keyboard.press('Escape');
-    await update(clients, () => host.page.locator('#btn-ready').click());
-    await avatar.getByText('Sẵn sàng', { exact: true }).waitFor();
+    assert.equal(await host.page.locator('#btn-ready, #auto-ready, .quick-chat-toggle').count(), 0);
     await update(clients, () => host.page.locator('#btn-start-online').click());
     await page.locator('#watch-table').waitFor();
     assert.equal(await page.locator(`[data-chat-avatar="${created.room.players[0].id}"]`).getAttribute('src'), '/images/avatars/bot3.jpg');
-    await host.page.locator('.quick-chat-toggle').click();
+    await host.page.locator('.mini-avatar').click();
     await update(clients, () => host.page.getByText('Thần tài gõ cửa!').click());
     const bubble = page.locator('.chat-bubble').filter({ hasText: 'Thần tài' });
     await bubble.waitFor();
@@ -466,7 +466,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#watch-table').waitFor();
     assert.deepEqual(clients.flatMap(c => c.errors), []);
   });
-  await t.test('Local table works without a socket and keeps seats across manual and automatic readiness', async t => {
+  await t.test('Local host starts without ready controls and keeps table scores between deals', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
     page.setDefaultTimeout(7000);
@@ -484,25 +484,27 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#room-bet').selectOption('50');
     await page.getByRole('button', { name: 'Xong' }).click();
     await page.locator('[data-position="0"]').click();
-    await page.locator('#btn-ready').click();
+    assert.equal(await page.locator('#btn-ready, #auto-ready').count(), 0);
+    assert.deepEqual(await page.locator('.seat-caption small').allTextContents(), ['Bot · 0 lộc', 'Bạn · 0 lộc']);
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
     await page.locator('#btn-show-score').click();
     await page.locator('#modal-play-again').click();
-    await page.locator('#btn-ready').waitFor();
+    await page.locator('#btn-start-online').waitFor();
+    const scores = await page.locator('.seat-caption small').allTextContents();
+    assert.ok(scores.some(text => text.includes('+50 lộc')) && scores.some(text => text.includes('-50 lộc')));
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     await page.locator('#btn-room-settings').click();
     assert.equal(await page.locator('#room-change-game').inputValue(), 'cao');
     assert.equal(await page.locator('#room-bet').inputValue(), '50');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.seat-grid .room-member').count(), 2);
-    assert.ok(await page.locator('#btn-start-online').isDisabled());
-    await page.locator('#auto-ready').check();
+    assert.ok(await page.locator('#btn-start-online').isEnabled());
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
     await page.locator('#btn-show-score').click();
     await page.locator('#modal-play-again').click();
-    await page.locator('#btn-cao-reveal').waitFor();
+    await page.locator('#btn-start-online').waitFor();
   });
   await t.test('A full hand stays visible and tappable when the table resizes', async t => {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
@@ -557,6 +559,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const [host, b, c] = clients;
     await Promise.all(clients.map((client, i) => client.connect(url, i)));
     const created = await create(host, 'cao', 1);
+    await update([host], () => host.page.locator('#btn-stand-up').click());
     for (const [i, client] of [b, c].entries()) {
       await client.page.locator('#ws-join-code').fill(created.room.code);
       await update(clients.slice(0, i + 2), () => client.page.locator('#form-join-room button').click());
@@ -581,6 +584,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await host.page.screenshot({ path: output + '/room-watch.png', fullPage: true });
     for (const client of [b, c]) await update(clients, () => client.page.locator('#btn-cao-reveal').click());
     await host.page.locator('.waiting-results').waitFor();
+    await host.page.locator('.waiting-results + .chat-history-toggle').waitFor();
     assert.ok(await host.page.locator('#btn-start-online').isDisabled());
     await update([host, c], () => host.page.getByRole('button', { name: 'Đuổi Bình' }).click());
     await b.page.locator('#ws-join-code').fill(created.room.code);

@@ -3,11 +3,11 @@
 import { needsComparison } from './showdown.ts';
 import { audio } from './audio.ts';
 import { nextPokerDealer } from './engines/poker.ts';
-import { GAME_META, createGameState } from './engines.ts';
+import { GAME_META, dealAtTable } from './engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
 import { chooseBotAction, interruptingBot } from './bots.ts';
 import type { GameId } from './engines/meta';
-import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
+import { isViewer, tableScore, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient, type Room } from './network';
 import { TableSession, type TableFrame, type RoundSummary, type OnlineSession } from './table/TableSession';
 import { emitEffect, playSound, emitResultEffect, toast } from './components/fx.ts';
@@ -61,7 +61,8 @@ export function mountGame(events: GameEvents) {
       const newRound = previous?.code !== room.code || previous.deal !== room.deal;
       const finished = gameState?.phase === 'gameover';
       const firstResult = finished && (newRound || appState.gameState?.phase !== 'gameover');
-      const dealt = gameState?.players.some(p => p.id === realtime.playerId);
+      const dealt = gameState?.players.some(p => p.id === realtime.playerId) &&
+        room.players.some(p => p.id === realtime.playerId && p.position !== null);
       appState.currentRoom = room;
       appState.watching = gameState;
       if (gameState && dealt && (!finished || appState.isOnlineGame || newRound)) {
@@ -169,7 +170,13 @@ export function mountGame(events: GameEvents) {
     const key = `${gs.gameId}_${gs.log}_${gs.players.map((p) => p.delta).join(',')}`;
     if (appState.recordedEndKey === key) return;
     appState.recordedEndKey = key;
-    if (!isOnline) localOpeningOrder = tienLenOpeningOrder(gs);
+    if (!isOnline) {
+      localOpeningOrder = tienLenOpeningOrder(gs);
+      localPlayers = localPlayers.map(p => {
+        const seat = gs.players.find(s => s.id === p.id);
+        return seat ? { ...p, chips: tableScore(seat, gs) } : p;
+      });
+    }
 
     const meta = GAME_META[gs.gameId];
     const viewerId = isOnline ? realtime.playerId : 'human';
@@ -205,28 +212,13 @@ export function mountGame(events: GameEvents) {
     appState.recordedEndKey = null;
     appState.privacyLocked = false;
 
-    if (appState.profile.chips < appState.betAmount * 2) {
-      arenaStore.dispatch(arenaActions.chipsRefilled());
-      toast('Lì xì thêm 2.000 lộc, chơi tiếp thôi!');
-    }
-
-    let players: Player[] = [];
-    let dealerIndex = null;
-
-    if (mode === PlayMode.LocalPair) {
-      players = [
-        { id: 'local_p1', name: 'Người chơi 1', avatar: appState.profile.avatar, chips: 2000, isBot: false },
-        { id: 'local_p2', name: 'Người chơi 2', chips: 2000, isBot: false },
-      ];
-      dealerIndex = 1;
-    } else {
-      players = localPlayers.map(p => ({ ...p, chips: p.isBot ? 2000 : appState.profile.chips }));
-      const human = players.findIndex(p => !p.isBot);
-      dealerIndex = gameId === 'xidach' ? (appState.xidachAsDealer ? human : (human + players.length - 1) % players.length) : players.length - 1;
-    }
+    const players = localPlayers;
+    const human = players.findIndex(p => !p.isBot);
+    const dealerIndex = mode === PlayMode.Bot && gameId === 'xidach'
+      ? (appState.xidachAsDealer ? human : (human + players.length - 1) % players.length) : players.length - 1;
 
     if (gameId !== 'tienlen') localOpeningOrder = [];
-    const state = createGameState(gameId, players, {
+    const state = dealAtTable(gameId, players, {
       samInstantWin: arenaStore.getState().samInstantWin,
       samOpenerId: appState.gameState?.gameId === 'sam' ? appState.gameState.results?.[0]?.playerId : undefined,
       cateOpenerId: appState.gameState?.gameId === 'cate' ? appState.gameState.results?.[0]?.playerId : undefined,
@@ -459,10 +451,10 @@ export function mountGame(events: GameEvents) {
       }
       const game = appState.gameState;
       if (!game) return;
-      if (game.phase === 'gameover' && appState.mode === PlayMode.Bot && localPlayers.some(p => !p.autoReady)) {
+      if (game.phase === 'gameover' && appState.mode === PlayMode.Bot) {
         appState.localSetup = {
           gameId: game.gameId,
-          players: localPlayers.map(p => ({ ...p, ready: p.autoReady, chips: p.isBot ? 2000 : appState.profile.chips })),
+          players: localPlayers,
         };
         closeModal();
         arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
@@ -490,7 +482,11 @@ export function mountGame(events: GameEvents) {
 
   function launchGame(gameId: GameId, players?: Room['players']) {
     appState.localSetup = null;
-    localPlayers = players ?? [];
+    localPlayers = players ?? [0, 1].map(position => ({
+      id: 'local_p' + (position + 1), name: 'Người chơi ' + (position + 1),
+      avatar: position === 0 ? appState.profile.avatar : undefined,
+      position, chips: 0, isBot: false, ready: true, autoReady: false, connected: true,
+    }));
     startLocalGame(gameId, players ? PlayMode.Bot : PlayMode.LocalPair);
   }
 

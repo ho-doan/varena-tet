@@ -12,6 +12,7 @@ import { PlayerSeat } from './PlayerSeat';
 import { CenterArena } from './CenterArena';
 import { ViewerHand } from './ViewerHand';
 import { EmoteDock, SeatMenu, type Menu } from './Reactions';
+import { QuickChat } from '../online/QuickChat';
 import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 import { ConnectionStatus } from '../../game/network';
@@ -42,7 +43,8 @@ interface GameTableProps {
   hud: ReactNode;
   children: ReactNode;
   actions: ReactNode;
-  chat?: ReactNode;
+  chat: ReactNode;
+  sendChat(text: string): void;
   watching: boolean;
 }
 
@@ -50,7 +52,7 @@ export function GameTable(props: GameTableProps) {
   return <TableEffects><TableLayout {...props} /></TableEffects>;
 }
 
-function TableLayout({ frame, muted, gameId, hud, children, actions, chat, watching }: GameTableProps) {
+function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendChat, watching }: GameTableProps) {
   const shaking = useTableShake();
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
@@ -69,16 +71,16 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, watch
         <span className="table-wm-dir">↺</span>
       </div>
       {frame ? header && bar && <ActiveHand key={`${frame.round}-${frame.viewer.id}`} frame={frame}
-        muted={muted} header={header} bar={bar} /> : children}
+        muted={muted} header={header} bar={bar} chat={chat} sendChat={sendChat} /> : children}
     </section>
     <div className="action-bar" id="table-action-bar" ref={setBar}>{!frame && actions}</div>
-    {chat}
   </div>;
 }
 
 // Only the hand controls reset on a new deal or private handoff. The table stays mounted.
-function ActiveHand({ frame, muted, header, bar }: {
+function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
   frame: TableFrame; muted: boolean; header: HTMLDivElement; bar: HTMLDivElement;
+  chat: ReactNode; sendChat(text: string): void;
 }) {
   const { game, viewer, ctx } = frame;
   const { appState, realtime } = ctx;
@@ -94,9 +96,9 @@ function ActiveHand({ frame, muted, header, bar }: {
   const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
 
   useEffect(() => {
-    if (!menu) return;
+    if (!menu || menu.type === 'dock') return;
     const dismiss = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('.emote-dock,.seat-box,.seat-react-popover')) return;
+      if (event.target instanceof Element && event.target.closest('.seat-box,.seat-react-popover')) return;
       setMenu(null);
     };
     document.addEventListener('click', dismiss);
@@ -119,6 +121,7 @@ function ActiveHand({ frame, muted, header, bar }: {
         {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
+          {chat}
           <button type="button" className="icon-btn hud-mobile-only" id="btn-hud-mute" onClick={ctx.toggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -154,16 +157,17 @@ function ActiveHand({ frame, muted, header, bar }: {
         </div>}
         {!locked && <>
           <CenterArena game={game} viewer={viewer} dispatch={ctx.dispatchPlayerAction} />
-          <ViewerHand frame={frame} controls={controls}>
+          <ViewerHand frame={frame} controls={controls} onChat={() => setMenu({ type: 'dock' })}>
             {room && <span className="player-presence" data-online={!disconnected && present(viewer.id)}>
               {disconnected ? 'Đang kết nối lại…' : present(viewer.id) ? 'Online' : 'AFK'}
             </span>}
-            <EmoteDock open={menu?.type === 'dock'} onToggle={() => setMenu(menu ? null : { type: 'dock' })}
-              onEmote={send} onPick={id => {
-                if (opponents.length === 1) send(id, opponents[0].player.id);
-                else setMenu({ type: 'target', item: id });
-              }} />
           </ViewerHand>
+          {menu?.type === 'dock' && <QuickChat send={sendChat} onClose={() => setMenu(null)}>
+            <EmoteDock onEmote={send} onPick={id => {
+              if (opponents.length === 1) send(id, opponents[0].player.id);
+              else setMenu({ type: 'target', item: id });
+            }} />
+          </QuickChat>}
         </>}
       {createPortal(disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
         : !locked && <ActionBar frame={frame} controls={controls} replay={replay} />, bar)}

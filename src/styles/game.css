@@ -158,13 +158,6 @@ select:focus-visible {
   flex-shrink: 0;
 }
 
-.chip-readout {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--brass-bright);
-  white-space: nowrap;
-}
-
 .icon-btn {
   width: 36px;
   height: 36px;
@@ -1312,6 +1305,8 @@ html:has(.table-shell[data-table-phase='playing']) {
 
 /* Player Badge Pill + Quick Emote Dock */
 .player-badge-pill {
+  color: inherit;
+  font: inherit;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1353,49 +1348,9 @@ html:has(.table-shell[data-table-phase='playing']) {
   font-weight: 500;
 }
 
-.emote-dock {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.emote-trigger {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 175, 92, 0.4);
-  background: rgba(68, 10, 14, 0.92);
-  font-size: 15px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  transition: transform 150ms var(--ease-out);
-}
-
-.emote-trigger:hover {
-  transform: scale(1.1);
-}
-
-.emote-popover {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  z-index: 60;
-  width: 248px;
-  max-width: min(248px, 86vw);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(84, 12, 18, 0.98), rgba(46, 7, 11, 0.98));
-  border: 1.5px solid rgba(253, 224, 71, 0.62);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.2);
-}
-
 .emote-row-emoji {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 2px;
@@ -2610,18 +2565,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   font-size: 13px;
 }
 
-/* Table Chat Bar inside Online Play */
-.mini-chat-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 4px 0;
-  text-align: left;
-  font-size: 13px;
-}
-
 /* ==========================================================================
    Rules & History Views
    ========================================================================== */
@@ -3175,12 +3118,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     height: 22px;
   }
 
-  .emote-trigger {
-    width: 22px;
-    height: 22px;
-    font-size: 12px;
-  }
-
   .player-phom-tray {
     padding: 2px 8px;
     gap: 8px;
@@ -3281,11 +3218,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
   .raise-group input[type='range'] {
     width: 96px;
-  }
-
-  .mini-chat-strip {
-    padding: 2px 8px;
-    font-size: 11px;
   }
 
 }
@@ -3859,12 +3791,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     padding: 1.5px;
   }
 
-  .emote-trigger {
-    width: 24px;
-    height: 24px;
-    font-size: 13px;
-  }
-
   .player-hand-label {
     font-size: 11px;
   }
@@ -3917,14 +3843,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .action-bar:has(.raise-group) > button {
     min-height: 36px;
     font-size: 12px;
-  }
-
-  /* Keep online table chat super slim on mobile */
-  .mini-chat-strip {
-    flex-shrink: 0;
-    padding: 4px 8px;
-    gap: 6px;
-    font-size: 11.5px;
   }
 
 }

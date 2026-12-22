@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useArenaSelector } from '../state/hooks';
-import { formatChips } from '../game/components/utils';
 import { useMotion } from './MotionSettings';
 import { Rules } from './Rules';
 import { History } from './History';
@@ -8,7 +6,6 @@ import { FestivalDialog } from './FestivalDialog';
 
 export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute(): void }) {
   const { openSettings } = useMotion();
-  const chips = useArenaSelector(state => state.profile.chips);
   const [dialog, setDialog] = useState<'Luật chơi' | 'Lịch sử' | null>(null);
 
   return <>
@@ -18,9 +15,6 @@ export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute()
         <span>Tết Tụ Tập</span>
       </div>
       <div className="topbar-actions">
-        <span className="chip-readout tabular-nums" id="header-chips" title="Lộc đầu năm">
-          {formatChips(chips)} lộc
-        </span>
         <button type="button" className="icon-btn" aria-label="Luật chơi" title="Luật chơi" aria-haspopup="dialog"
           onClick={() => setDialog('Luật chơi')}>
           <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" aria-hidden="true">

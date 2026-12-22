@@ -102,7 +102,7 @@ async function change(fn) {
 
 async function chat(i, phrase) {
   const { page, name } = clients[i];
-  await page.locator('.quick-chat-toggle').tap();
+  await page.getByRole('button', { name: 'Chat nhanh' }).tap();
   await pause(680);
   await change(() => page.locator('.quick-phrases').getByText(phrase, { exact:true }).tap());
   const sender = clients[i].state.room.players[i].id;
@@ -153,7 +153,6 @@ try {
   await pause(750);
   await change(() => b.locator('#btn-ready').tap());
   await pause(650);
-  await change(() => a.locator('#btn-ready').tap());
   await pause(1100);
   const table = await a.locator('#felt-table').elementHandle();
   await change(() => a.locator('#btn-start-online').tap());
@@ -204,7 +203,8 @@ try {
   mark('results',results.map(r => r.name + ' ' + r.delta).join(' · '));
   await pause(3500);
   await both(p => p.locator('#modal-play-again').tap());
-  await both(p => p.locator('#btn-ready').waitFor());
+  await a.locator('#btn-start-online').waitFor();
+  await b.locator('#btn-ready').waitFor();
   assert.ok(await table.evaluate(el => el === document.getElementById('felt-table')));
   await pause(620);
   await both(p => p.locator('.chat-history-toggle').tap());

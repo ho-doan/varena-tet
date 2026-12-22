@@ -17,7 +17,7 @@ import {
 } from './engines.ts';
 import { tlRankValue } from './cards.ts';
 import { findFourPairsInterrupt } from './engines/tienlen.ts';
-import { activeEaten, talaSends } from './engines/phom.ts';
+import { activeEaten, phomCardPoint, talaSends } from './engines/phom.ts';
 import { canPlayCate } from './engines/cate.ts';
 import { samPlays, suggestSam } from './engines/sam.ts';
 
@@ -166,7 +166,18 @@ function botPhom(state: GameStates['phom' | 'tala'], player: GameStates['phom'][
     return true;
   });
   const pool = candidates.filter((c) => !protectedIds.has(c.id));
-  const list = pool.length ? pool : candidates;
+  let list = pool.length ? pool : candidates;
+  if (state.fishCard) {
+    const fish = state.fishCard;
+    const nonFish = list.filter(c => c.r !== fish.r);
+    const looseFish = pool.filter(c => c.r === fish.r);
+    // Only risk a high pair (e.g. two kings) or a high final discard when it saves the most points.
+    if (looseFish.length && phomCardPoint(fish) >= 11 && (looseFish.length >= 2 || player.discardCount >= 3) &&
+        nonFish.every(c => phomCardPoint(c) < phomCardPoint(fish))) {
+      return { type: 'discard', cardId: looseFish[0].id };
+    }
+    if (nonFish.length) list = nonFish;
+  }
 
   const scored = list.map((c) => {
     let utility = 0;
@@ -177,7 +188,7 @@ function botPhom(state: GameStates['phom' | 'tala'], player: GameStates['phom'][
       if (o.s === c.s && Math.abs(o.r - c.r) === 1) utility += 11;
       if (o.s === c.s && Math.abs(o.r - c.r) === 2) utility += 6;
     }
-    const pts = c.r === 14 ? 1 : c.r;
+    const pts = phomCardPoint(c);
     return { c, discardScore: pts - utility * 0.7 };
   }).sort((a, b) => b.discardScore - a.discardScore);
 

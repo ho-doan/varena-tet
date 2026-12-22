@@ -30,6 +30,8 @@ export interface Player {
 }
 
 export interface Seat extends Player {
+  /** Signed table total before this deal. Betting chips belong to this deal only. */
+  openingScore?: number;
   queuedCardIds?: string[];
   hand: TableCard[];
   seat: number;
@@ -59,6 +61,10 @@ export interface Seat extends Player {
 
 export interface Viewer extends Seat {
   hand: Card[];
+}
+
+export function tableScore(player: Seat, game: TableState) {
+  return (player.openingScore ?? 0) + (game.phase === 'gameover' ? player.delta : 0);
 }
 
 export function isViewer(seat: Seat): seat is Viewer {

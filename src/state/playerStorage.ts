@@ -58,7 +58,6 @@ export function loadProfile(account: string): PlayerProfile {
   return {
     avatar: isAvatar(raw.avatar) ? raw.avatar : 0,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : DEFAULT_PROFILE.name,
-    chips: typeof raw.chips === 'number' && Number.isFinite(raw.chips) && raw.chips >= 0 ? raw.chips : DEFAULT_PROFILE.chips,
     wins: typeof raw.wins === 'number' && Number.isFinite(raw.wins) ? raw.wins : 0,
     losses: typeof raw.losses === 'number' && Number.isFinite(raw.losses) ? raw.losses : 0,
   };

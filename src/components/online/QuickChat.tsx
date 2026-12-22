@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Room } from '../../game/network';
+import type { Player } from '../../game/gameTypes';
 import { getAvatarUrl } from '../../game/components/utils';
 import { FestivalDialog } from '../FestivalDialog';
 
@@ -11,7 +12,7 @@ const phrases = [
 ];
 
 type Message = Room['chat'][number];
-type Member = Room['players'][number];
+type Member = Player & { position?: number | null; seat?: number };
 const duration = 5000;
 
 function ChatBubble({ player, message, expires }: { player: Member; message: Message; expires: number }) {
@@ -56,17 +57,17 @@ function ChatBubble({ player, message, expires }: { player: Member; message: Mes
   if (!visible) return null;
   return createPortal(<div ref={ref} className="chat-bubble" role="status" data-sender={player.id}>
     <span className="chat-bubble-text">{message.text}</span>
-    <span className="chat-bubble-sender"><img src={getAvatarUrl(player, player.position ?? 0)} alt="" />{player.name}</span>
+    <span className="chat-bubble-sender"><img src={getAvatarUrl(player, player.position ?? player.seat ?? 0)} alt="" />{player.name}</span>
   </div>, document.body);
 }
 
-function recentMessages(room: Room, clockOffset: number) {
+function recentMessages(chat: Message[], players: Member[], clockOffset: number) {
   const latest = new Map<Member, Message>();
   const cutoff = Date.now() + clockOffset - duration;
-  for (const message of room.chat) {
+  for (const message of chat) {
     if (message.ts <= cutoff) continue;
     // Older servers only send a display name. Avoid guessing between namesakes.
-    const matches = room.players.filter(p => message.senderId ? p.id === message.senderId :
+    const matches = players.filter(p => message.senderId ? p.id === message.senderId :
       message.sender !== 'Hệ thống' && p.name === message.sender);
     if (matches.length === 1) latest.set(matches[0], message);
   }
@@ -74,26 +75,17 @@ function recentMessages(room: Room, clockOffset: number) {
     message={message} expires={message.ts + duration - clockOffset} />);
 }
 
-export function QuickChat({ room, clockOffset, send }: { room: Room; clockOffset: number; send(text: string): void }) {
-  const [panel, setPanel] = useState<'quick' | 'history' | null>(null);
-  const log = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [panel, room.chat.at(-1)?.id]);
-
+export function QuickChat({ send, onClose, children }: {
+  send(text: string): void; onClose(): void; children?: ReactNode;
+}) {
   function post(text: string) {
     if (!text.trim()) return;
     send(text.trim());
-    setPanel(null);
+    onClose();
   }
 
-  return <div className="mini-chat-strip">
-    {recentMessages(room, clockOffset)}
-    <button type="button" className="btn-ghost btn-sm quick-chat-toggle" aria-haspopup="dialog"
-      onClick={() => setPanel('quick')}>Chat nhanh</button>
-    <button type="button" className="btn-ghost btn-sm chat-history-toggle" aria-haspopup="dialog"
-      onClick={() => setPanel('history')}>Lịch sử chat</button>
-    {panel === 'quick' && <FestivalDialog title="Chat nhanh" onClose={() => setPanel(null)}>
+  return <FestivalDialog title="Chat nhanh" onClose={onClose}>
+    <div className="grid gap-3">
       <div className="quick-phrases">
         {phrases.map(text => <button type="button" key={text} className="btn-ghost"
           onClick={() => post(text)}>{text}</button>)}
@@ -105,15 +97,36 @@ export function QuickChat({ room, clockOffset, send }: { room: Room; clockOffset
         <input type="text" name="message" aria-label="Tin nhắn" placeholder="Tự viết một câu…" maxLength={140} />
         <button type="submit" className="btn-emerald btn-sm">Gửi</button>
       </form>
-    </FestivalDialog>}
-    {panel === 'history' && <FestivalDialog title="Lịch sử chat" onClose={() => setPanel(null)}>
+      {children}
+    </div>
+  </FestivalDialog>;
+}
+
+export function ChatHistory({ chat, players, clockOffset }: { chat: Message[]; players: Member[]; clockOffset: number }) {
+  const [open, setOpen] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [open, chat.at(-1)?.id]);
+
+  return <>
+    {recentMessages(chat, players, clockOffset)}
+    <button type="button" className="btn-ghost btn-sm chat-history-toggle" aria-haspopup="dialog"
+      aria-label="Lịch sử chat" title="Lịch sử chat" onClick={() => setOpen(true)}>
+      <svg aria-hidden="true" className="hidden max-[940px]:block" width="17" height="17" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM8 8h8m-8 5h5" />
+      </svg>
+      <span className="max-[940px]:hidden">Lịch sử chat</span>
+    </button>
+    {open && <FestivalDialog title="Lịch sử chat" onClose={() => setOpen(false)}>
       <div className="chat-messages" ref={log} role="log">
-        {room.chat.map(m => <div key={m.id}>
+        {chat.map(m => <div key={m.id}>
           <strong>{m.sender}</strong> <time>{new Date(m.ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           <div>{m.text}</div>
         </div>)}
-        {!room.chat.length && <p>Chưa có tin nhắn.</p>}
+        {!chat.length && <p>Chưa có tin nhắn.</p>}
       </div>
     </FestivalDialog>}
-  </div>;
+  </>;
 }

@@ -156,7 +156,8 @@ export function ActionBar({ frame, controls, replay }: {
         </span>
       </div>
       <button type="button" className="btn-gold" id="btn-bet-raise" onClick={() => dispatch({ type: 'raise', amount: raiseVal })} disabled={!isMyTurn || !canRaise}>Tố</button>
-      <button type="button" className="btn-emerald" id="btn-bet-allin" onClick={() => dispatch({ type: 'allin' })} disabled={!isMyTurn || !canAllIn}>Tất tay</button>
+      <button type="button" className="btn-emerald" id="btn-bet-allin" title={`Tất tay ${formatChips(viewer.chips)} chip`}
+        onClick={() => dispatch({ type: 'allin' })} disabled={!isMyTurn || !canAllIn}>Tất tay</button>
     </>;
   }
 

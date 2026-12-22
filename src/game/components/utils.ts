@@ -5,6 +5,10 @@ export function formatChips(num: number) {
   return Number(num || 0).toLocaleString('vi-VN');
 }
 
+export function formatScore(score: number) {
+  return (score > 0 ? '+' : '') + formatChips(score);
+}
+
 export function getAvatarUrl(player: Player, fallbackIdx = 0) {
   if (!player) return AVATAR_FILES[0];
   if (isAvatar(player.avatar)) return AVATAR_FILES[player.avatar];

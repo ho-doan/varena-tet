@@ -1,6 +1,7 @@
 import { isCard, type Seat, type TableState } from '../../game/gameTypes';
 import { getOpponentDisplayCards } from '../../game/table/seats';
-import { formatChips, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
+import { formatScore, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
+import { tableScore } from '../../game/gameTypes';
 import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePlayerEffects } from './TableEffects';
 import { CoinIcon } from '../icons/TableIcons';
@@ -89,7 +90,7 @@ export function PlayerSeat({ player, anchor, game, connected, onPick }: SeatProp
         <div className="seat-info">
           <span className="seat-name">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
           {connected !== undefined && <span className="player-presence" data-online={connected}>{connected ? 'Online' : 'AFK'}</span>}
-          <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatChips(player.chips)}</span></span>
+          <span className="seat-chips tabular-nums"><CoinIcon /><span className="seat-chips-val">{formatScore(tableScore(player, game))}</span></span>
           {status && <span className="seat-status">{status}</span>}
         </div>
       </div>

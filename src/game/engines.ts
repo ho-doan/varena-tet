@@ -69,6 +69,19 @@ export {
   evaluateXiDachHand,
 };
 
+/** A negative table total must never prevent a player from calling or going all-in. */
+export function dealAtTable(gameId: GameId, players: Player[], options: GameOptions & { betAmount: number }) {
+  const betting = gameId === 'poker' || gameId === 'lieng' || gameId === 'to';
+  const seats = betting ? players.map(({ id, name, avatar, isBot }) => ({
+    id, name, avatar, isBot, chips: Math.max(2000, options.betAmount * 2),
+  })) : players;
+  const game = createGameState(gameId, seats, options);
+  for (const seat of game.players) {
+    seat.openingScore = players[seat.seat].chips;
+  }
+  return game;
+}
+
 export function createGameState<G extends GameId>(gameId: G, players: Player[], options?: GameOptions): GameStates[G];
 export function createGameState(gameId: GameId, players: Player[], options: GameOptions = {}): GameState {
   const { minPlayers, maxPlayers } = GAME_META[gameId];
@@ -187,6 +200,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       name: p.name,
       avatar: p.avatar,
       chips: p.chips,
+      openingScore: p.openingScore,
       isBot: p.isBot,
       seat: p.seat,
       hand: visibleHand,

@@ -14,20 +14,27 @@ export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
 }) {
   const { profile, betAmount, phomFish, phomProgressive, samInstantWin, tienLenRules } = useArenaSelector(s => s);
   const [gameId, setGame] = useState<GameId>(setup?.gameId ?? 'tienlen');
+  const [chat, setChat] = useState<Room['chat']>([]);
   const [players, setPlayers] = useState<Room['players']>(setup?.players ?? [{
-    name: profile.name, avatar: profile.avatar, chips: profile.chips, id: 'human', position: 0, isBot: false,
-    ready: false, autoReady: false, connected: true,
+    name: profile.name, avatar: profile.avatar, chips: 0, id: 'human', position: 0, isBot: false,
+    ready: true, autoReady: false, connected: true,
   }]);
   useEffect(() => {
     if (setup) setPlayers(setup.players);
   }, [setup]);
   const room: Room = {
     gameId, players, maxPlayers: GAME_META[gameId].maxPlayers, betAmount, phomFish, phomProgressive, samInstantWin,
-    tienLenRules, hostId: 'human', chat: [], code: '', deal: 0,
+    tienLenRules, hostId: 'human', chat, code: '', deal: 0,
   };
   const controls: RoomControls = {
     playerId: 'human', status: ConnectionStatus.Connected, clockOffset: 0,
     leaveRoom: onLeave,
+    sendChat(text) {
+      const sender = frame?.viewer ?? players.find(p => !p.isBot)!;
+      const message = { id: crypto.randomUUID(), senderId: sender.id, sender: sender.name, ts: Date.now(), text };
+      setChat(log => [...log.slice(-24), message]);
+      return true;
+    },
     changeGame(id, amount) {
       const limit = GAME_META[id].maxPlayers;
       if (players.some(p => p.position !== null && p.position >= limit)) {
@@ -38,13 +45,13 @@ export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
       arenaStore.dispatch(arenaActions.betChanged(amount));
     },
     chooseSeat(position) {
-      setPlayers(players.map(p => p.isBot ? p : { ...p, position, ready: false, autoReady: false }));
+      setPlayers(players.map(p => p.isBot ? p : { ...p, position, ready: position !== null }));
     },
     addBot(position) {
       if (position === undefined || players.some(p => p.position === position)) return;
       const index = BOT_NAMES.findIndex((_, i) => !players.some(p => p.id === 'bot_' + i));
       setPlayers([...players, {
-        id: 'bot_' + index, name: 'Bot ' + BOT_NAMES[index], position, chips: 2000,
+        id: 'bot_' + index, name: 'Bot ' + BOT_NAMES[index], position, chips: 0,
         isBot: true, ready: true, autoReady: true, connected: true,
       }]);
     },
