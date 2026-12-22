@@ -22,8 +22,38 @@ export function GameApp() {
   }, []);
 
   return <MotionProvider>
-    {splash || !account ? <Welcome splash={splash} /> : <Arena key={account} />}
+    {splash || !account ? <Welcome splash={splash} /> : <ActiveTab key={account} account={account} />}
   </MotionProvider>;
+}
+
+// Only the newest tab may reconnect. Otherwise two open tabs keep taking
+// the same server seat back from each other after each socket close.
+function ActiveTab({ account }: { account: string }) {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const key = 'arena_tab_v1:' + account;
+    const id = crypto.randomUUID();
+    function checkOwner() {
+      if (localStorage.getItem(key) !== id) setActive(false);
+    }
+    function changed(event: StorageEvent) {
+      if (event.key === key || event.key === null) checkOwner();
+    }
+    window.addEventListener('storage', changed);
+    window.addEventListener('pageshow', checkOwner);
+    localStorage.setItem(key, id);
+    setActive(true);
+    return () => {
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', checkOwner);
+    };
+  }, [account]);
+  return active ? <Arena /> : <div className="modal-backdrop">
+    <div className="modal-panel" role="status">
+      <h2>Đang chơi ở tab khác</h2>
+      <button className="btn-gold" onClick={() => location.reload()}>Chơi ở tab này</button>
+    </div>
+  </div>;
 }
 
 function Arena() {

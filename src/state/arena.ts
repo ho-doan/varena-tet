@@ -20,6 +20,7 @@ export interface PlayerProfile {
 }
 
 export interface MatchResult {
+  dealId?: string;
   ts: number;
   gameName: string;
   mode: string;

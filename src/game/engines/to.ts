@@ -184,7 +184,7 @@ export function applyToAction(state: GameStates['to'], playerId: string, action:
 
 function finalizeTo(state: GameStates['to']) {
   state.phase = 'gameover';
-  const { evals } = distributeSidePots(
+  const { evals, settlements } = distributeSidePots(
     state.players,
     evaluatePokerHand,
     (a, b) => comparePokerEval(a, b, true),
@@ -193,16 +193,16 @@ function finalizeTo(state: GameStates['to']) {
     .flatMap((p, idx) => evals[idx] ? [{ p, ev: evals[idx] }] : [])
     .sort((a, b) => comparePokerEval(b.ev, a.ev, true));
 
-  const winner = contenders[0];
+  state.settlements = settlements;
   state.results = state.players.map((p) => {
     const ev = evaluatePokerHand(p.hand);
     return {
       playerId: p.id,
       name: p.name,
       rank: p.folded ? 99 : contenders.findIndex((c) => c.p.id === p.id) + 1,
-      handLabel: p.folded ? 'Đã úp bỏ' : ev.label,
+      handLabel: p.folded ? 'Đã úp bỏ' : contenders.length === 1 ? 'Các nhà khác đã bỏ' : ev.label,
       delta: p.delta,
     };
   }).sort((a, b) => a.rank - b.rank);
-  state.log = `${winner.p.name} thắng ${state.pot} chip với ${winner.ev.label}!`;
+  state.log = contenders.length === 1 ? `${contenders[0].p.name} lấy pot vì các nhà khác đã bỏ.` : settlements[0];
 }

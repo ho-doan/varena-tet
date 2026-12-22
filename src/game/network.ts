@@ -39,7 +39,7 @@ export interface Room extends RoomInfo {
   samInstantWin: boolean;
   tienLenRules: TienLenRules;
   hostId: string;
-  players: (Player & { position: number | null; ready: boolean; autoReady: boolean; connected: boolean })[];
+  players: (Player & { position: number | null; ready: boolean; autoReady: boolean; reviewing?: boolean; connected: boolean })[];
   chat: { id: string; senderId?: string; sender: string; text: string; ts: number }[];
 }
 
@@ -84,13 +84,16 @@ interface RealtimeHandlers {
   onError?(message: string): void;
 }
 
+interface SeatTicket { code: string; playerId: string; resumeKey: string; url: string }
+
 export class RealtimeClient {
   private readonly handlers: RealtimeHandlers;
   private ws: WebSocket | ArenaHttp | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private manualClose = false;
-  private resume: { code: string; playerId: string; resumeKey: string; url: string } | null = null;
+  private resume: SeatTicket | null = null;
+  private readonly account: string | null;
   private turnEndsAt?: number;
   clockOffset = 0;
   playerId: string | null = null;
@@ -98,8 +101,37 @@ export class RealtimeClient {
   rooms: RoomSummary[] = [];
   people: OnlinePerson[] = [];
 
-  constructor(handlers: RealtimeHandlers = {}) {
+  constructor(handlers: RealtimeHandlers = {}, account: string | null = null) {
     this.handlers = handlers;
+    this.account = account;
+  }
+
+  private seatKey(url: string) {
+    return 'arena_seat_v1:' + JSON.stringify([this.account, url]);
+  }
+
+  private restoreSeat(url: string) {
+    if (this.resume?.url === url) return;
+    this.resume = null;
+    if (!this.account) return;
+    try {
+      const ticket = JSON.parse(localStorage.getItem(this.seatKey(url)) ?? 'null');
+      if (ticket?.url === url && [ticket.code, ticket.playerId, ticket.resumeKey].every(v => typeof v === 'string' && v)) {
+        this.resume = ticket;
+      }
+    } catch { /* Browser storage unavailable. */ }
+  }
+
+  private saveSeat(ticket: SeatTicket | null) {
+    const old = this.resume;
+    if (ticket && old && old.url === ticket.url && old.code === ticket.code &&
+        old.playerId === ticket.playerId && old.resumeKey === ticket.resumeKey) return;
+    this.resume = ticket;
+    if (!this.account) return;
+    try {
+      if (ticket) localStorage.setItem(this.seatKey(ticket.url), JSON.stringify(ticket));
+      else if (old) localStorage.removeItem(this.seatKey(old.url));
+    } catch { /* In-memory reconnect still works. */ }
   }
 
   getSavedUrl() {
@@ -153,6 +185,7 @@ export class RealtimeClient {
     }
 
     this.ws = socket;
+    this.restoreSeat(socket.url);
 
     if (socket instanceof WebSocket) socket.onopen = () => {
       if (this.ws !== socket) return;
@@ -204,7 +237,7 @@ export class RealtimeClient {
       if (msg.type === 'room:state') {
         const entering = this.resume?.code !== msg.room.code;
         if (this.playerId && msg.resumeKey) {
-          this.resume = { playerId: this.playerId, code: msg.room.code, resumeKey: msg.resumeKey, url: socket.url };
+          this.saveSeat({ playerId: this.playerId, code: msg.room.code, resumeKey: msg.resumeKey, url: socket.url });
         }
         this.turnEndsAt = msg.gameState?.turnEndsAt;
         this.clockOffset = msg.serverTime ? msg.serverTime - Date.now() : 0;
@@ -217,7 +250,7 @@ export class RealtimeClient {
       }
       if (msg.type === 'room:left') {
         if (msg.playerId) this.playerId = msg.playerId;
-        this.resume = null;
+        this.saveSeat(null);
         this.turnEndsAt = undefined;
         if (this.status !== ConnectionStatus.Connected) this.setStatus(ConnectionStatus.Connected);
         this.handlers.onRoomLeft?.();
@@ -315,7 +348,7 @@ export class RealtimeClient {
   }
 
   leaveRoom() {
-    this.resume = null;
+    this.saveSeat(null);
     if (this.status !== ConnectionStatus.Connected) {
       this.handlers.onRoomLeft?.();
       return true;
@@ -345,6 +378,10 @@ export class RealtimeClient {
 
   changeGame(gameId: GameId, betAmount: number) {
     return this.send({ type: 'room:change_game', gameId, betAmount });
+  }
+
+  finishReview(deal: number) {
+    return this.send({ type: 'room:reviewed', deal });
   }
 
   startGame() {

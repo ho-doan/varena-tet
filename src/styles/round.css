@@ -1,0 +1,47 @@
+.round-panel[open] {
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  width: min(570px, 100vw - 20px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 3vw, 22px);
+  color: var(--ink-primary);
+  text-align: left;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.round-panel::backdrop { background: rgba(25, 3, 6, .93); backdrop-filter: blur(10px); }
+.round-panel .round-scroll { overflow: auto; overscroll-behavior: contain; }
+.round-panel .panel-sub { font-size: 14px; line-height: 1.5; margin: 0 0 10px; }
+.round-panel small, .chi-details { display: block; color: var(--ink-secondary); font-size: 13px; line-height: 1.5; }
+.round-panel .score-detail, .chi-details div::first-line { color: var(--brass-bright); }
+.round-panel .result-row > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.round-panel .modal-actions { margin-top: 12px; gap: 6px; flex-wrap: wrap; }
+.round-panel .modal-actions button { padding-inline: clamp(9px, 2vw, 16px); flex: 1 0 auto; }
+.compare-hand, .chi-details div {
+  background: rgba(62, 8, 11, .75);
+  border: 1px solid #f4ce672b;
+  border-radius: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+.chi-details div { white-space: pre-line; }
+.compare-hand[data-self=true] { border-color: var(--brass); }
+.compare-hand b { display: block; color: var(--brass-bright); }
+.compare-line, .compare-cards { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.compare-line { justify-content: space-between; margin-top: 5px; }
+.compare-cards span {
+  border-radius: 5px;
+  padding: 7px 3px;
+  min-width: 33px;
+  text-align: center;
+  background: #fff8e8;
+  box-shadow: inset 0 -2px #dbceb1;
+  color: #1a2433;
+  font: bold 16px/1.4 Georgia, serif;
+}
+.compare-cards span[data-red=true] { color: #b21727; }
+.room-avatar .seat-interact { padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; position: relative; }
+.room-avatar .seat-interact::after { content: '🍅'; position: absolute; bottom: -2px; right: -6px; font-size: 14px; }
+.room-avatar .seat-interact img { display: block; }

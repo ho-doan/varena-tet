@@ -3,9 +3,10 @@ import { arenaStore } from '../../state/arenaStore';
 import { ConnectionStatus, type RealtimeClient, type Room, type RoomSummary } from '../network';
 
 export interface RoundSummary {
+  viewerId?: string;
   game: TableState;
   online: boolean;
-  onReplay: () => void;
+  onReplay?: () => void;
   onClose: () => void;
 }
 

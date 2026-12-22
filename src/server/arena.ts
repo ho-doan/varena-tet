@@ -1,4 +1,5 @@
 /** Shared authoritative room rules. Node pushes updates, Sites pulls snapshots on demand. */
+import { needsComparison } from '../game/showdown.ts';
 import { BOT_NAMES, isGameId, type GameId } from '../game/engines/meta.ts';
 import { isPlayerAction, type GameState, type Seat } from '../game/gameTypes.ts';
 import { GAME_META, createGameState, sanitizeStateForPlayer } from '../game/engines.ts';
@@ -32,6 +33,7 @@ interface RoomPlayer {
   isBot: boolean;
   ready: boolean;
   autoReady: boolean;
+  reviewing?: boolean;
   position: number | null;
   ws: Peer | null;
   resumeKey?: string;
@@ -159,6 +161,7 @@ export function createArena(pull = false) {
       ready: p.ready,
       position: p.position,
       autoReady: p.autoReady,
+      reviewing: !!p.reviewing,
       connected: online(p),
     }));
 
@@ -197,7 +200,10 @@ export function createArena(pull = false) {
     room.tienLenOpeningOrder = tienLenOpeningOrder(room.gameState);
     for (const gp of room.gameState.players) {
       const rp = room.players.find((x) => x.id === gp.id);
-      if (rp) rp.chips = gp.chips;
+      if (rp) {
+        rp.chips = gp.chips;
+        rp.reviewing = !rp.isBot && needsComparison(room.gameState);
+      }
     }
   }
 
@@ -497,6 +503,17 @@ export function createArena(pull = false) {
       return;
     }
 
+    if (msg.type === 'room:reviewed') {
+      if (member.reviewing && room.deal === msg.deal) {
+        member.reviewing = false;
+        broadcastRoomState(room);
+      }
+      return;
+    }
+    if ((msg.type === 'room:start' || msg.type === 'room:change_game') && room.players.some(p => p.reviewing && online(p))) {
+      sendJson(ws, { type: 'error', error: 'Chờ người chơi xem xong bảng điểm.' });
+      return;
+    }
     if (msg.type === 'room:seat') {
       const position = msg.position;
       if (participating || (position !== null && (typeof position !== 'number' || !Number.isInteger(position) ||
@@ -613,6 +630,7 @@ export function createArena(pull = false) {
       }
       if (room.gameId !== nextGame.id) room.tienLenOpeningOrder = undefined;
       if (seated.some(p => p.position! >= nextGame.maxPlayers)) seated.forEach((p, i) => { p.position = i; });
+      for (const p of room.players) p.reviewing = false;
       room.gameId = nextGame.id;
       room.maxPlayers = nextGame.maxPlayers;
       room.betAmount = Math.max(50, Math.min(5000, Number(msg.betAmount) || nextGame.defaultBet));
@@ -631,6 +649,7 @@ export function createArena(pull = false) {
       }
       clearBotTimer(room);
       room.deal++;
+      for (const p of room.players) p.reviewing = false;
       ready.forEach((p) => {
         p.ready = p.autoReady;
         if (p.chips < room.betAmount * 2) p.chips = 2000;

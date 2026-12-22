@@ -12,13 +12,31 @@ import { GameTable, TurnClock } from '../table/GameTable';
 import { isCard, type OnlineState } from '../../game/gameTypes';
 import { formatCardText } from '../../game/cards';
 import { QuickChat } from './QuickChat';
+import { createPortal } from 'react-dom';
+import { RoundResult } from '../RoundResult';
+import { SeatMenu, type Menu } from '../table/Reactions';
+import { usePlayerEffects } from '../table/TableEffects';
+import { emitEffect } from '../../game/components/fx';
 import { FestivalDialog } from '../FestivalDialog';
 
 type Command = 'chooseSeat' | 'setReady' | 'kick' | 'addBot' | 'changeGame' | 'startGame' | 'leaveRoom'
   | 'setTienLenRules' | 'setPhomProgressive' | 'setPhomFish' | 'setSamInstantWin';
 export type RoomControls = Pick<RealtimeClient, 'status' | 'playerId' | 'clockOffset'>
-  & Partial<Pick<RealtimeClient, 'sendChat'>>
+  & Partial<Pick<RealtimeClient, 'sendChat' | 'sendReaction'>>
   & { [K in Command]: (...args: Parameters<RealtimeClient[K]>) => void };
+
+function RoomAvatar({ player, onPick }: {
+  player: Room['players'][number];
+  onPick?: (rect: DOMRect) => void;
+}) {
+  const { ref, className } = usePlayerEffects(player.id);
+  const avatar = <img data-chat-avatar={player.id} src={getAvatarUrl(player, player.position ?? 0)}
+    alt="" width="48" height="48" draggable={false} />;
+  return <div ref={ref} className={className}>
+    {onPick ? <button type="button" className="seat-interact" aria-label={'Tương tác với ' + player.name}
+      onClick={e => onPick(e.currentTarget.getBoundingClientRect())}>{avatar}</button> : avatar}
+  </div>;
+}
 
 export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: {
   frame: TableFrame | null; muted: boolean;
@@ -33,11 +51,30 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   const hasSeat = me?.position != null;
   const inviteBot = canManage && hasSeat;
   const connected = (p: Room['players'][number]) => p.connected && (p.id !== realtime.playerId || realtime.status === 'connected');
+  const reviewing = seated.filter(p => p.reviewing && connected(p)).length;
   const ready = seated.filter(p => p.ready && connected(p)).length;
   const meta = GAME_META[r.gameId];
   const [panel, setPanel] = useState<'people' | 'results' | null>(null);
+  const [menu, setMenu] = useState<Extract<Menu, { type: 'seat' }> | null>(null);
+  const target = menu && seated.find(p => p.id === menu.seat.id);
+  useEffect(() => {
+    if (!menu) return;
+    function dismiss(event: Event) {
+      if (event.target instanceof Element && !event.target.closest('.seat-react-popover, .seat-interact')) setMenu(null);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenu(null);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [menu]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
+    setMenu(null);
     setSettingsOpen(false);
     setPanel(null);
   }, [r.deal, frame?.round]);
@@ -72,7 +109,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         {p.position !== null && !playing && <span className="seat-ready" data-ready={isReady}>
           {isReady ? (p.autoReady && !p.isBot ? 'Tự sẵn sàng' : 'Sẵn sàng') : 'Chưa sẵn sàng'}
         </span>}
-        <img data-chat-avatar={p.id} src={getAvatarUrl(p, p.position ?? 0)} alt="" width="48" height="48" draggable={false} />
+        <RoomAvatar player={p} onPick={!live && atTable && p !== me
+          ? rect => setMenu({ type: 'seat', seat: p, rect }) : undefined} />
       </div>
       {atTable ? <div className="seat-caption" title={p.name}>
         <strong>{p.id === r.hostId && <span aria-label="Chủ bàn">♛ </span>}{p.name}</strong>
@@ -130,8 +168,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         <button type="button" className="btn-ghost btn-sm" id="btn-stand-up" onClick={() => realtime.chooseSeat(null)}>Đứng lên</button>
       </>}
       {canManage ? (hasSeat || ready >= 2) && (
-        <button type="button" className="btn-gold" id="btn-start-online" onClick={() => realtime.startGame()} disabled={ready < 2 || (!!startPair && !me?.ready)}>
-          Bắt đầu · {ready}
+        <button type="button" className="btn-gold" id="btn-start-online" onClick={() => realtime.startGame()} disabled={reviewing > 0 || ready < 2 || (!!startPair && !me?.ready)}>
+          {reviewing ? 'Đang so bài · ' + reviewing : 'Bắt đầu · ' + ready}
         </button>
       ) : !live && (
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: 0 }}>Chờ chủ bàn…</p>
@@ -189,13 +227,13 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     {panel === 'people' && <FestivalDialog title="Người đứng xem" onClose={() => setPanel(null)}>
       <div className="room-watchers">{watching.map(member)}</div>
     </FestivalDialog>}
-    {panel === 'results' && game?.phase === 'gameover' && <FestivalDialog title="Kết quả" onClose={() => setPanel(null)}>
-      <div className="waiting-results">
-        <h3>Kết quả ván {r.deal}</h3>
-        {game.results?.map(row => <div key={row.playerId}>
-          {game.players.find(p => p.id === row.playerId)?.name} · {row.delta > 0 ? '+' : ''}{formatChips(row.delta)} lộc
-        </div>)}
-      </div>
-    </FestivalDialog>}
+    {!frame && !live && menu && target && createPortal(<SeatMenu menu={menu} onClose={() => setMenu(null)}
+      onPick={id => {
+        setMenu(null);
+        if (realtime.sendReaction) realtime.sendReaction(id, target.id);
+        else if (me) emitEffect({ kind: 'reaction', reactionId: id, fromId: me.id, targetId: target.id });
+      }} />, document.body)}
+    {panel === 'results' && game?.phase === 'gameover' && <RoundResult game={game} online
+      viewerId={me?.id} onClose={() => setPanel(null)} />}
   </GameTable>;
 }

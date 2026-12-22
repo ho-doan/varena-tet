@@ -68,6 +68,7 @@ export function isViewer(seat: Seat): seat is Viewer {
 export interface PlayerResult {
   rank: number;
   units?: number;
+  baseDelta?: number;
   isDealer?: boolean;
   playerId: string;
   name: string;

@@ -346,9 +346,7 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     state.lastDiscard = null;
     state.turnStep = 'discard';
     state.log = `${player.name} ăn ${formatCardText(card)} của ${discP.name} (+${eatPenalty})!`;
-    if (state.phomProgressive) {
-      (state.settlements ??= []).push(`Ăn cây ${eatNumber} · ${discP.name} → ${player.name} · ${eatPenalty} chip`);
-    }
+    (state.settlements ??= []).push(`Ăn cây ${eatNumber} · ${discP.name} → ${player.name} · ${eatPenalty} chip`);
 
     // Ăn 3 cây = Ù đền ngay!
     if (player.eaten.length >= 3) {
@@ -489,7 +487,10 @@ function finalizePhom(state: PhomState, uWinnerIdx: number | null, denPlayerIdx:
       p.statusText = p.isMom ? 'Móm' : `${p.deadwood} điểm`;
       return { playerId: p.id, name: p.name, rank: 2, handLabel: p.statusText, delta: p.delta };
     });
-    state.results = results.sort((a, b) => a.rank - b.rank);
+    state.results = results.map((row, idx) => ({
+      ...row,
+      baseDelta: idx === uWinnerIdx ? totalGain : denPlayerIdx === null ? -perPlayerLoss : idx === denPlayerIdx ? -totalGain : 0,
+    })).sort((a, b) => a.rank - b.rank);
     state.log = denPlayerIdx !== null
       ? `${winner.name} Ù đền — ${state.players[denPlayerIdx].name} đền cả làng!`
       : `${winner.name} Ù tròn rực rỡ!`;
@@ -513,6 +514,7 @@ function finalizePhom(state: PhomState, uWinnerIdx: number | null, denPlayerIdx:
       playerId: p.id,
       name: p.name,
       rank: rankIdx + 1,
+      baseDelta: change,
       handLabel: p.isMom ? 'Móm (không phỏm)' : `${p.deadwood} điểm · ${p.melds.length} phỏm`,
       delta: p.delta,
     };

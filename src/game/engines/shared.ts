@@ -150,6 +150,7 @@ export function distributeSidePots<T>(
   const evals = players.map((p) => (p.folded ? null : evalFn(p.hand)));
   const winnings = new Array<number>(players.length).fill(0);
 
+  const settlements: string[] = [];
   let prev = 0;
   for (const level of levels) {
     const slice = level - prev;
@@ -175,6 +176,8 @@ export function distributeSidePots<T>(
     }
     const share = Math.floor(potChunk / best.length);
     const rem = potChunk - share * best.length;
+    const label = slice === potChunk ? 'Hoàn lại' : settlements.length ? 'Pot phụ ' + settlements.length : 'Pot chính';
+    settlements.push(`${label} · ${potChunk} lộc → ${best.map(i => players[i].name).join(', ')}`);
     best.forEach((idx, bi) => {
       winnings[idx] += share + (bi === 0 ? rem : 0);
     });
@@ -186,5 +189,5 @@ export function distributeSidePots<T>(
       players[i].delta += winnings[i];
     }
   }
-  return { winnings, evals };
+  return { winnings, evals, settlements };
 }

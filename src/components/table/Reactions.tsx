@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EMOTE_LIST, REACTION_ITEMS } from '../../game/components/constants';
-import type { Seat } from '../../game/gameTypes';
+import type { Player } from '../../game/gameTypes';
 
-export type Menu = { type: 'dock' } | { type: 'seat'; seat: Seat; rect: DOMRect } | { type: 'target'; item: string } | null;
+export type Menu = { type: 'dock' } | { type: 'seat'; seat: Pick<Player, 'id' | 'name'>; rect: DOMRect } | { type: 'target'; item: string } | null;
 
 function Items({ seat, onPick }: { seat?: boolean; onPick: (id: string) => void }) {
   return (

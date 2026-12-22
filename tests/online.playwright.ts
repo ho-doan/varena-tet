@@ -214,6 +214,15 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       states = await update(clients, () => clients[i].page.locator(action).click());
     }
     const results = states[0].gameState!.results!;
+    await Promise.all(clients.map(async ({ page }) => {
+      await page.getByRole('dialog').waitFor();
+      const compare = page.locator('#btn-show-score');
+      if (await compare.count()) {
+        assert.equal(await page.locator('.result-row').count(), 0);
+        assert.equal(await page.locator('.compare-hand').count(), count);
+        await compare.click();
+      }
+    }));
     if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
     assert.equal(results.length, count);
     assert.equal(results.reduce((sum, row) => sum + row.delta, 0), 0);
@@ -478,6 +487,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#btn-ready').click();
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
+    await page.locator('#btn-show-score').click();
     await page.locator('#modal-play-again').click();
     await page.locator('#btn-ready').waitFor();
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
@@ -490,6 +500,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#auto-ready').check();
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
+    await page.locator('#btn-show-score').click();
     await page.locator('#modal-play-again').click();
     await page.locator('#btn-cao-reveal').waitFor();
   });

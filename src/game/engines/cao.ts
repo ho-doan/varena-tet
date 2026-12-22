@@ -16,11 +16,11 @@ export function evaluateCaoHand(cards: Card[]) {
   const isBaTay = cards.every((c) => c.r >= 11 && c.r <= 13);
   const high = cards.slice().sort((a, b) => b.r - a.r || liengSuitValue(b.s) - liengSuitValue(a.s))[0];
   if (isBaTay) {
-    return { isBaTay: true, pts: 10, label: 'Ba Tây!', score: 100000 + high.r * 10 + liengSuitValue(high.s) };
+    return { highCard: high, isBaTay: true, pts: 10, label: 'Ba Tây!', score: 100000 + high.r * 10 + liengSuitValue(high.s) };
   }
   const pts = cards.reduce((s, c) => s + (c.r >= 10 && c.r <= 13 ? 0 : c.r === 14 ? 1 : c.r), 0) % 10;
   return {
-    isBaTay: false,
+    highCard: high, isBaTay: false,
     pts,
     label: pts === 0 ? 'Bù (0 nút)' : `${pts} nút`,
     score: pts * 1000 + high.r * 10 + liengSuitValue(high.s),

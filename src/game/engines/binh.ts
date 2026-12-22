@@ -215,22 +215,30 @@ function finalizeBinh(state: GameStates['binh']) {
       let aWins = 0;
       let bWins = 0;
       let diff = 0;
-      const compareChi = (ea: PokerEval, eb: PokerEval, bonusA = 1, bonusB = 1) => {
+      const lines: string[] = [];
+      const signed = (n: number) => n > 0 ? '+' + n : String(n);
+      const compareChi = (name: string, ea: PokerEval, eb: PokerEval, bonusA = 1, bonusB = 1) => {
         const cmp = comparePokerEval(ea, eb);
-        if (cmp > 0) { diff += bonusA; aWins++; }
-        else if (cmp < 0) { diff -= bonusB; bWins++; }
+        const units = cmp > 0 ? bonusA : cmp < 0 ? -bonusB : 0;
+        if (cmp > 0) aWins++;
+        if (cmp < 0) bWins++;
+        diff += units;
+        lines.push(`${name} · ${ea.label} ${cmp > 0 ? '>' : cmp < 0 ? '<' : '='} ${eb.label} · ${signed(units)} chi`);
       };
       const midBonus = (ev: PokerEval) => (ev.cat === 8 ? 10 : ev.cat === 7 ? 8 : ev.cat === 6 ? 2 : 1);
       const botBonus = (ev: PokerEval) => (ev.cat === 8 ? 5 : ev.cat === 7 ? 4 : 1);
-      compareChi(A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1);
-      compareChi(A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid));
-      compareChi(A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot));
+      compareChi('Đầu', A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1);
+      compareChi('Giữa', A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid));
+      compareChi('Cuối', A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot));
 
-      if (aWins === 3) diff += 3;
-      if (bWins === 3) diff -= 3;
+      if (aWins === 3 || bWins === 3) {
+        const bonus = aWins === 3 ? 3 : -3;
+        diff += bonus;
+        lines.push(`Sập cả 3 chi · ${signed(bonus)} chi`);
+      }
       chiUnits[i] += diff;
       chiUnits[j] -= diff;
-      comparisons.push(`${A.name} vs ${B.name}: ${diff >= 0 ? '+' : ''}${diff} chi`);
+      comparisons.push([`${A.name} so với ${B.name} · ${signed(diff)} chi cho ${A.name}`, ...lines].join('\n'));
     }
   }
 

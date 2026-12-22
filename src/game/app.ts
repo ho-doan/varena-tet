@@ -1,5 +1,6 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
+import { needsComparison } from './showdown.ts';
 import { audio } from './audio.ts';
 import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, createGameState } from './engines.ts';
@@ -63,7 +64,7 @@ export function mountGame(events: GameEvents) {
       const dealt = gameState?.players.some(p => p.id === realtime.playerId);
       appState.currentRoom = room;
       appState.watching = gameState;
-      if (gameState && dealt && (!finished || appState.isOnlineGame || (newRound && previous?.code === room.code))) {
+      if (gameState && dealt && (!finished || appState.isOnlineGame || newRound)) {
         if (appState.mode !== PlayMode.Online) arenaStore.dispatch(arenaActions.modeChanged(PlayMode.Online));
         appState.isOnlineGame = true;
         appState.gameState = gameState;
@@ -94,15 +95,17 @@ export function mountGame(events: GameEvents) {
       else render();
     },
     onReaction: (msg) => {
-      if (appState.view !== ArenaView.Table) return;
+      if (!appState.currentRoom) return;
       playReactionVisual(msg.reactionId, msg.fromId, msg.targetId);
     },
-    onSfx: (sound) => playSound(sound),
+    onSfx: (sound) => {
+      if (sound !== 'win' && sound !== 'lose') playSound(sound);
+    },
     onError: (err) => {
       playSound('error');
       toast(err || 'Có lỗi xảy ra.', true);
     },
-  });
+  }, arenaStore.getState().account);
 
   function toggleMute() {
     const muted = audio.toggleMute();
@@ -124,7 +127,7 @@ export function mountGame(events: GameEvents) {
       appState.lastBombKey = game.bombEvent;
       emitEffect({ kind: 'callout', text: game.bombEvent, tone: 'danger', fireworks: !appState.isOnlineGame });
     }
-    if (!appState.isOnlineGame) emitResultEffect(game, getViewerPlayer()?.id);
+    if (!appState.isOnlineGame && !needsComparison(game)) emitResultEffect(game, getViewerPlayer()?.id);
   }
 
   function playReactionVisual(reactionId: string, fromId: string, targetId: string | null) {
@@ -170,12 +173,16 @@ export function mountGame(events: GameEvents) {
 
     const meta = GAME_META[gs.gameId];
     const viewerId = isOnline ? realtime.playerId : 'human';
+    const room = appState.currentRoom;
+    const dealId = isOnline && room ? JSON.stringify([room.code, room.deal, viewerId]) : undefined;
+    if (dealId && arenaStore.getState().history.some(match => match.dealId === dealId)) return;
     const myRow = gs.results?.find((r) => r.playerId === viewerId) || gs.results?.[0];
     const isLocal2 = appState.mode === PlayMode.LocalPair;
 
     arenaStore.dispatch(arenaActions.matchRecorded({
       affectsProfile: !isLocal2 && Boolean(myRow),
       match: {
+        dealId,
         ts: Date.now(),
         gameName: meta ? meta.name : gs.gameId,
         mode: isOnline ? 'Bàn chung' : isLocal2 ? '2 người cùng máy' : 'Đấu Bot',
@@ -319,7 +326,7 @@ export function mountGame(events: GameEvents) {
       toast(res.error || 'Nước đi không hợp lệ.', true);
       return;
     }
-    if (res.sound) playSound(res.sound);
+    if (res.sound && !(isGameOver(gs) && needsComparison(gs))) playSound(res.sound);
 
     if (gs.phase === 'gameover') recordIfNeeded(gs, false);
     else maybeHandOffLocal2(prevSeat);
@@ -331,7 +338,8 @@ export function mountGame(events: GameEvents) {
     }
 
     if (gs.phase === 'gameover') {
-      setTimeout(showEndModal, gs.gameId === 'cao' ? 520 : 280);
+      if (needsComparison(gs)) showEndModal();
+      else setTimeout(showEndModal, 280);
     } else if (appState.mode === PlayMode.Bot) {
       scheduleLocalBotTurn();
     }
@@ -364,13 +372,14 @@ export function mountGame(events: GameEvents) {
       const action = chooseBotAction(gs, botPlayer.id);
       if (!action) return;
       const res = playTurn(gs, botPlayer.id, action);
-      if (res.ok && res.sound) playSound(res.sound);
+      if (res.ok && res.sound && !(isGameOver(gs) && needsComparison(gs))) playSound(res.sound);
 
       if (isGameOver(gs)) {
         recordIfNeeded(gs, false);
         render();
         notifyTable(gs);
-        setTimeout(showEndModal, 340);
+        if (needsComparison(gs)) showEndModal();
+        else setTimeout(showEndModal, 340);
       } else {
         render();
         notifyTable(gs);
@@ -387,12 +396,20 @@ export function mountGame(events: GameEvents) {
     render();
   }
 
+  function finishReview() {
+    const room = appState.currentRoom;
+    if (appState.isOnlineGame && room?.players.some(p => p.id === realtime.playerId && p.reviewing)) {
+      realtime.finishReview(room.deal);
+    }
+  }
+
   function showEndModal() {
     const game = appState.gameState;
     if (listeners.signal.aborted || appState.view !== ArenaView.Table || game?.phase !== 'gameover' || !game.results) return;
     const online = appState.isOnlineGame;
     onResult({
-      game, online, onClose: closeModal,
+      game, online, onClose: () => { finishReview(); closeModal(); },
+      viewerId: appState.mode === PlayMode.LocalPair ? undefined : getViewerPlayer()?.id,
       onReplay: appCtx.replay,
     });
   }
@@ -436,7 +453,10 @@ export function mountGame(events: GameEvents) {
       }
     },
     replay() {
-      if (appState.isOnlineGame) return returnToRoom();
+      if (appState.isOnlineGame) {
+        finishReview();
+        return returnToRoom();
+      }
       const game = appState.gameState;
       if (!game) return;
       if (game.phase === 'gameover' && appState.mode === PlayMode.Bot && localPlayers.some(p => !p.autoReady)) {

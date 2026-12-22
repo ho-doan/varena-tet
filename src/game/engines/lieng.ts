@@ -160,7 +160,7 @@ export function applyLiengAction(state: GameStates['lieng'], playerId: string, a
 
 function finalizeLieng(state: GameStates['lieng']) {
   state.phase = 'gameover';
-  const { evals } = distributeSidePots(
+  const { evals, settlements } = distributeSidePots(
     state.players,
     evaluateLiengHand,
     (a, b) => a.score - b.score,
@@ -169,17 +169,17 @@ function finalizeLieng(state: GameStates['lieng']) {
     .flatMap((p, idx) => evals[idx] ? [{ p, eval: evals[idx] }] : [])
     .sort((a, b) => b.eval.score - a.eval.score);
 
-  const winner = contenders[0];
+  state.settlements = settlements;
   state.results = state.players.map((p) => {
     const ev = evaluateLiengHand(p.hand);
     return {
       playerId: p.id,
       name: p.name,
       rank: p.folded ? 99 : contenders.findIndex((c) => c.p.id === p.id) + 1,
-      handLabel: p.folded ? 'Đã úp bỏ' : ev.label,
+      handLabel: p.folded ? 'Đã úp bỏ' : contenders.length === 1 ? 'Các nhà khác đã bỏ' : ev.label,
       delta: p.delta,
     };
   }).sort((a, b) => a.rank - b.rank);
 
-  state.log = `${winner.p.name} thắng pot ${state.pot} với ${winner.eval.label}!`;
+  state.log = contenders.length === 1 ? `${contenders[0].p.name} lấy pot vì các nhà khác đã bỏ.` : settlements[0];
 }
