@@ -113,12 +113,3 @@ export function sortCardsStandard(cards: readonly Card[]) {
 export function formatCardText(card: Card) {
   return `${RANK_LABEL[card.r]}${SUIT_SYMBOL[card.s]}`;
 }
-
-export function escapeHtml(str: unknown) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}

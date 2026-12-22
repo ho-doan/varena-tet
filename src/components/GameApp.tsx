@@ -5,6 +5,7 @@ import { useArenaSelector } from '../state/hooks';
 import { Effects } from './Effects';
 import { RoundResult, type RoundResultProps } from './RoundResult';
 import type { TableFrame } from '../game/table/TableSession';
+import { OnlineLobby, type OnlineProps } from './online/OnlineLobby';
 import { GameTable } from './table/GameTable';
 import { Header } from './Header';
 import { History } from './History';
@@ -18,13 +19,13 @@ export function GameApp() {
   const [result, setResult] = useState<RoundResultProps | null>(null);
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState<TableFrame | null>(null);
-  const onlineRoot = useRef<HTMLDivElement>(null);
+  const [online, setOnline] = useState<OnlineProps | null>(null);
   const tableRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<GameController | null>(null);
 
   useEffect(() => {
-    if (!tableRoot.current || !onlineRoot.current) return;
-    const game = mountGame(tableRoot.current, onlineRoot.current, setFrame, setMuted, setResult);
+    if (!tableRoot.current) return;
+    const game = mountGame(tableRoot.current, setOnline, setFrame, setMuted, setResult);
     controller.current = game;
     return () => {
       game.dispose();
@@ -45,7 +46,7 @@ export function GameApp() {
         {view === ArenaView.Rules && <Rules />}
         {view === ArenaView.History && <History />}
         <div id="app-root" ref={tableRoot} className="contents">
-          <div ref={onlineRoot} className="contents" hidden={view !== ArenaView.Online} />
+          {view === ArenaView.Online && online && <OnlineLobby {...online} />}
           {inTable && frame && <GameTable key={frame.round + '-' + frame.viewer.id} frame={frame} muted={muted} />}
         </div>
       </main>

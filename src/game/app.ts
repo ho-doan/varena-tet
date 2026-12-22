@@ -22,13 +22,13 @@ import { REACTION_MAP } from './components/constants.ts';
 import type { RoundResultProps } from '../components/RoundResult';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
-import { renderOnline } from './views/online.ts';
+import type { OnlineProps } from '../components/online/OnlineLobby';
 import type { TableFrame } from './table/TableSession';
 import { computeIsMyTurn } from './table/selectors';
 
 export function mountGame(
   rootEl: HTMLElement,
-  onlineRoot: HTMLElement,
+  onOnline: (rooms: OnlineProps | null) => void,
   onTable: (frame: TableFrame | null) => void,
   onMutedChange: (muted: boolean) => void,
   onResult: (result: RoundResultProps | null) => void,
@@ -389,8 +389,7 @@ export function mountGame(
     }
     const game = appState.gameState;
     const viewer = inTable ? getViewerPlayer() : null;
-    if (appState.view === ArenaView.Online) renderOnline({ rootEl: onlineRoot, appState, realtime });
-    else onlineRoot.replaceChildren();
+    onOnline(appState.view === ArenaView.Online ? { appState, realtime } : null);
     onTable(game && viewer ? {
       ctx: appCtx, game, viewer, isMyTurn: computeIsMyTurn(game, viewer),
       round: appState.round, deal: appState.round !== lastDealtRound,
