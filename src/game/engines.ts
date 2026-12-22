@@ -1,10 +1,12 @@
 /**
  * Unified barrel & dispatcher for all 7 Vietnamese 52-card game engines.
- * Pure ESM JavaScript — runs identically in browser and Node.js WebSocket server.
+ * Pure ESM TypeScript — runs identically in browser and Node.js WebSocket server.
  */
 
+import type { ActionResult, GameOptions, GameState, GameStates, OnlineState, Player, PlayerAction, TableCard } from './gameTypes.ts';
+import type { GameId } from './engines/meta.ts';
 import { GAME_META, GAME_LIST } from './engines/meta.ts';
-import { evaluatePokerHand, comparePokerEval } from './engines/shared.js';
+import { evaluatePokerHand, comparePokerEval } from './engines/shared.ts';
 import {
   classifyTienLenCombo,
   canBeatTienLen,
@@ -12,7 +14,7 @@ import {
   findValidTienLenPlays,
   createTienLenState,
   applyTienLenAction,
-} from './engines/tienlen.js';
+} from './engines/tienlen.ts';
 import {
   isPhomMeld,
   canEatForPhom,
@@ -20,29 +22,29 @@ import {
   findBestPhomPartition,
   createPhomState,
   applyPhomAction,
-} from './engines/phom.js';
+} from './engines/phom.ts';
 import {
   validateBinhArrangement,
   autoArrangeBinh,
   createBinhState,
   applyBinhAction,
-} from './engines/binh.js';
+} from './engines/binh.ts';
 import {
   evaluateLiengHand,
   createLiengState,
   applyLiengAction,
-} from './engines/lieng.js';
+} from './engines/lieng.ts';
 import {
   evaluateCaoHand,
   createCaoState,
   applyCaoAction,
-} from './engines/cao.js';
-import { createToState, applyToAction } from './engines/to.js';
+} from './engines/cao.ts';
+import { createToState, applyToAction } from './engines/to.ts';
 import {
   evaluateXiDachHand,
   createXiDachState,
   applyXiDachAction,
-} from './engines/xidach.js';
+} from './engines/xidach.ts';
 
 export {
   GAME_META,
@@ -64,7 +66,8 @@ export {
   evaluateXiDachHand,
 };
 
-export function createGameState(gameId, players, options = {}) {
+export function createGameState<G extends GameId>(gameId: G, players: Player[], options?: GameOptions): GameStates[G];
+export function createGameState(gameId: GameId, players: Player[], options: GameOptions = {}): GameState {
   switch (gameId) {
     case 'tienlen': return createTienLenState(players, options);
     case 'phom': return createPhomState(players, options);
@@ -77,7 +80,7 @@ export function createGameState(gameId, players, options = {}) {
   }
 }
 
-export function applyAction(state, playerId, action) {
+export function applyAction(state: GameState, playerId: string, action: PlayerAction): ActionResult {
   switch (state.gameId) {
     case 'tienlen': return applyTienLenAction(state, playerId, action);
     case 'phom': return applyPhomAction(state, playerId, action);
@@ -93,9 +96,10 @@ export function applyAction(state, playerId, action) {
 /**
  * Produces a safe snapshot for a specific viewer so online opponents cannot peek at hidden cards.
  */
-export function sanitizeStateForPlayer(state, viewerId) {
+export function sanitizeStateForPlayer(state: GameState, viewerId: string): OnlineState {
   const showAll = state.phase === 'gameover';
-  const clone = {
+  const clone: OnlineState = {
+    players: [],
     gameId: state.gameId,
     phase: state.phase,
     betAmount: state.betAmount,
@@ -119,7 +123,7 @@ export function sanitizeStateForPlayer(state, viewerId) {
 
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
-    let visibleHand;
+    let visibleHand: TableCard[];
     if (showAll || isSelf) {
       visibleHand = p.hand.map((c) => ({ ...c }));
     } else if (state.gameId === 'to') {

@@ -2,6 +2,8 @@
  * Liêng game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { Card } from '../cards.ts';
 import {
   createDeck,
   shuffleDeck,
@@ -9,9 +11,9 @@ import {
   RANK_LABEL,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex, nextIndex, distributeSidePots } from './shared.js';
+import { findPlayerIndex, nextIndex, distributeSidePots } from './shared.ts';
 
-export function evaluateLiengHand(cards) {
+export function evaluateLiengHand(cards: Card[]) {
   const sorted = cards.slice().sort((a, b) => b.r - a.r || liengSuitValue(b.s) - liengSuitValue(a.s));
   const ranks = sorted.map((c) => c.r).sort((a, b) => a - b);
   const high = sorted[0];
@@ -24,7 +26,7 @@ export function evaluateLiengHand(cards) {
   const isLowAceRun = ranks[0] === 2 && ranks[1] === 3 && ranks[2] === 14;
   if (isNormalRun || isLowAceRun) {
     const highRank = isLowAceRun ? 3 : ranks[2];
-    const tieCard = isLowAceRun ? sorted.find((c) => c.r === 3) : high;
+    const tieCard = isLowAceRun ? sorted.find((c) => c.r === 3)! : high;
     return {
       cat: 2,
       label: `Liêng ${RANK_LABEL[isLowAceRun ? 14 : ranks[0]]}–${RANK_LABEL[highRank]}`,
@@ -47,10 +49,10 @@ export function evaluateLiengHand(cards) {
   };
 }
 
-export function createLiengState(players, options) {
+export function createLiengState(players: Player[], options: GameOptions): GameStates['lieng'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.lieng.defaultBet;
-  const pStates = players.map((p, idx) => ({
+  const pStates: GameStates['lieng']['players'] = players.map((p, idx) => ({
     id: p.id,
     name: p.name,
     chips: (p.chips ?? 2000) - betAmount,
@@ -78,7 +80,7 @@ export function createLiengState(players, options) {
   };
 }
 
-export function applyLiengAction(state, playerId, action) {
+export function applyLiengAction(state: GameStates['lieng'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'betting') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
@@ -156,7 +158,7 @@ export function applyLiengAction(state, playerId, action) {
   return { ok: true, sound: action.type === 'fold' ? 'pass' : 'chip' };
 }
 
-function finalizeLieng(state) {
+function finalizeLieng(state: GameStates['lieng']) {
   state.phase = 'gameover';
   const { evals } = distributeSidePots(
     state.players,
@@ -164,8 +166,7 @@ function finalizeLieng(state) {
     (a, b) => a.score - b.score,
   );
   const contenders = state.players
-    .map((p, idx) => ({ p, eval: evals[idx] }))
-    .filter((item) => !item.p.folded)
+    .flatMap((p, idx) => evals[idx] ? [{ p, eval: evals[idx] }] : [])
     .sort((a, b) => b.eval.score - a.eval.score);
 
   const winner = contenders[0];

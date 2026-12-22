@@ -36,7 +36,7 @@ export const HOA_MAI_BRANCH_SVG = `<svg viewBox="0 0 180 96" aria-hidden="true">
   <g transform="translate(154,58) scale(0.9)"><circle r="5" cy="-7" fill="#fde047"/><circle r="5" cx="7" cy="-2" fill="#facc15"/><circle r="5" cx="4" cy="6" fill="#fde047"/><circle r="5" cx="-4" cy="6" fill="#facc15"/><circle r="5" cx="-7" cy="-2" fill="#fde047"/><circle r="3.2" fill="#b45309"/></g>
 </svg>`;
 
-export const BLOSSOM_PETAL_SVG = (isPeach) => `<svg viewBox="0 0 28 28" width="100%" height="100%" aria-hidden="true">
+export const BLOSSOM_PETAL_SVG = (isPeach: boolean) => `<svg viewBox="0 0 28 28" width="100%" height="100%" aria-hidden="true">
   <circle cx="14" cy="7" r="5" fill="${isPeach ? '#fda4af' : '#fef08a'}"/>
   <circle cx="20.6" cy="11.8" r="5" fill="${isPeach ? '#fb7185' : '#facc15'}"/>
   <circle cx="18.1" cy="19.6" r="5" fill="${isPeach ? '#fda4af' : '#fde047'}"/>

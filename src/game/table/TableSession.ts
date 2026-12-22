@@ -1,6 +1,26 @@
+import type { GameId } from '../engines/meta';
+import type { GameState, OnlineState, PlayerAction, Viewer } from '../gameTypes';
+import type { RealtimeClient } from '../network';
+import type { PlayMode } from '../../state/arena';
 import { arenaStore } from '../../state/arenaStore';
-import type { TableState } from '../gameTypes';
 import { ConnectionStatus, type Room, type RoomSummary } from '../network';
+
+export interface TableContext {
+  rootEl: HTMLElement;
+  modalRootEl: HTMLElement;
+  modalContentEl: HTMLElement;
+  appState: TableSession;
+  realtime: RealtimeClient;
+  render(): void;
+  toggleMute(): void;
+  startLocalGame(gameId: GameId, mode?: PlayMode): void;
+  getViewerPlayer(): Viewer | null;
+  dispatchPlayerAction(action: PlayerAction): void;
+  clearBotTimer(): void;
+  closeModal(): void;
+  showEndModal(): void;
+  sendReaction(reactionId: string, targetId?: string | null): void;
+}
 
 // Each mounted game owns its mutable match, card selection and browser timers.
 export class TableSession {
@@ -14,7 +34,7 @@ export class TableSession {
   xidachAsDealer = false;
   tlSortBySuit = false;
   isOnlineGame = false;
-  gameState: TableState | null = null;
+  gameState: GameState | OnlineState | null = null;
   selectedCardIds = new Set<string>();
   binhSwapIdx: number | null = null;
   raiseAmount = 100;

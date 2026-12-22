@@ -3,13 +3,15 @@
  * Serves the built Astro site and WebSocket room multiplayer on port 3000.
  */
 
+import { isGameId, type GameId } from './src/game/engines/meta.ts';
+import { isPlayerAction, type GameState, type Seat } from './src/game/gameTypes.ts';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
-import { GAME_META, createGameState, applyAction, sanitizeStateForPlayer } from './src/game/engines.js';
-import { chooseBotAction } from './src/game/bots.js';
+import { GAME_META, createGameState, applyAction, sanitizeStateForPlayer } from './src/game/engines.ts';
+import { chooseBotAction } from './src/game/bots.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,19 +40,19 @@ interface ChatMessage {
 
 interface Room {
   code: string;
-  gameId: string;
+  gameId: GameId;
   hostId: string;
   betAmount: number;
   maxPlayers: number;
   players: RoomPlayer[];
-  gameState: any | null;
+  gameState: GameState | null;
   chat: ChatMessage[];
   botTimer: NodeJS.Timeout | null;
   createdAt: number;
 }
 
 const rooms = new Map<string, Room>();
-const socketMeta = new WeakMap<WebSocket, { playerId: string; roomCode: string | null }>();
+const socketMeta = new WeakMap<WebSocket, { playerId: string; roomCode: string | null; lastReactionTs?: number }>();
 
 function makeId(prefix = 'p') {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
@@ -75,7 +77,7 @@ function sendJson(ws: WebSocket | null, payload: unknown) {
 }
 
 function getRoomSummary(room: Room) {
-  const meta = GAME_META[room.gameId as keyof typeof GAME_META];
+  const meta = GAME_META[room.gameId];
   return {
     code: room.code,
     gameId: room.gameId,
@@ -143,15 +145,19 @@ function clearBotTimer(room: Room) {
   }
 }
 
+function isGameOver(game: GameState) {
+  return game.phase === 'gameover';
+}
+
 function scheduleBotTurn(room: Room) {
   clearBotTimer(room);
   if (!room.gameState || room.gameState.phase === 'gameover') return;
 
-  let botPlayer: any = null;
+  let botPlayer: Seat | undefined;
   if (room.gameId === 'binh' && room.gameState.phase === 'arranging') {
-    botPlayer = room.gameState.players.find((p: any) => p.isBot && !p.submitted);
+    botPlayer = room.gameState.players.find((p) => p.isBot && !p.submitted);
   } else if (room.gameId === 'cao' && room.gameState.phase === 'reveal') {
-    botPlayer = room.gameState.players.find((p: any) => p.isBot && !p.done);
+    botPlayer = room.gameState.players.find((p) => p.isBot && !p.done);
   } else {
     const cur = room.gameState.players[room.gameState.currentTurn];
     if (cur && cur.isBot) botPlayer = cur;
@@ -171,7 +177,7 @@ function scheduleBotTurn(room: Room) {
       if (res.sound) {
         room.players.forEach((p) => sendJson(p.ws, { type: 'sfx', sound: res.sound }));
       }
-      if (room.gameState.phase !== 'gameover') {
+      if (!isGameOver(room.gameState)) {
         scheduleBotTurn(room);
       } else {
         broadcastRoomList();
@@ -233,9 +239,11 @@ wss.on('connection', (ws: WebSocket) => {
   });
 
   ws.on('message', (raw) => {
-    let msg: any;
+    let msg: Record<string, unknown>;
     try {
-      msg = JSON.parse(String(raw));
+      const value: unknown = JSON.parse(String(raw));
+      if (!value || typeof value !== 'object' || !('type' in value)) return;
+      msg = value;
     } catch {
       return;
     }
@@ -257,8 +265,8 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.type === 'room:create') {
       leaveCurrentRoom(ws);
-      const gameId = GAME_META[msg.gameId as keyof typeof GAME_META] ? msg.gameId : 'tienlen';
-      const gameMeta = GAME_META[gameId as keyof typeof GAME_META];
+      const gameId = isGameId(msg.gameId) ? msg.gameId : 'tienlen';
+      const gameMeta = GAME_META[gameId];
       const betAmount = Math.max(50, Math.min(5000, Number(msg.betAmount) || gameMeta.defaultBet));
       const code = makeRoomCode();
       const player: RoomPlayer = {
@@ -363,8 +371,8 @@ wss.on('connection', (ws: WebSocket) => {
     if (msg.type === 'room:change_game') {
       if (room.hostId !== meta.playerId) return;
       if (room.gameState && room.gameState.phase !== 'gameover') return;
-      const nextGame = GAME_META[msg.gameId as keyof typeof GAME_META];
-      if (!nextGame) return;
+      if (!isGameId(msg.gameId)) return;
+      const nextGame = GAME_META[msg.gameId];
       room.gameId = nextGame.id;
       room.maxPlayers = nextGame.maxPlayers;
       room.betAmount = Math.max(50, Math.min(5000, Number(msg.betAmount) || nextGame.defaultBet));
@@ -400,7 +408,11 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.type === 'game:action') {
       if (!room.gameState) return;
-      const res = applyAction(room.gameState, meta.playerId, msg.action || {});
+      if (!isPlayerAction(msg.action)) {
+        sendJson(ws, { type: 'error', error: 'Hành động không hợp lệ.' });
+        return;
+      }
+      const res = applyAction(room.gameState, meta.playerId, msg.action);
       if (!res.ok) {
         sendJson(ws, { type: 'error', error: res.error || 'Nước đi không hợp lệ.' });
         return;
@@ -410,7 +422,7 @@ wss.on('connection', (ws: WebSocket) => {
       if (res.sound) {
         room.players.forEach((p) => sendJson(p.ws, { type: 'sfx', sound: res.sound }));
       }
-      if (room.gameState.phase !== 'gameover') {
+      if (!isGameOver(room.gameState)) {
         scheduleBotTurn(room);
       } else {
         broadcastRoomList();
@@ -436,9 +448,9 @@ wss.on('connection', (ws: WebSocket) => {
       const reactionId = String(msg.reactionId || '').trim();
       if (!allowedReactions.has(reactionId)) return;
       const now = Date.now();
-      const prev = (ws as any)._lastReactionTs || 0;
+      const prev = meta.lastReactionTs || 0;
       if (now - prev < 350) return;
-      (ws as any)._lastReactionTs = now;
+      meta.lastReactionTs = now;
       const sender = room.players.find((p) => p.id === meta.playerId);
       const targetId = msg.targetId ? String(msg.targetId) : null;
       const validTarget = targetId && room.players.some((p) => p.id === targetId) ? targetId : null;

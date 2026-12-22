@@ -2,24 +2,34 @@
  * Shared visual FX, Tết blossoms, fireworks, audio dispatcher, and toast notifications.
  */
 
+import type { TableState } from '../gameTypes';
+import type { TableSession } from '../table/TableSession';
+import type { RealtimeClient } from '../network';
 import { audio } from '../audio.ts';
-import { BLOSSOM_PETAL_SVG } from './icons.js';
-import { REACTION_MAP } from './constants.js';
-import { formatChips } from './utils.js';
+import { BLOSSOM_PETAL_SVG } from './icons.ts';
+import { REACTION_MAP } from './constants.ts';
+import { formatChips } from './utils.ts';
 
-let rootEl = null;
-let petalsLayerEl = null;
-let fxLayerEl = null;
-let toastLayerEl = null;
+interface FxElements {
+  rootEl: HTMLElement;
+  petalsLayerEl: HTMLElement | null;
+  fxLayerEl: HTMLElement | null;
+  toastLayerEl: HTMLElement | null;
+}
 
-export function initFx(elements) {
+let rootEl: HTMLElement | null = null;
+let petalsLayerEl: HTMLElement | null = null;
+let fxLayerEl: HTMLElement | null = null;
+let toastLayerEl: HTMLElement | null = null;
+
+export function initFx(elements: FxElements) {
   rootEl = elements.rootEl;
   petalsLayerEl = elements.petalsLayerEl;
   fxLayerEl = elements.fxLayerEl;
   toastLayerEl = elements.toastLayerEl;
 }
 
-export function playSound(name, arg) {
+export function playSound(name: string, arg?: boolean | string) {
   switch (name) {
     case 'deal': audio.playDeal(); break;
     case 'select': audio.playCardSelect(arg !== false); break;
@@ -32,12 +42,12 @@ export function playSound(name, arg) {
     case 'win': audio.playWin(); break;
     case 'lose': audio.playLose(); break;
     case 'error': audio.playError(); break;
-    case 'reaction': audio.playReaction(arg); break;
+    case 'reaction': if (typeof arg === 'string') audio.playReaction(arg); break;
     default: break;
   }
 }
 
-export function fxCallout(text, tone = 'gold') {
+export function fxCallout(text: string, tone = 'gold') {
   if (!fxLayerEl) return;
   const el = document.createElement('div');
   el.className = `combo-callout ${tone === 'win' ? 'is-win' : tone === 'danger' ? 'is-danger' : ''}`;
@@ -47,7 +57,7 @@ export function fxCallout(text, tone = 'gold') {
 }
 
 export function fxShake() {
-  const table = rootEl?.querySelector('.felt-table');
+  const table = rootEl?.querySelector<HTMLElement>('.felt-table');
   if (!table) return;
   table.classList.remove('is-shaking');
   void table.offsetWidth;
@@ -55,8 +65,7 @@ export function fxShake() {
   setTimeout(() => table.classList.remove('is-shaking'), 450);
 }
 
-/** @param {Element | null} [anchorEl] */
-export function fxChipFloat(amount, anchorEl = null) {
+export function fxChipFloat(amount: number, anchorEl: Element | null = null) {
   if (!fxLayerEl || !amount) return;
   const el = document.createElement('div');
   el.className = `chip-floater ${amount > 0 ? 'is-plus' : 'is-minus'}`;
@@ -74,8 +83,7 @@ export function fxChipFloat(amount, anchorEl = null) {
   setTimeout(() => el.remove(), 1150);
 }
 
-/** @param {Element | null} [anchorEl] */
-export function fxEmote(emoji, anchorEl = null) {
+export function fxEmote(emoji: string, anchorEl: Element | null = null) {
   if (!fxLayerEl) return;
   const el = document.createElement('div');
   el.className = 'emote-floater';
@@ -101,7 +109,7 @@ const TOMATO_SPLAT_SVG = `<svg viewBox="0 0 80 80" aria-hidden="true">
   <ellipse cx="35" cy="30" rx="6" ry="3.5" fill="#fca5a5" opacity="0.45" transform="rotate(-24 35 30)"/>
 </svg>`;
 
-function spawnReactionImpact(item, x, y) {
+function spawnReactionImpact(item: typeof REACTION_MAP[string], x: number, y: number) {
   if (!fxLayerEl) return;
 
   if (item.kind === 'splat') {
@@ -173,11 +181,7 @@ function spawnReactionImpact(item, x, y) {
   setTimeout(() => tag.remove(), 1100);
 }
 
-/**
- * @param {Element | null} [fromEl]
- * @param {Element | null} [toEl]
- */
-export function fxThrowReaction(reactionId, fromEl = null, toEl = null) {
+export function fxThrowReaction(reactionId: string, fromEl: Element | null = null, toEl: Element | null = null) {
   if (!fxLayerEl) return;
   const item = REACTION_MAP[reactionId];
   if (!item) {
@@ -218,7 +222,7 @@ export function fxThrowReaction(reactionId, fromEl = null, toEl = null) {
     if (toEl) {
       const cls = item.tone === 'lucky' ? 'is-blessed-glow' : 'is-hit-wobble';
       toEl.classList.remove('is-hit-wobble', 'is-blessed-glow');
-      void toEl.offsetWidth;
+      toEl.getBoundingClientRect();
       toEl.classList.add(cls);
       setTimeout(() => toEl.classList.remove(cls), 750);
     }
@@ -282,7 +286,7 @@ export function fxFireworks() {
         sp.style.setProperty('--dist', `${46 + (i % 3) * 18}px`);
         origin.appendChild(sp);
       }
-      fxLayerEl.appendChild(origin);
+      fxLayerEl?.appendChild(origin);
       setTimeout(() => origin.remove(), 1100);
     }, delay);
   });
@@ -307,7 +311,7 @@ export function fxConfetti() {
   }
 }
 
-export function triggerSpecialEffects(gs, appState, realtime) {
+export function triggerSpecialEffects(gs: TableState, appState: TableSession, realtime: RealtimeClient) {
   if (!gs) return;
   if (gs.bombEvent && gs.bombEvent !== appState.lastBombKey) {
     appState.lastBombKey = gs.bombEvent;
@@ -331,7 +335,7 @@ export function triggerSpecialEffects(gs, appState, realtime) {
   }
 }
 
-export function toast(text, isError = false) {
+export function toast(text: string, isError = false) {
   if (!toastLayerEl) return;
   const el = document.createElement('div');
   el.className = `toast-item ${isError ? 'is-error' : ''}`;

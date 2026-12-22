@@ -1,4 +1,4 @@
-import { RULES_TEXT } from '../game/components/constants.js';
+import { RULES_TEXT } from '../game/components/constants.ts';
 
 export function Rules() {
   return (

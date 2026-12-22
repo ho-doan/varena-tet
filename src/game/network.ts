@@ -4,7 +4,7 @@
  */
 
 import type { GameId } from './engines/meta';
-import type { Player, PlayerAction, TableState } from './gameTypes';
+import type { Player, PlayerAction, OnlineState } from './gameTypes';
 
 const WS_URL_KEY = 'songbai52_ws_url';
 
@@ -51,7 +51,7 @@ type ServerMessage =
   | WelcomeMessage
   | ReactionMessage
   | { type: 'room:list'; rooms: RoomSummary[] }
-  | { type: 'room:state'; room: Room; gameState: TableState | null }
+  | { type: 'room:state'; room: Room; gameState: OnlineState | null }
   | { type: 'room:left' | 'pong' }
   | { type: 'sfx'; sound: string }
   | { type: 'error'; error: string };
@@ -60,7 +60,7 @@ interface RealtimeHandlers {
   onStatus?(status: ConnectionStatus, url: string): void;
   onWelcome?(msg: WelcomeMessage): void;
   onRoomList?(rooms: RoomSummary[]): void;
-  onRoomState?(room: Room, game: TableState | null): void;
+  onRoomState?(room: Room, game: OnlineState | null): void;
   onRoomLeft?(): void;
   onReaction?(msg: ReactionMessage): void;
   onSfx?(sound: string): void;

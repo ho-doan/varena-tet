@@ -3,10 +3,12 @@
  */
 
 import { escapeHtml } from '../cards.ts';
-import { GAME_META } from '../engines.js';
-import { formatChips } from './utils.js';
+import { GAME_META } from '../engines.ts';
+import { formatChips } from './utils.ts';
 
-export function showEndModal(ctx) {
+import type { TableContext } from '../table/TableSession';
+
+export function showEndModal(ctx: TableContext) {
   const { appState, realtime, modalRootEl, modalContentEl, startLocalGame } = ctx;
   const gs = appState.gameState;
   if (!gs || !gs.results || !modalRootEl || !modalContentEl) return;
@@ -56,6 +58,6 @@ export function showEndModal(ctx) {
   });
 }
 
-export function closeModal(modalRootEl) {
+export function closeModal(modalRootEl: HTMLElement) {
   if (modalRootEl) modalRootEl.hidden = true;
 }

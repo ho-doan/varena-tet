@@ -2,11 +2,13 @@
  * Xì Dách (Vietnamese Blackjack) game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { Card } from '../cards.ts';
 import { createDeck, shuffleDeck } from '../cards.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex, nextIndex } from './shared.js';
+import { findPlayerIndex, nextIndex } from './shared.ts';
 
-export function evaluateXiDachHand(cards) {
+export function evaluateXiDachHand(cards: Card[]) {
   const n = cards.length;
   if (n === 2) {
     const aces = cards.filter((c) => c.r === 14).length;
@@ -43,7 +45,9 @@ export function evaluateXiDachHand(cards) {
   return { type: 'normal', score: best, label: `${best} điểm`, rank: 2 };
 }
 
-function compareXiDach(conEval, caiEval) {
+type XiDachEval = ReturnType<typeof evaluateXiDachHand>;
+
+function compareXiDach(conEval: XiDachEval, caiEval: XiDachEval) {
   if (conEval.type === 'bust' && caiEval.type === 'bust') return 0;
   if (conEval.type === 'bust') return -1;
   if (caiEval.type === 'bust') return 1;
@@ -54,12 +58,12 @@ function compareXiDach(conEval, caiEval) {
   return conEval.score > caiEval.score ? 1 : conEval.score < caiEval.score ? -1 : 0;
 }
 
-export function createXiDachState(players, options) {
+export function createXiDachState(players: Player[], options: GameOptions): GameStates['xidach'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.xidach.defaultBet;
   const dealerIndex = options.dealerIndex ?? (players.length - 1);
   let offset = 0;
-  const pStates = players.map((p, idx) => {
+  const pStates: GameStates['xidach']['players'] = players.map((p, idx) => {
     const hand = deck.slice(offset, offset + 2);
     offset += 2;
     const isDealer = idx === dealerIndex;
@@ -92,7 +96,7 @@ export function createXiDachState(players, options) {
   };
 }
 
-export function applyXiDachAction(state, playerId, action) {
+export function applyXiDachAction(state: GameStates['xidach'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
@@ -106,6 +110,7 @@ export function applyXiDachAction(state, playerId, action) {
     if (player.hand.length >= 5) return { ok: false, error: 'Đã đủ 5 lá bài.' };
     if (ev.type === 'bust') return { ok: false, error: 'Bạn đã quắc rồi.' };
     const card = state.deck.pop();
+    if (!card) return { ok: false, error: 'Đã hết bài để rút.' };
     player.hand.push(card);
     const nextEv = evaluateXiDachHand(player.hand);
     player.statusText = nextEv.label;
@@ -113,8 +118,8 @@ export function applyXiDachAction(state, playerId, action) {
 
     if (nextEv.type === 'bust' || player.hand.length === 5) {
       player.stood = true;
-      advanceXiDachTurn(state, idx);
-      return { ok: true, sound: nextEv.type === 'bust' ? 'lose' : 'play', finished: state.phase === 'gameover' };
+      const finished = advanceXiDachTurn(state);
+      return { ok: true, sound: nextEv.type === 'bust' ? 'lose' : 'play', finished };
     }
     return { ok: true, sound: 'flip' };
   }
@@ -127,29 +132,30 @@ export function applyXiDachAction(state, playerId, action) {
     player.stood = true;
     player.statusText = ev.type === 'normal' ? 'Dằn bài' : ev.label;
     state.log = `${player.name} dằn bài.`;
-    advanceXiDachTurn(state, idx);
-    return { ok: true, sound: 'pass', finished: state.phase === 'gameover' };
+    const finished = advanceXiDachTurn(state);
+    return { ok: true, sound: 'pass', finished };
   }
 
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function advanceXiDachTurn(state) {
+function advanceXiDachTurn(state: GameStates['xidach']) {
   const nextCon = state.players.findIndex((p, i) => i !== state.dealerIndex && !p.stood);
   if (nextCon !== -1) {
     state.currentTurn = nextCon;
-    return;
+    return false;
   }
   const dealer = state.players[state.dealerIndex];
   if (!dealer.stood) {
     state.currentTurn = state.dealerIndex;
     state.log = `Tới lượt Nhà Cái (${dealer.name}) rút bài và xét bài!`;
-    return;
+    return false;
   }
   finalizeXiDach(state);
+  return true;
 }
 
-function finalizeXiDach(state) {
+function finalizeXiDach(state: GameStates['xidach']) {
   state.phase = 'gameover';
   const dealer = state.players[state.dealerIndex];
   const dEv = evaluateXiDachHand(dealer.hand);

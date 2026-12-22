@@ -13,7 +13,7 @@
     "start": "node --experimental-strip-types server.ts",
     "check": "astro check",
     "lint": "astro check",
-    "test": "node --experimental-strip-types --test tests/engines.test.js"
+    "test": "node --experimental-strip-types --test tests/engines.test.ts"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",

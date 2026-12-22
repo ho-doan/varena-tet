@@ -2,6 +2,8 @@
  * Phỏm (Tá Lả) game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { Card } from '../cards.ts';
 import {
   createDeck,
   shuffleDeck,
@@ -9,16 +11,16 @@ import {
   formatCardText,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex, removeCardsByIds, groupByRank } from './shared.js';
+import { findPlayerIndex, removeCardsByIds, groupByRank } from './shared.ts';
 
-export function isPhomMeld(cards) {
+export function isPhomMeld(cards: Card[]) {
   if (!cards || cards.length < 3) return false;
   const sameRank = cards.every((c) => c.r === cards[0].r);
   if (sameRank && cards.length <= 4) return true;
   const sameSuit = cards.every((c) => c.s === cards[0].s);
   if (sameSuit) {
     const ranks = cards.map((c) => c.r).sort((a, b) => a - b);
-    const checkRun = (rs) => {
+    const checkRun = (rs: number[]) => {
       for (let i = 1; i < rs.length; i++) {
         if (rs[i] !== rs[i - 1] + 1) return false;
       }
@@ -31,12 +33,12 @@ export function isPhomMeld(cards) {
   return false;
 }
 
-export function canEatForPhom(hand, card, eatenCards = []) {
+export function canEatForPhom(hand: Card[], card: Card | null, eatenCards: Card[] = []) {
   if (!card) return false;
   const sameRank = hand.filter((c) => c.r === card.r);
   const sameSuit = hand.filter((c) => c.s === card.s).map((c) => c.r);
   const r = card.r;
-  const check = (vals, t) =>
+  const check = (vals: number[], t: number) =>
     (vals.includes(t - 2) && vals.includes(t - 1)) ||
     (vals.includes(t - 1) && vals.includes(t + 1)) ||
     (vals.includes(t + 1) && vals.includes(t + 2));
@@ -54,7 +56,7 @@ export function canEatForPhom(hand, card, eatenCards = []) {
 /**
  * Checks whether there exists a disjoint set of valid melds in `cards` that covers all `requiredCards`.
  */
-export function canCoverPhomEaten(cards, requiredCards) {
+export function canCoverPhomEaten(cards: Card[], requiredCards: Card[]) {
   if (!requiredCards || !requiredCards.length) return true;
   const requiredIds = new Set(requiredCards.map((c) => c.id));
   const melds = collectCandidateMelds(cards);
@@ -64,14 +66,14 @@ export function canCoverPhomEaten(cards, requiredCards) {
   let targetMask = 0;
   for (const ri of reqIndices) targetMask |= (1 << ri);
 
-  function search(startIdx, usedMask, coveredMask) {
+  function search(startIdx: number, usedMask: number, coveredMask: number): boolean {
     if ((coveredMask & targetMask) === targetMask) return true;
     for (let i = startIdx; i < relevant.length; i++) {
       const m = relevant[i];
       let mask = 0;
       let overlap = false;
       for (const c of m) {
-        const bit = 1 << cardIdxMap.get(c.id);
+        const bit = 1 << cardIdxMap.get(c.id)!;
         if (usedMask & bit) { overlap = true; break; }
         mask |= bit;
       }
@@ -84,7 +86,7 @@ export function canCoverPhomEaten(cards, requiredCards) {
   return search(0, 0, 0);
 }
 
-function collectCandidateMelds(cards) {
+function collectCandidateMelds(cards: Card[]) {
   const melds = [];
   const byRank = groupByRank(cards);
   for (const grp of byRank.values()) {
@@ -98,7 +100,7 @@ function collectCandidateMelds(cards) {
   }
   for (const suit of ['S', 'C', 'D', 'H']) {
     const sCards = cards.filter((c) => c.s === suit);
-    const addRuns = (arr, rankFn) => {
+    const addRuns = (arr: Card[], rankFn: (card: Card) => number) => {
       const sorted = arr.slice().sort((a, b) => rankFn(a) - rankFn(b));
       for (let i = 0; i < sorted.length; i++) {
         const run = [sorted[i]];
@@ -115,8 +117,8 @@ function collectCandidateMelds(cards) {
     addRuns(sCards, (c) => c.r);
     if (sCards.some((c) => c.r === 14)) addRuns(sCards, (c) => (c.r === 14 ? 1 : c.r));
   }
-  const unique = [];
-  const seen = new Set();
+  const unique: Card[][] = [];
+  const seen = new Set<string>();
   for (const m of melds) {
     const k = m.map((c) => c.id).sort().join(',');
     if (!seen.has(k)) { seen.add(k); unique.push(m); }
@@ -124,62 +126,20 @@ function collectCandidateMelds(cards) {
   return unique;
 }
 
-function phomCardPoint(card) {
+function phomCardPoint(card: Card) {
   if (card.r === 14) return 1;
   if (card.r >= 11) return card.r;
   return card.r;
 }
 
-export function findBestPhomPartition(hand) {
+export function findBestPhomPartition(hand: Card[]) {
   const cards = sortCardsStandard(hand);
-  const melds = [];
-
-  const byRank = groupByRank(cards);
-  for (const grp of byRank.values()) {
-    if (grp.length >= 3) {
-      melds.push(grp.slice(0, 3));
-      if (grp.length === 4) {
-        melds.push(grp.slice(0, 4));
-        for (let i = 0; i < 4; i++) {
-          melds.push(grp.filter((_, k) => k !== i));
-        }
-      }
-    }
-  }
-
-  for (const suit of ['S', 'C', 'D', 'H']) {
-    const sCards = cards.filter((c) => c.s === suit);
-    const addRuns = (arr, rankFn) => {
-      const sorted = arr.slice().sort((a, b) => rankFn(a) - rankFn(b));
-      for (let i = 0; i < sorted.length; i++) {
-        const run = [sorted[i]];
-        for (let j = i + 1; j < sorted.length; j++) {
-          if (rankFn(sorted[j]) === rankFn(run[run.length - 1]) + 1) {
-            run.push(sorted[j]);
-            if (run.length >= 3) melds.push(run.slice());
-          } else {
-            break;
-          }
-        }
-      }
-    };
-    addRuns(sCards, (c) => c.r);
-    if (sCards.some((c) => c.r === 14)) {
-      addRuns(sCards, (c) => (c.r === 14 ? 1 : c.r));
-    }
-  }
-
-  const unique = [];
-  const seen = new Set();
-  for (const m of melds) {
-    const k = m.map((c) => c.id).sort().join(',');
-    if (!seen.has(k)) { seen.add(k); unique.push(m); }
-  }
+  const unique = collectCandidateMelds(cards);
 
   let bestDeadwood = cards.reduce((s, c) => s + phomCardPoint(c), 0);
-  let bestMelds = [];
+  let bestMelds: Card[][] = [];
 
-  function dfs(idx, usedMask, chosen, chosenPoints) {
+  function dfs(idx: number, usedMask: number, chosen: Card[][], chosenPoints: number) {
     const totalPts = cards.reduce((s, c) => s + phomCardPoint(c), 0);
     const dw = totalPts - chosenPoints;
     if (dw < bestDeadwood || (dw === bestDeadwood && chosen.length > bestMelds.length)) {
@@ -211,7 +171,7 @@ export function findBestPhomPartition(hand) {
   if (unique.length <= 24) {
     dfs(0, 0, [], 0);
   } else {
-    const used = new Set();
+    const used = new Set<string>();
     const sortedMelds = unique.slice().sort((a, b) =>
       b.reduce((s, c) => s + phomCardPoint(c), 0) - a.reduce((s, c) => s + phomCardPoint(c), 0)
     );
@@ -235,11 +195,11 @@ export function findBestPhomPartition(hand) {
   };
 }
 
-export function createPhomState(players, options) {
+export function createPhomState(players: Player[], options: GameOptions): GameStates['phom'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.phom.defaultBet;
   let offset = 0;
-  const pStates = players.map((p, idx) => {
+  const pStates: GameStates['phom']['players'] = players.map((p, idx) => {
     const count = idx === 0 ? 10 : 9;
     const hand = sortCardsStandard(deck.slice(offset, offset + count));
     offset += count;
@@ -277,7 +237,7 @@ export function createPhomState(players, options) {
   };
 }
 
-export function applyPhomAction(state, playerId, action) {
+export function applyPhomAction(state: GameStates['phom'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
@@ -289,7 +249,7 @@ export function applyPhomAction(state, playerId, action) {
       finalizePhom(state, null);
       return { ok: true, sound: 'win', finished: true };
     }
-    const card = state.stock.pop();
+    const card = state.stock.pop()!;
     player.hand = sortCardsStandard([...player.hand, card]);
     state.turnStep = 'discard';
     state.log = `${player.name} bốc 1 lá từ nọc.`;
@@ -365,7 +325,7 @@ export function applyPhomAction(state, playerId, action) {
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function finalizePhom(state, uWinnerIdx, denPlayerIdx = null) {
+function finalizePhom(state: GameStates['phom'], uWinnerIdx: number | null, denPlayerIdx: number | null = null) {
   state.phase = 'gameover';
   const scored = state.players.map((p, idx) => {
     const res = findBestPhomPartition(p.hand);

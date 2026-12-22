@@ -1,7 +1,7 @@
 import { arenaStore, arenaActions } from '../state/arenaStore';
 import { useArenaSelector } from '../state/hooks';
-import { formatChips } from '../game/components/utils.js';
-import { toast } from '../game/components/fx.js';
+import { formatChips } from '../game/components/utils.ts';
+import { toast } from '../game/components/fx.ts';
 
 export function History() {
   const profile = useArenaSelector(state => state.profile);

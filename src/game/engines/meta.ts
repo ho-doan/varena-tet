@@ -79,4 +79,8 @@ export const GAME_META = {
 } as const satisfies Record<string, GameMetadata>;
 
 export type GameId = keyof typeof GAME_META;
+export function isGameId(value: unknown): value is GameId {
+  return typeof value === 'string' && Object.hasOwn(GAME_META, value);
+}
+
 export const GAME_LIST = Object.values(GAME_META);

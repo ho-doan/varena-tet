@@ -3,14 +3,15 @@
   "include": [
     ".astro/types.d.ts",
     "src/**/*",
-    "server.ts"
+    "server.ts",
+    "tests/**/*.ts"
   ],
   "exclude": [
     "dist"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "allowJs": true,
-    "checkJs": false
+    "allowJs": false,
+    "allowImportingTsExtensions": true
   }
 }

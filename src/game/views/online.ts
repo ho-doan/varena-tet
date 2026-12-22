@@ -2,13 +2,21 @@
  * Online Multiplayer View — WebSocket room directory, create/join forms, and waiting room.
  */
 
+import type { TableContext, TableSession } from '../table/TableSession';
+import type { RealtimeClient } from '../network';
 import { escapeHtml } from '../cards.ts';
-import { GAME_META, GAME_LIST } from '../engines.js';
-import { formatChips } from '../components/utils.js';
+import { isGameId } from '../engines/meta';
+import { GAME_META, GAME_LIST } from '../engines.ts';
+import { formatChips } from '../components/utils.ts';
 import { arenaActions, arenaStore } from '../../state/arenaStore.ts';
-import { toast } from '../components/fx.js';
+import { toast } from '../components/fx.ts';
 
-export function renderOnline(ctx) {
+function inputValue(id: string) {
+  const element = document.getElementById(id);
+  return element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? element.value : '';
+}
+
+export function renderOnline(ctx: TableContext) {
   const { rootEl, appState, realtime } = ctx;
 
   const statusLabel = appState.wsStatus === 'connected'
@@ -130,38 +138,40 @@ export function renderOnline(ctx) {
 
   document.getElementById('form-create-room')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = document.getElementById('ws-name').value.trim() || 'Bạn';
-    const gameId = document.getElementById('ws-game').value;
-    const betAmount = Number(document.getElementById('ws-bet').value) || 100;
+    const name = inputValue('ws-name').trim() || 'Bạn';
+    const gameId = inputValue('ws-game');
+    if (!isGameId(gameId)) return;
+    const betAmount = Number(inputValue('ws-bet')) || 100;
     arenaStore.dispatch(arenaActions.playerRenamed(name));
     realtime.createRoom({ gameId, name, betAmount });
   });
 
   document.getElementById('form-join-room')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const code = document.getElementById('ws-join-code').value.trim().toUpperCase();
-    const name = document.getElementById('ws-name').value.trim() || appState.profile.name;
+    const code = inputValue('ws-join-code').trim().toUpperCase();
+    const name = inputValue('ws-name').trim() || appState.profile.name;
     if (code) realtime.joinRoom({ code, name });
   });
 
   document.getElementById('form-ws-url')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const url = document.getElementById('ws-custom-url').value.trim();
+    const url = inputValue('ws-custom-url').trim();
     realtime.saveCustomUrl(url);
     realtime.disconnect();
     realtime.connect();
     toast(url ? 'Đã lưu máy chủ WebSocket tùy chỉnh.' : 'Đã quay về máy chủ WebSocket mặc định.');
   });
 
-  rootEl.querySelectorAll('[data-join-code]').forEach((btn) => {
+  rootEl.querySelectorAll<HTMLElement>('[data-join-code]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      realtime.joinRoom({ code: btn.dataset.joinCode, name: appState.profile.name });
+      if (btn.dataset.joinCode) realtime.joinRoom({ code: btn.dataset.joinCode, name: appState.profile.name });
     });
   });
 }
 
-function renderWaitingRoom(rootEl, appState, realtime) {
+function renderWaitingRoom(rootEl: HTMLElement, appState: TableSession, realtime: RealtimeClient) {
   const r = appState.currentRoom;
+  if (!r) return;
   const isHost = r.hostId === realtime.playerId;
   const meta = GAME_META[r.gameId];
 
@@ -237,12 +247,14 @@ function renderWaitingRoom(rootEl, appState, realtime) {
   document.getElementById('btn-remove-bot')?.addEventListener('click', () => realtime.removeBot());
   document.getElementById('btn-start-online')?.addEventListener('click', () => realtime.startGame());
   document.getElementById('room-change-game')?.addEventListener('change', (e) => {
-    realtime.changeGame(e.target.value, r.betAmount);
+    if (e.target instanceof HTMLSelectElement && isGameId(e.target.value)) {
+      realtime.changeGame(e.target.value, r.betAmount);
+    }
   });
   document.getElementById('waiting-chat-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('waiting-chat-input');
-    if (input.value.trim()) {
+    if (input instanceof HTMLInputElement && input.value.trim()) {
       realtime.sendChat(input.value.trim());
       input.value = '';
     }

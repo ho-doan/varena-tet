@@ -3,25 +3,21 @@
  * Bài Cào 3D flip slots, standard hands, and tactile 3D action buttons.
  */
 
+import type { TableContext, TableSession } from '../table/TableSession';
+import type { TableState, Viewer } from '../gameTypes';
+import type { RealtimeClient } from '../network';
+import type { Card } from '../cards';
 import {
-  sortCardsTienLen,
-  sortCardsBySuit,
   escapeHtml,
   renderCardFaceHtml,
   renderFlipCardHtml,
 } from '../cards.ts';
-import {
-  canEatForPhom,
-  validateBinhArrangement,
-  evaluateLiengHand,
-  evaluateCaoHand,
-  evaluatePokerHand,
-  evaluateXiDachHand,
-} from '../engines.js';
-import { EMOTE_LIST, REACTION_ITEMS } from '../components/constants.js';
-import { COIN_SVG } from '../components/icons.js';
-import { formatChips, getAvatarUrl, setHtmlIfChanged } from '../components/utils.js';
-import { bindViewerZoneEvents } from './events.js';
+import { validateBinhArrangement } from '../engines/binh';
+import { selectHand, selectBet, selectPhomActions, selectXiDachActions } from './selectors';
+import { EMOTE_LIST, REACTION_ITEMS } from '../components/constants.ts';
+import { COIN_SVG } from '../components/icons.ts';
+import { formatChips, getAvatarUrl, setHtmlIfChanged } from '../components/utils.ts';
+import { bindViewerZoneEvents } from './events.ts';
 
 function buildEmoteDockHtml() {
   return `
@@ -46,30 +42,32 @@ function buildEmoteDockHtml() {
   `;
 }
 
-function wireEmoteDock(ctx, infoEl) {
+function wireEmoteDock(ctx: TableContext, infoEl: HTMLElement) {
   const { appState, sendReaction } = ctx;
-  const toggle = infoEl.querySelector('#btn-emote-toggle');
-  const pop = infoEl.querySelector('#emote-popover');
+  const toggle = infoEl.querySelector<HTMLElement>('#btn-emote-toggle');
+  const pop = infoEl.querySelector<HTMLElement>('#emote-popover');
   toggle?.addEventListener('click', (e) => {
     e.stopPropagation();
     const seatPop = document.getElementById('seat-react-popover');
     if (seatPop) seatPop.hidden = true;
     if (pop) pop.hidden = !pop.hidden;
   });
-  pop?.querySelectorAll('[data-emote]').forEach((btn) => {
+  pop?.querySelectorAll<HTMLElement>('[data-emote]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const em = btn.dataset.emote;
+      if (!em) return;
       pop.hidden = true;
       sendReaction?.(em, null);
     });
   });
-  pop?.querySelectorAll('[data-throw]').forEach((btn) => {
+  pop?.querySelectorAll<HTMLElement>('[data-throw]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const reactionId = btn.dataset.throw;
+      if (!reactionId) return;
       pop.hidden = true;
-      const opponents = Array.from(document.querySelectorAll('#table-seats-layer .seat-box[data-seat-id]'));
+      const opponents = Array.from(document.querySelectorAll<HTMLElement>('#table-seats-layer .seat-box[data-seat-id]'));
       if (opponents.length === 1) {
         sendReaction?.(reactionId, opponents[0].dataset.seatId);
       } else if (opponents.length > 1) {
@@ -87,13 +85,13 @@ function wireEmoteDock(ctx, infoEl) {
   });
 }
 
-export function patchViewerZone(ctx, gs, viewer, isMyTurn, showAll) {
-  const { appState, realtime } = ctx;
+export function patchViewerZone(ctx: TableContext, gs: TableState, viewer: Viewer, isMyTurn: boolean, showAll: boolean) {
+  const { appState } = ctx;
   const infoEl = document.getElementById('player-info-strip');
   const stageEl = document.getElementById('player-cards-stage');
   if (!infoEl || !stageEl) return;
 
-  const myHand = (viewer.hand || []).filter((c) => !c.hidden);
+  const myHand = viewer.hand;
   patchPhomTray(gs, viewer, showAll);
 
   if (gs.gameId === 'binh' && myHand.length === 13) {
@@ -101,26 +99,7 @@ export function patchViewerZone(ctx, gs, viewer, isMyTurn, showAll) {
     return;
   }
 
-  let displayHand = myHand;
-  if (gs.gameId === 'tienlen') {
-    displayHand = appState.tlSortBySuit ? sortCardsBySuit(myHand) : sortCardsTienLen(myHand);
-  }
-
-  let handSummary = '';
-  if (gs.gameId === 'lieng' && myHand.length === 3) {
-    handSummary = evaluateLiengHand(myHand).label;
-  } else if (gs.gameId === 'cao' && myHand.length === 3 && viewer.revealed?.every(Boolean)) {
-    handSummary = evaluateCaoHand(myHand).label;
-  } else if (gs.gameId === 'to' && myHand.length >= 2) {
-    handSummary = evaluatePokerHand(myHand).label;
-  } else if (gs.gameId === 'xidach' && myHand.length >= 2) {
-    handSummary = evaluateXiDachHand(myHand).label;
-  } else if (gs.gameId === 'phom') {
-    handSummary = gs.turnStep === 'draw_or_eat' && isMyTurn
-      ? 'Hãy bốc bài hoặc ăn bài'
-      : gs.turnStep === 'discard' && isMyTurn ? 'Chọn 1 lá rác để đánh' : '';
-  }
-
+  const { displayHand, handSummary } = selectHand(gs, viewer, isMyTurn, appState.tlSortBySuit);
   const viewerIdx = gs.players.findIndex((p) => p.id === viewer.id);
   const infoSig = `${viewer.id}|${viewer.name}|${viewer.isDealer ? 1 : 0}|${viewer.chips}|${handSummary}|${isMyTurn ? 1 : 0}`;
   if (setHtmlIfChanged(infoEl, infoSig, () => `
@@ -193,16 +172,16 @@ export function patchViewerZone(ctx, gs, viewer, isMyTurn, showAll) {
     `;
     bindViewerZoneEvents(ctx, gs.gameId);
   } else if (gs.gameId === 'cao') {
-    stageEl.querySelectorAll('[data-cao-flip]').forEach((el) => {
+    stageEl.querySelectorAll<HTMLElement>('[data-cao-flip]').forEach((el) => {
       const idx = Number(el.dataset.caoFlip);
       const flipped = showAll || Boolean(viewer.revealed?.[idx]);
       el.classList.toggle('is-flipped', flipped);
       el.classList.toggle('is-interactive', !flipped && !showAll);
-      el.disabled = flipped || showAll;
+      el.toggleAttribute('disabled', flipped || showAll);
     });
   } else if (gs.gameId === 'tienlen' || gs.gameId === 'phom') {
-    stageEl.querySelectorAll('.player-hand .card[data-card-id]').forEach((el) => {
-      const sel = appState.selectedCardIds.has(el.dataset.cardId);
+    stageEl.querySelectorAll<HTMLElement>('.player-hand .card[data-card-id]').forEach((el) => {
+      const sel = appState.selectedCardIds.has(el.dataset.cardId ?? '');
       if (el.classList.contains('is-selected') !== sel) {
         el.classList.toggle('is-selected', sel);
         el.setAttribute('aria-pressed', sel ? 'true' : 'false');
@@ -211,7 +190,7 @@ export function patchViewerZone(ctx, gs, viewer, isMyTurn, showAll) {
   }
 }
 
-function patchPhomTray(gs, viewer, showAll) {
+function patchPhomTray(gs: TableState, viewer: Viewer, showAll: boolean) {
   const phomTrayEl = document.getElementById('player-phom-tray');
   if (!phomTrayEl) return;
   if (gs.gameId !== 'phom') {
@@ -249,7 +228,7 @@ function patchPhomTray(gs, viewer, showAll) {
   }
 }
 
-function patchBinhViewer(ctx, gs, viewer, myHand, infoEl, stageEl, showAll) {
+function patchBinhViewer(ctx: TableContext, gs: TableState, viewer: Viewer, myHand: Card[], infoEl: HTMLElement, stageEl: HTMLElement, showAll: boolean) {
   const { appState } = ctx;
   const evalRes = validateBinhArrangement(myHand);
   const viewerIdx = gs.players.findIndex((p) => p.id === viewer.id);
@@ -269,7 +248,7 @@ function patchBinhViewer(ctx, gs, viewer, myHand, infoEl, stageEl, showAll) {
   const orderSig = `binh|${viewer.id}|${showAll ? 1 : 0}|${viewer.submitted ? 1 : 0}|${myHand.map((c) => c.id).join(',')}`;
   if (stageEl.dataset.sig !== orderSig) {
     stageEl.dataset.sig = orderSig;
-    const renderChi = (cards, offset, title, label, key) => `
+    const renderChi = (cards: Card[], offset: number, title: string, label: string, key: string) => `
       <div class="binh-chi-row ${evalRes.isFoul ? 'is-foul' : ''}">
         <div class="binh-chi-meta">
           <strong>${title}</strong>
@@ -294,25 +273,25 @@ function patchBinhViewer(ctx, gs, viewer, myHand, infoEl, stageEl, showAll) {
     `;
     bindViewerZoneEvents(ctx, gs.gameId);
   } else {
-    stageEl.querySelector('.binh-board')?.classList.toggle('is-showdown', showAll);
-    stageEl.querySelectorAll('[data-binh-idx]').forEach((el) => {
+    stageEl.querySelector<HTMLElement>('.binh-board')?.classList.toggle('is-showdown', showAll);
+    stageEl.querySelectorAll<HTMLElement>('[data-binh-idx]').forEach((el) => {
       const sel = appState.binhSwapIdx === Number(el.dataset.binhIdx);
       el.classList.toggle('is-selected', sel);
       el.setAttribute('aria-pressed', sel ? 'true' : 'false');
     });
-    stageEl.querySelectorAll('.binh-chi-row').forEach((row) => {
+    stageEl.querySelectorAll<HTMLElement>('.binh-chi-row').forEach((row) => {
       row.classList.toggle('is-foul', evalRes.isFoul);
     });
-    const topLbl = stageEl.querySelector('[data-binh-label="top"]');
-    const midLbl = stageEl.querySelector('[data-binh-label="mid"]');
-    const botLbl = stageEl.querySelector('[data-binh-label="bot"]');
+    const topLbl = stageEl.querySelector<HTMLElement>('[data-binh-label="top"]');
+    const midLbl = stageEl.querySelector<HTMLElement>('[data-binh-label="mid"]');
+    const botLbl = stageEl.querySelector<HTMLElement>('[data-binh-label="bot"]');
     if (topLbl && topLbl.textContent !== evalRes.top.label) topLbl.textContent = evalRes.top.label;
     if (midLbl && midLbl.textContent !== evalRes.mid.label) midLbl.textContent = evalRes.mid.label;
     if (botLbl && botLbl.textContent !== evalRes.bot.label) botLbl.textContent = evalRes.bot.label;
   }
 }
 
-export function renderActionBar(appState, realtime, gs, viewer, isMyTurn) {
+export function renderActionBar(appState: TableSession, realtime: RealtimeClient, gs: TableState, viewer: Viewer, isMyTurn: boolean) {
   if (gs.phase === 'gameover') {
     const canRestart = !appState.isOnlineGame || appState.currentRoom?.hostId === realtime.playerId;
     return `
@@ -338,9 +317,7 @@ export function renderActionBar(appState, realtime, gs, viewer, isMyTurn) {
   }
 
   if (gs.gameId === 'phom') {
-    const canDraw = isMyTurn && gs.turnStep === 'draw_or_eat';
-    const canEat = canDraw && gs.lastDiscard && canEatForPhom(viewer.hand.filter((c) => !c.hidden), gs.lastDiscard.card, viewer.eaten || []);
-    const canDiscard = isMyTurn && gs.turnStep === 'discard' && appState.selectedCardIds.size === 1;
+    const { canDraw, canEat, canDiscard } = selectPhomActions(gs, viewer, appState.selectedCardIds.size);
     return `
       <button type="button" class="btn-emerald" id="btn-phom-eat" ${!canEat ? 'disabled' : ''}>Ăn bài</button>
       <button type="button" class="btn-ghost" id="btn-phom-draw" ${!canDraw ? 'disabled' : ''}>Bốc nọc</button>
@@ -371,11 +348,7 @@ export function renderActionBar(appState, realtime, gs, viewer, isMyTurn) {
   }
 
   if (gs.gameId === 'lieng' || gs.gameId === 'to') {
-    const callCost = gs.gameId === 'to'
-      ? Math.max(0, gs.currentBet - (viewer.roundBet || 0))
-      : Math.max(0, gs.currentBet - (viewer.bet || 0));
-    const maxRaise = Math.max(gs.betAmount, Math.min(viewer.chips, gs.betAmount * 8));
-    const raiseVal = Math.max(gs.betAmount, Math.min(maxRaise, appState.raiseAmount || gs.betAmount));
+    const { callCost, maxRaise, raiseVal } = selectBet(gs, viewer, appState.raiseAmount);
     return `
       <button type="button" class="btn-danger" id="btn-bet-fold" ${!isMyTurn ? 'disabled' : ''}>Úp bỏ</button>
       <button type="button" class="btn-ghost" id="btn-bet-call" ${!isMyTurn ? 'disabled' : ''}>
@@ -391,10 +364,7 @@ export function renderActionBar(appState, realtime, gs, viewer, isMyTurn) {
   }
 
   if (gs.gameId === 'xidach') {
-    const ev = evaluateXiDachHand(viewer.hand.filter((c) => !c.hidden));
-    const minStand = viewer.isDealer ? 15 : 16;
-    const canStand = isMyTurn && (ev.type !== 'normal' || ev.score >= minStand);
-    const canHit = isMyTurn && ev.type !== 'bust' && ev.type !== 'xibang' && ev.type !== 'xidach' && viewer.hand.length < 5;
+    const { ev, minStand, canStand, canHit } = selectXiDachActions(viewer, isMyTurn);
     return `
       <button type="button" class="btn-gold" id="btn-xd-hit" ${!canHit ? 'disabled' : ''}>Rút bài</button>
       <button type="button" class="btn-emerald" id="btn-xd-stand" ${!canStand ? 'disabled' : ''}>Dằn bài</button>

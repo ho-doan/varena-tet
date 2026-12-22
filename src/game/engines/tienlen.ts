@@ -2,6 +2,8 @@
  * Tiến Lên Miền Nam game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TienLenCombo } from '../gameTypes.ts';
+import type { Card, Rank } from '../cards.ts';
 import {
   createDeck,
   shuffleDeck,
@@ -12,9 +14,9 @@ import {
   formatCardText,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex, nextIndex, removeCardsByIds } from './shared.js';
+import { findPlayerIndex, nextIndex, removeCardsByIds } from './shared.ts';
 
-export function classifyTienLenCombo(cards) {
+export function classifyTienLenCombo(cards: Card[]): TienLenCombo | null {
   if (!cards || cards.length === 0) return null;
   const sorted = sortCardsTienLen(cards);
   const n = sorted.length;
@@ -77,7 +79,7 @@ export function classifyTienLenCombo(cards) {
   return null;
 }
 
-export function canBeatTienLen(challenger, current) {
+export function canBeatTienLen(challenger: TienLenCombo | null, current: TienLenCombo | null) {
   if (!challenger) return false;
   if (!current) return true;
 
@@ -104,9 +106,9 @@ export function canBeatTienLen(challenger, current) {
 /**
  * Checks Vietnamese Tiến Lên Miền Nam instant-win (Tới trắng) hands.
  */
-export function checkTienLenInstantWin(hand) {
+export function checkTienLenInstantWin(hand: Card[]) {
   if (!hand || hand.length !== 13) return null;
-  const counts = new Map();
+  const counts = new Map<Rank, number>();
   for (const c of hand) counts.set(c.r, (counts.get(c.r) || 0) + 1);
   if (counts.get(2) === 4) return 'Tứ quý Heo';
   if (counts.size === 13) return 'Sảnh rồng (3–A)';
@@ -132,11 +134,11 @@ export function checkTienLenInstantWin(hand) {
   return null;
 }
 
-function calcTienLenThoiPenalty(hand) {
+function calcTienLenThoiPenalty(hand: Card[]) {
   if (!hand || hand.length === 0) return { mult: 0, labels: [] };
   const labels = [];
   let mult = 0;
-  const counts = new Map();
+  const counts = new Map<Rank, number>();
   for (const c of hand) {
     counts.set(c.r, (counts.get(c.r) || 0) + 1);
     if (c.r === 2) {
@@ -175,12 +177,12 @@ function calcTienLenThoiPenalty(hand) {
   return { mult, labels };
 }
 
-export function findValidTienLenPlays(hand, lastCombo, mustIncludeCardId = null) {
+export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | null, mustIncludeCardId: string | null = null) {
   const sorted = sortCardsTienLen(hand);
-  const results = [];
-  const seen = new Set();
+  const results: TienLenCombo[] = [];
+  const seen = new Set<string>();
 
-  const addCombo = (cards) => {
+  const addCombo = (cards: Card[]) => {
     const combo = classifyTienLenCombo(cards);
     if (!combo) return;
     if (mustIncludeCardId && !combo.cards.some((c) => c.id === mustIncludeCardId)) return;
@@ -193,11 +195,11 @@ export function findValidTienLenPlays(hand, lastCombo, mustIncludeCardId = null)
 
   for (const c of sorted) addCombo([c]);
 
-  const byRank = new Map();
+  const byRank = new Map<number, Card[]>();
   for (const c of sorted) {
     const rv = tlRankValue(c.r);
     if (!byRank.has(rv)) byRank.set(rv, []);
-    byRank.get(rv).push(c);
+    byRank.get(rv)!.push(c);
   }
 
   for (const grp of byRank.values()) {
@@ -219,16 +221,16 @@ export function findValidTienLenPlays(hand, lastCombo, mustIncludeCardId = null)
       if (rankVals[j] === run[run.length - 1] + 1) {
         run.push(rankVals[j]);
         if (run.length >= 3) {
-          const base = run.map((rv) => byRank.get(rv)[0]);
+          const base = run.map((rv) => byRank.get(rv)![0]);
           addCombo(base);
-          const lastGrp = byRank.get(run[run.length - 1]);
+          const lastGrp = byRank.get(run[run.length - 1])!;
           if (lastGrp.length > 1) {
             const alt = base.slice(0, -1).concat(lastGrp[lastGrp.length - 1]);
             addCombo(alt);
           }
           if (mustIncludeCardId) {
             const forced = run.map((rv) => {
-              const g = byRank.get(rv);
+              const g = byRank.get(rv)!;
               return g.find((c) => c.id === mustIncludeCardId) || g[0];
             });
             addCombo(forced);
@@ -240,14 +242,14 @@ export function findValidTienLenPlays(hand, lastCombo, mustIncludeCardId = null)
     }
   }
 
-  const pairRanks = rankVals.filter((rv) => byRank.get(rv).length >= 2);
+  const pairRanks = rankVals.filter((rv) => byRank.get(rv)!.length >= 2);
   for (let i = 0; i < pairRanks.length; i++) {
     let run = [pairRanks[i]];
     for (let j = i + 1; j < pairRanks.length; j++) {
       if (pairRanks[j] === run[run.length - 1] + 1) {
         run.push(pairRanks[j]);
         if (run.length === 3 || run.length === 4) {
-          const cards = run.flatMap((rv) => byRank.get(rv).slice(0, 2));
+          const cards = run.flatMap((rv) => byRank.get(rv)!.slice(0, 2));
           addCombo(cards);
         }
       } else {
@@ -259,10 +261,10 @@ export function findValidTienLenPlays(hand, lastCombo, mustIncludeCardId = null)
   return results.sort((a, b) => a.length - b.length || a.highVal - b.highVal);
 }
 
-export function createTienLenState(players, options) {
+export function createTienLenState(players: Player[], options: GameOptions): GameStates['tienlen'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.tienlen.defaultBet;
-  const pStates = players.map((p, idx) => ({
+  const pStates: GameStates['tienlen']['players'] = players.map((p, idx) => ({
     id: p.id,
     name: p.name,
     chips: p.chips ?? 2000,
@@ -290,7 +292,7 @@ export function createTienLenState(players, options) {
   });
   const isFirstTurn3Spade = mustInclude === '3S';
 
-  const state = {
+  const state: GameStates['tienlen'] = {
     gameId: 'tienlen',
     phase: 'playing',
     betAmount,
@@ -339,7 +341,7 @@ export function createTienLenState(players, options) {
   return state;
 }
 
-export function applyTienLenAction(state, playerId, action) {
+export function applyTienLenAction(state: GameStates['tienlen'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx === -1) return { ok: false, error: 'Không tìm thấy người chơi.' };
@@ -348,7 +350,7 @@ export function applyTienLenAction(state, playerId, action) {
   state.bombEvent = null;
 
   if (action.type === 'pass') {
-    if (!state.lastCombo) return { ok: false, error: 'Bạn đang giữ cái, phải đánh ít nhất 1 lá.' };
+    if (!state.lastCombo || state.lastPlayerIndex === null) return { ok: false, error: 'Bạn đang giữ cái, phải đánh ít nhất 1 lá.' };
     player.passed = true;
     player.statusText = 'Bỏ lượt';
     state.log = `${player.name} bỏ lượt.`;
@@ -400,7 +402,7 @@ export function applyTienLenAction(state, playerId, action) {
        state.lastCombo.type === 'four')
     );
 
-    if (isBomb) {
+    if (isBomb && state.lastCombo && state.lastPlayerIndex !== null) {
       const victim = state.players[state.lastPlayerIndex];
       const penalty = state.betAmount * (combo.type === '4pairs' ? 3 : combo.type === 'four' ? 2 : 1);
       victim.chips -= penalty;
@@ -458,16 +460,17 @@ export function applyTienLenAction(state, playerId, action) {
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function finalizeTienLen(state) {
+function finalizeTienLen(state: GameStates['tienlen']) {
   state.phase = 'gameover';
   const n = state.players.length;
   const payouts = n === 2 ? [1, -1] : n === 3 ? [2, 0, -2] : [2, 1, -1, -2];
-  const winnerPlayer = state.players.find((x) => x.id === state.finishOrder[0]);
-  const thoiNotes = new Map();
+  const byId = new Map(state.players.map((p) => [p.id, p]));
+  const winnerPlayer = byId.get(state.finishOrder[0]);
+  const thoiNotes = new Map<string, string>();
 
   // Base finish payouts
   state.finishOrder.forEach((pid, rankIdx) => {
-    const p = state.players.find((x) => x.id === pid);
+    const p = byId.get(pid)!;
     const mult = payouts[rankIdx] ?? 0;
     const change = mult * state.betAmount;
     p.chips += change;
@@ -477,7 +480,7 @@ function finalizeTienLen(state) {
   // Zero-sum thối 2 / thối hàng transfer from losers to rank-1 winner
   if (winnerPlayer) {
     state.finishOrder.slice(1).forEach((pid) => {
-      const p = state.players.find((x) => x.id === pid);
+      const p = byId.get(pid)!;
       const thoi = calcTienLenThoiPenalty(p.hand);
       if (thoi.mult > 0) {
         const penalty = thoi.mult * state.betAmount;
@@ -491,7 +494,7 @@ function finalizeTienLen(state) {
   }
 
   const results = state.finishOrder.map((pid, rankIdx) => {
-    const p = state.players.find((x) => x.id === pid);
+    const p = byId.get(pid)!;
     const baseLabel = p.hand.length ? `Còn ${p.hand.length} lá` : 'Hết bài';
     const thoiText = thoiNotes.get(p.id);
     return {

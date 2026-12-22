@@ -2,15 +2,17 @@
  * Bài Cào (Ba Cây / Cào Rùa) game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { Card } from '../cards.ts';
 import {
   createDeck,
   shuffleDeck,
   liengSuitValue,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex } from './shared.js';
+import { findPlayerIndex } from './shared.ts';
 
-export function evaluateCaoHand(cards) {
+export function evaluateCaoHand(cards: Card[]) {
   const isBaTay = cards.every((c) => c.r >= 11 && c.r <= 13);
   const high = cards.slice().sort((a, b) => b.r - a.r || liengSuitValue(b.s) - liengSuitValue(a.s))[0];
   if (isBaTay) {
@@ -25,10 +27,10 @@ export function evaluateCaoHand(cards) {
   };
 }
 
-export function createCaoState(players, options) {
+export function createCaoState(players: Player[], options: GameOptions): GameStates['cao'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.cao.defaultBet;
-  const pStates = players.map((p, idx) => ({
+  const pStates: GameStates['cao']['players'] = players.map((p, idx) => ({
     id: p.id,
     name: p.name,
     chips: (p.chips ?? 2000) - betAmount,
@@ -53,7 +55,7 @@ export function createCaoState(players, options) {
   };
 }
 
-export function applyCaoAction(state, playerId, action) {
+export function applyCaoAction(state: GameStates['cao'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'reveal') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx === -1) return { ok: false, error: 'Không tìm thấy người chơi.' };
@@ -89,7 +91,7 @@ export function applyCaoAction(state, playerId, action) {
   return { ok: true, sound: 'flip' };
 }
 
-function finalizeCao(state) {
+function finalizeCao(state: GameStates['cao']) {
   state.phase = 'gameover';
   const ranked = state.players.map((p) => {
     p.revealed = [true, true, true];

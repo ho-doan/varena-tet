@@ -2,12 +2,14 @@
  * Table Center Arena — zero-flicker patching for Tiến Lên plays, Phỏm stock/discard, and pot displays.
  */
 
+import type { TableContext } from '../table/TableSession';
+import type { TableState, Viewer } from '../gameTypes';
 import { renderCardFaceHtml, renderCardBackHtml } from '../cards.ts';
-import { canEatForPhom } from '../engines.js';
-import { CHIP_STACK_SVG } from '../components/icons.js';
-import { formatChips, setHtmlIfChanged, computeIsMyTurn } from '../components/utils.js';
+import { selectPhomActions } from './selectors';
+import { CHIP_STACK_SVG } from '../components/icons.ts';
+import { formatChips, setHtmlIfChanged } from '../components/utils.ts';
 
-export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
+export function patchCenterArena(ctx: TableContext, gs: TableState, viewer: Viewer) {
   const { appState, getViewerPlayer, dispatchPlayerAction } = ctx;
   const stageEl = document.getElementById('center-stage');
   const bombEl = document.getElementById('center-bomb-banner');
@@ -23,7 +25,7 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
     const showBomb = gs.gameId === 'tienlen' && Boolean(gs.bombEvent);
     bombEl.hidden = !showBomb;
     if (showBomb && bombEl.textContent !== gs.bombEvent) {
-      bombEl.textContent = gs.bombEvent;
+      bombEl.textContent = gs.bombEvent ?? '';
     }
   }
 
@@ -59,10 +61,9 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
   }
 
   if (gs.gameId === 'phom') {
-    const canDraw = isMyTurn && gs.turnStep === 'draw_or_eat';
+    const { canDraw, canEat } = selectPhomActions(gs, viewer, appState.selectedCardIds.size);
     const topDisc = gs.lastDiscard?.card || null;
     const fromName = gs.lastDiscard ? (gs.players[gs.lastDiscard.fromIndex]?.name || '') : '';
-    const canEat = Boolean(canDraw && topDisc && canEatForPhom(viewer.hand.filter((c) => !c.hidden), topDisc));
     const stockLen = gs.stockCount ?? (gs.stock ? gs.stock.length : 0);
 
     if (stageEl.dataset.sig !== 'phom_shell') {
@@ -73,7 +74,7 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
             <div class="phom-stock-stack">
               ${renderCardBackHtml({
                 size: 'md',
-                interactive: canDraw,
+                interactive: true,
                 label: 'Bốc bài từ nọc',
                 dataAttrs: 'id="center-draw-stock"',
               })}
@@ -89,14 +90,14 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
       document.getElementById('center-draw-stock')?.addEventListener('click', () => {
         const liveGs = appState.gameState;
         const liveViewer = getViewerPlayer();
-        if (computeIsMyTurn(liveGs, liveViewer) && liveGs?.turnStep === 'draw_or_eat') {
+        if (liveGs && liveViewer && selectPhomActions(liveGs, liveViewer, appState.selectedCardIds.size).canDraw) {
           dispatchPlayerAction({ type: 'draw' });
         }
       });
     }
 
     const stockBtn = document.getElementById('center-draw-stock');
-    if (stockBtn) {
+    if (stockBtn instanceof HTMLButtonElement) {
       stockBtn.classList.toggle('is-interactive', canDraw);
       stockBtn.disabled = !canDraw;
     }
@@ -125,8 +126,7 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
       document.getElementById('center-eat-card')?.addEventListener('click', () => {
         const liveGs = appState.gameState;
         const liveViewer = getViewerPlayer();
-        const top = liveGs?.lastDiscard?.card;
-        if (computeIsMyTurn(liveGs, liveViewer) && liveGs?.turnStep === 'draw_or_eat' && top && canEatForPhom(liveViewer.hand.filter((c) => !c.hidden), top)) {
+        if (liveGs && liveViewer && selectPhomActions(liveGs, liveViewer, appState.selectedCardIds.size).canEat) {
           dispatchPlayerAction({ type: 'eat' });
         }
       });
@@ -147,11 +147,11 @@ export function patchCenterArena(ctx, gs, viewer, isMyTurn) {
   let nextPot = '';
   let nextSub = '';
   if (gs.gameId === 'lieng' || gs.gameId === 'cao' || gs.gameId === 'to') {
-    nextPot = `${formatChips(gs.pot)}`;
+    nextPot = `${formatChips(gs.pot ?? 0)}`;
     if (gs.gameId === 'to') {
-      nextSub = `Vòng ${gs.street - 1}/4 (${gs.street} lá) · Mức tố vòng này: ${formatChips(gs.currentBet)}`;
+      nextSub = `Vòng ${(gs.street ?? 2) - 1}/4 (${gs.street ?? 2} lá) · Mức tố vòng này: ${formatChips(gs.currentBet ?? 0)}`;
     } else if (gs.gameId === 'lieng') {
-      nextSub = `Mức theo hiện tại: ${formatChips(gs.currentBet)} chip`;
+      nextSub = `Mức theo hiện tại: ${formatChips(gs.currentBet ?? 0)} chip`;
     }
   } else if (gs.gameId === 'xidach') {
     nextPot = `Cược bàn ${formatChips(gs.betAmount)}`;

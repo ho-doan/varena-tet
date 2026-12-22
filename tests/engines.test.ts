@@ -1,8 +1,12 @@
 /**
  * Comprehensive unit tests for all 7 Vietnamese 52-card game engines.
- * Run via: node --test tests/engines.test.js
+ * Run via: npm test
  */
 
+import { SUITS, RANKS, type Card } from '../src/game/cards.ts';
+import { isPlayerAction, isViewer, type GameState, type GameStates } from '../src/game/gameTypes.ts';
+import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
+import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -24,20 +28,21 @@ import {
   evaluateLiengHand,
   evaluateCaoHand,
   evaluateXiDachHand,
-} from '../src/game/engines.js';
-import { chooseBotAction } from '../src/game/bots.js';
+} from '../src/game/engines.ts';
+import { chooseBotAction } from '../src/game/bots.ts';
 
 /** Helper to create card objects concisely: c('AS'), c('10H'), c('2D') */
-function c(code) {
-  const s = code.slice(-1);
+function c(code: string): Card {
+  const s = SUITS.find((suit) => suit === code.slice(-1));
   const rStr = code.slice(0, -1);
-  const rMap = { J: 11, Q: 12, K: 13, A: 14 };
-  const r = rMap[rStr] ?? Number(rStr);
+  const rMap: Record<string, number> = { J: 11, Q: 12, K: 13, A: 14 };
+  const r = RANKS.find((rank) => rank === (rMap[rStr] ?? Number(rStr)));
+  assert.ok(r && s, `Invalid card ${code}`);
   return { r, s, id: `${r}${s}` };
 }
-const cards = (...codes) => codes.map(c);
+const cards = (...codes: string[]) => codes.map(c);
 
-function makePlayers(count, chips = 2000) {
+function makePlayers(count: number, chips = 2000) {
   return Array.from({ length: count }, (_, i) => ({
     id: `p${i}`,
     name: `P${i}`,
@@ -46,7 +51,7 @@ function makePlayers(count, chips = 2000) {
   }));
 }
 
-function assertZeroSum(state, msg = 'Chip deltas must sum to 0') {
+function assertZeroSum(state: GameState, msg = 'Chip deltas must sum to 0') {
   const sum = state.players.reduce((acc, p) => acc + p.delta, 0);
   assert.equal(sum, 0, `${msg} (got ${sum})`);
 }
@@ -56,17 +61,17 @@ function assertZeroSum(state, msg = 'Chip deltas must sum to 0') {
  * ========================================================================== */
 
 test('Tiến Lên: combo classification covers singles, pairs, triples, straights, quads, and đôi thông', () => {
-  assert.equal(classifyTienLenCombo(cards('3S')).type, 'single');
-  assert.equal(classifyTienLenCombo(cards('7S', '7H')).type, 'pair');
+  assert.equal(classifyTienLenCombo(cards('3S'))?.type, 'single');
+  assert.equal(classifyTienLenCombo(cards('7S', '7H'))?.type, 'pair');
   assert.equal(classifyTienLenCombo(cards('7S', '8H')), null);
-  assert.equal(classifyTienLenCombo(cards('9S', '9C', '9D')).type, 'triple');
-  assert.equal(classifyTienLenCombo(cards('AS', 'AC', 'AD', 'AH')).type, 'four');
-  assert.equal(classifyTienLenCombo(cards('3S', '4C', '5D')).type, 'straight');
+  assert.equal(classifyTienLenCombo(cards('9S', '9C', '9D'))?.type, 'triple');
+  assert.equal(classifyTienLenCombo(cards('AS', 'AC', 'AD', 'AH'))?.type, 'four');
+  assert.equal(classifyTienLenCombo(cards('3S', '4C', '5D'))?.type, 'straight');
   // 2 cannot be in straight or đôi thông
   assert.equal(classifyTienLenCombo(cards('KS', 'AC', '2D')), null);
   assert.equal(classifyTienLenCombo(cards('2S', '3C', '4D')), null);
-  assert.equal(classifyTienLenCombo(cards('3S', '3C', '4S', '4C', '5S', '5C')).type, '3pairs');
-  assert.equal(classifyTienLenCombo(cards('3S', '3C', '4S', '4C', '5S', '5C', '6S', '6C')).type, '4pairs');
+  assert.equal(classifyTienLenCombo(cards('3S', '3C', '4S', '4C', '5S', '5C'))?.type, '3pairs');
+  assert.equal(classifyTienLenCombo(cards('3S', '3C', '4S', '4C', '5S', '5C', '6S', '6C'))?.type, '4pairs');
   assert.equal(classifyTienLenCombo(cards('KS', 'KC', 'AS', 'AC', '2S', '2C')), null);
 });
 
@@ -104,6 +109,7 @@ test('Tiến Lên: first turn enforces 3♠ when dealt and zero-sum completion',
   const starter = gs.players[gs.currentTurn];
   if (gs.mustIncludeCardId === '3S') {
     const non3S = starter.hand.find((card) => card.id !== '3S');
+    assert.ok(non3S);
     const bad = applyAction(gs, starter.id, { type: 'play', cardIds: [non3S.id] });
     assert.equal(bad.ok, false);
     const passFirst = applyAction(gs, starter.id, { type: 'pass' });
@@ -115,7 +121,7 @@ test('Tiến Lên: first turn enforces 3♠ when dealt and zero-sum completion',
     const act = chooseBotAction(gs, cur.id);
     assert.ok(act, 'Bot must always produce a valid action');
     const res = applyAction(gs, cur.id, act);
-    assert.equal(res.ok, true, `Action failed: ${res.error}`);
+    assert.equal(res.ok, true, `Action failed: ${res.ok ? '' : res.error}`);
     steps++;
   }
   assert.equal(gs.phase, 'gameover');
@@ -132,19 +138,23 @@ test('Tiến Lên: findValidTienLenPlays respects mustIncludeCardId', () => {
 });
 
 test('Tiến Lên: thối 2 & thối tứ quý penalty applied zero-sum on gameover', () => {
-  const gs = createGameState('tienlen', makePlayers(2), { betAmount: 100 });
-  gs.mustIncludeCardId = null;
-  gs.lastCombo = null;
-  gs.lastPlayerIndex = null;
-  gs.currentTurn = 0;
-  gs.players[0].hand = cards('KS');
-  gs.players[1].hand = cards('2H', '7S', '7C', '7D', '7H'); // thối heo đỏ (2x) + tứ quý (2x)
+  // A random deal can end immediately, before the last play under test.
+  const gs: GameStates['tienlen'] = {
+    gameId: 'tienlen', phase: 'playing', betAmount: 100, currentTurn: 0,
+    log: '', results: null, lastCombo: null, lastPlayerIndex: null, mustIncludeCardId: null,
+    trickHistory: [], playedCards: [], finishOrder: [], roundNumber: 1, bombEvent: null,
+    players: makePlayers(2).map((player, seat) => ({
+      ...player, seat, passed: false, finishedRank: null, delta: 0, statusText: '',
+      hand: seat === 0 ? cards('KS') : cards('2H', '7S', '7C', '7D', '7H'),
+    })),
+  };
   const res = applyAction(gs, gs.players[0].id, { type: 'play', cardIds: ['13S'] });
   assert.equal(res.ok, true);
   assert.equal(gs.phase, 'gameover');
   // Base 1x (100) + heo đỏ 2x (200) + tứ quý 2x (200) = 500
   assert.equal(gs.players[0].delta, 500);
   assert.equal(gs.players[1].delta, -500);
+  assert.ok(gs.results);
   assert.match(gs.results[1].handLabel, /Thối/i);
   assertZeroSum(gs, 'Tiến Lên thối');
 });
@@ -247,7 +257,7 @@ test('Phỏm: auto-play finishes 4P game cleanly zero-sum', () => {
     const act = chooseBotAction(gs, cur.id);
     assert.ok(act);
     const res = applyAction(gs, cur.id, act);
-    assert.equal(res.ok, true, `Phỏm failed: ${res.error}`);
+    assert.equal(res.ok, true, `Phỏm failed: ${res.ok ? '' : res.error}`);
     steps++;
   }
   assert.equal(gs.phase, 'gameover');
@@ -298,18 +308,6 @@ test('Mậu Binh: chi bonuses (Tứ quý chi giữa = 8 chi, TPS chi cuối = 5 
   const gs = createGameState('binh', makePlayers(2), { betAmount: 100 });
   gs.players[0].special = null;
   gs.players[1].special = null;
-  // P0: top = high A, mid = Tứ quý 8 (+8 chi), bot = Thùng phá sảnh 5-9S (+5 chi)
-  gs.players[0].hand = cards(
-    '2C', '4D', 'AH',
-    '8S', '8C', '8D', '8H', 'KC',
-    '5S', '6S', '7S', '8S', '9S', // Wait: use unique cards below
-  );
-  gs.players[0].hand = cards(
-    '2C', '4D', 'AH',
-    '8S', '8C', '8D', '8H', 'KC',
-    '3D', '4D', '5D', '6D', '7D',
-  );
-  // Make sure deck uniqueness isn't violated on colors:
   gs.players[0].hand = cards(
     '2C', '9H', 'AH',
     '8S', '8C', '8D', '8H', 'KC',
@@ -323,6 +321,7 @@ test('Mậu Binh: chi bonuses (Tứ quý chi giữa = 8 chi, TPS chi cuối = 5 
   applyAction(gs, 'p0', { type: 'submit' });
   applyAction(gs, 'p1', { type: 'submit' });
   // P0 wins top (+1), mid tứ quý (+8), bot TPS (+5), sập hầm (+3) = +17 chi!
+  assert.ok(gs.results);
   assert.equal(gs.results[0].units, 17);
   assertZeroSum(gs, 'Mậu Binh chi bonuses');
 });
@@ -463,9 +462,9 @@ test('Xì Tố: short-stack all-in settles main & side pots fairly zero-sum', ()
 test('Xì Tố: sanitizeStateForPlayer hides hole card (index 0) and reveals face-up cards', () => {
   const gs = createGameState('to', makePlayers(3), { betAmount: 100 });
   const snap = sanitizeStateForPlayer(gs, 'p0');
-  assert.equal(snap.players[0].hand[0].hidden, undefined);
-  assert.equal(snap.players[1].hand[0].hidden, true);
-  assert.equal(snap.players[1].hand[1].hidden, undefined);
+  assert.equal('hidden' in snap.players[0].hand[0], false);
+  assert.equal('hidden' in snap.players[1].hand[0], true);
+  assert.equal('hidden' in snap.players[1].hand[1], false);
 });
 
 /* ============================================================================
@@ -514,20 +513,72 @@ test('All 7 engines complete end-to-end with bots and preserve hidden-card priva
       const snap = sanitizeStateForPlayer(gs, 'p0');
       if (game.id !== 'to' && game.id !== 'cao') {
         for (const op of snap.players.slice(1)) {
-          assert.ok(op.hand.every((x) => x.hidden), `${game.id}: opponent hand must stay hidden`);
+          assert.ok(op.hand.every((x) => 'hidden' in x), `${game.id}: opponent hand must stay hidden`);
         }
       }
       let actor = null;
       if (game.id === 'binh' && gs.phase === 'arranging') actor = gs.players.find((p) => !p.submitted);
       else if (game.id === 'cao' && gs.phase === 'reveal') actor = gs.players.find((p) => !p.done);
       else actor = gs.players[gs.currentTurn];
+      assert.ok(actor);
       const act = chooseBotAction(gs, actor.id);
       assert.ok(act, `${game.id}: bot must return action`);
       const res = applyAction(gs, actor.id, act);
-      assert.equal(res.ok, true, `${game.id}: action failed (${res.error})`);
+      assert.equal(res.ok, true, `${game.id}: action failed (${res.ok ? '' : res.error})`);
       steps++;
     }
     assert.equal(gs.phase, 'gameover', `${game.id} must finish`);
     assertZeroSum(gs, game.id);
   }
+});
+
+test('Transport rejects malformed actions and unknown game IDs before dispatch', () => {
+  assert.ok(isGameId('binh'));
+  assert.equal(isGameId('constructor'), false);
+  assert.ok(isPlayerAction({ type: 'submit' }));
+  assert.ok(isPlayerAction({ type: 'play', cardIds: ['3S'] }));
+  for (const message of [
+    null, {}, { type: 'unknown' }, { type: 'play' },
+    { type: 'submit', cardIds: [2] }, { type: 'discard', cardId: false },
+    { type: 'swap', i: 1, j: 0.5 }, { type: 'raise', amount: '100' },
+    { type: 'flip_one', cardIndex: null },
+  ]) {
+    assert.equal(isPlayerAction(message), false);
+  }
+});
+
+test('A projected Phom hand exposes only the viewer cards and stock count', () => {
+  const game = createGameState('phom', makePlayers(2));
+  const snap = sanitizeStateForPlayer(game, 'p1');
+  assert.ok(isViewer(snap.players[1]));
+  assert.equal(isViewer(snap.players[0]), false);
+  assert.equal('stock' in snap, false);
+  assert.equal(snap.stockCount, game.stock.length);
+  assert.deepEqual(snap.players[1].hand, game.players[1].hand);
+  assert.notEqual(snap.players[1].hand, game.players[1].hand);
+});
+
+test('Phom table actions respect earlier melds and the current turn', () => {
+  const gs = createGameState('phom', makePlayers(2));
+  const viewer = gs.players[0];
+  viewer.hand = cards('4H', '5H', '6H', '6S', '9S');
+  viewer.eaten = cards('5H');
+  gs.turnStep = 'draw_or_eat';
+  gs.lastDiscard = { card: c('6C'), fromIndex: 1 };
+  assert.equal(canEatForPhom(viewer.hand, gs.lastDiscard.card), true);
+  assert.deepEqual(selectPhomActions(gs, viewer, 0), { canDraw: true, canEat: false, canDiscard: false });
+  assert.equal(applyAction(gs, viewer.id, { type: 'eat' }).ok, false);
+  gs.lastDiscard = { card: c('7H'), fromIndex: 1 };
+  assert.equal(selectPhomActions(gs, viewer, 0).canEat, true);
+  gs.currentTurn = 1;
+  assert.equal(selectPhomActions(gs, viewer, 0).canEat, false);
+});
+
+test('Bet controls use the current street for To and the total bet for Lieng', () => {
+  const to = createGameState('to', makePlayers(2), { betAmount: 100 });
+  const lieng = createGameState('lieng', makePlayers(2), { betAmount: 100 });
+  to.currentBet = lieng.currentBet = 250;
+  to.players[0].roundBet = 50;
+  assert.equal(selectBet(to, to.players[0], 0).callCost, 200);
+  assert.equal(selectBet(lieng, lieng.players[0], 0).callCost, 150);
 });

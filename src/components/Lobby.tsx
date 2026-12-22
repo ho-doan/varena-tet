@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { GAME_LIST, type GameId } from '../game/engines/meta';
-import { GAME_BADGE_MARK, GAME_SHORT_TAG } from '../game/components/constants.js';
-import { HOA_MAI_BRANCH_SVG } from '../game/components/icons.js';
-import { playSound } from '../game/components/fx.js';
+import { GAME_BADGE_MARK, GAME_SHORT_TAG } from '../game/components/constants.ts';
+import { HOA_MAI_BRANCH_SVG } from '../game/components/icons.ts';
+import { playSound } from '../game/components/fx.ts';
 import { PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore';
 import { useArenaSelector } from '../state/hooks';

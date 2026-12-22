@@ -2,17 +2,19 @@
  * Shared state helpers and 5-card poker hand evaluator used across game engines.
  */
 
+import type { TableState, Viewer } from '../gameTypes.ts';
+import type { Card, Rank } from '../cards.ts';
 import { suitValue, stdCardValue, RANK_LABEL } from '../cards.ts';
 
-export function findPlayerIndex(state, playerId) {
+export function findPlayerIndex(state: TableState, playerId: string) {
   return state.players.findIndex((p) => p.id === playerId);
 }
 
-export function activePlayerCount(state) {
-  return state.players.filter((p) => !p.folded && !p.finished).length;
+export function activePlayerCount(state: TableState) {
+  return state.players.filter((p) => !p.folded && !p.finishedRank).length;
 }
 
-export function nextIndex(len, from, predicate) {
+export function nextIndex(len: number, from: number, predicate?: (index: number) => boolean) {
   for (let i = 1; i <= len; i++) {
     const idx = (from + i) % len;
     if (!predicate || predicate(idx)) return idx;
@@ -20,7 +22,7 @@ export function nextIndex(len, from, predicate) {
   return from;
 }
 
-export function removeCardsByIds(hand, ids) {
+export function removeCardsByIds(hand: Card[], ids: string[]) {
   const idSet = new Set(ids);
   const removed = [];
   const remaining = [];
@@ -35,24 +37,24 @@ export function removeCardsByIds(hand, ids) {
   return { removed, remaining };
 }
 
-export function cardCountsByRank(cards) {
-  const map = new Map();
+export function cardCountsByRank(cards: Card[]) {
+  const map = new Map<Rank, number>();
   for (const c of cards) {
     map.set(c.r, (map.get(c.r) || 0) + 1);
   }
   return map;
 }
 
-export function groupByRank(cards) {
-  const map = new Map();
+export function groupByRank(cards: Card[]) {
+  const map = new Map<Rank, Card[]>();
   for (const c of cards) {
     if (!map.has(c.r)) map.set(c.r, []);
-    map.get(c.r).push(c);
+    map.get(c.r)!.push(c);
   }
   return map;
 }
 
-export function evaluatePokerHand(cards) {
+export function evaluatePokerHand(cards: Card[]) {
   const n = cards.length;
   const sorted = cards.slice().sort((a, b) => b.r - a.r || suitValue(b.s) - suitValue(a.s));
   const ranks = sorted.map((c) => c.r);
@@ -75,7 +77,7 @@ export function evaluatePokerHand(cards) {
 
   let cat = 0;
   let label = 'Mậu thầu';
-  let kickers = ranks;
+  let kickers: number[] = ranks;
 
   if (isStraight && isFlush) {
     cat = 8;
@@ -103,8 +105,8 @@ export function evaluatePokerHand(cards) {
     kickers = [groups[0][0], ...groups.slice(1).map((g) => g[0])];
   } else if (groups[0][1] === 2 && groups[1]?.[1] === 2) {
     cat = 2;
-    const p1 = Math.max(groups[0][0], groups[1][0]);
-    const p2 = Math.min(groups[0][0], groups[1][0]);
+    const p1 = groups[0][0];
+    const p2 = groups[1][0];
     label = `Thú ${RANK_LABEL[p1]}–${RANK_LABEL[p2]}`;
     kickers = [p1, p2, groups[2]?.[0] || 0];
   } else if (groups[0][1] === 2) {
@@ -124,7 +126,9 @@ export function evaluatePokerHand(cards) {
   return { cat, label, kickers, score, highCard: sorted[0] };
 }
 
-export function comparePokerEval(a, b, tieBySuit = false) {
+export type PokerEval = ReturnType<typeof evaluatePokerHand>;
+
+export function comparePokerEval(a: PokerEval, b: PokerEval, tieBySuit = false) {
   if (a.score !== b.score) return a.score > b.score ? 1 : -1;
   if (tieBySuit && a.highCard && b.highCard) {
     return stdCardValue(a.highCard) - stdCardValue(b.highCard);
@@ -136,11 +140,15 @@ export function comparePokerEval(a, b, tieBySuit = false) {
  * Distributes main pot and side pots across tiered stakes so short-stack all-ins
  * can only win up to what they contributed against each opponent. Guaranteed zero-sum.
  */
-export function distributeSidePots(players, evalFn, compareFn) {
+export function distributeSidePots<T>(
+  players: (Viewer & { bet: number; folded: boolean })[],
+  evalFn: (cards: Card[]) => T,
+  compareFn: (a: T, b: T) => number,
+) {
   const contribs = players.map((p) => Math.max(0, Number(p.bet) || 0));
   const levels = Array.from(new Set(contribs.filter((v) => v > 0))).sort((a, b) => a - b);
   const evals = players.map((p) => (p.folded ? null : evalFn(p.hand)));
-  const winnings = new Array(players.length).fill(0);
+  const winnings = new Array<number>(players.length).fill(0);
 
   let prev = 0;
   for (const level of levels) {
@@ -161,7 +169,7 @@ export function distributeSidePots(players, evalFn, compareFn) {
     let best = [eligible[0]];
     for (let k = 1; k < eligible.length; k++) {
       const idx = eligible[k];
-      const cmp = compareFn(evals[idx], evals[best[0]]);
+      const cmp = compareFn(evals[idx]!, evals[best[0]]!);
       if (cmp > 0) best = [idx];
       else if (cmp === 0) best.push(idx);
     }

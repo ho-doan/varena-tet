@@ -3,6 +3,7 @@
  * Shared between client-side Bot mode and Node.js WebSocket server bot seats.
  */
 
+import type { GameState, GameStates, PlayerAction } from './gameTypes.ts';
 import {
   findValidTienLenPlays,
   canEatForPhom,
@@ -12,26 +13,26 @@ import {
   evaluateLiengHand,
   evaluatePokerHand,
   evaluateXiDachHand,
-} from './engines.js';
+} from './engines.ts';
 import { tlRankValue } from './cards.ts';
 
-export function chooseBotAction(state, botId) {
-  const player = state.players.find((p) => p.id === botId);
-  if (!player) return null;
+export function chooseBotAction(state: GameState, botId: string): PlayerAction | null {
+  const index = state.players.findIndex((p) => p.id === botId);
+  if (index < 0) return null;
 
   switch (state.gameId) {
-    case 'tienlen': return botTienLen(state, player);
-    case 'phom': return botPhom(state, player);
-    case 'binh': return botBinh(state, player);
-    case 'lieng': return botLieng(state, player);
+    case 'tienlen': return botTienLen(state, state.players[index]);
+    case 'phom': return botPhom(state, state.players[index]);
+    case 'binh': return botBinh(state.players[index]);
+    case 'lieng': return botLieng(state, state.players[index]);
     case 'cao': return { type: 'reveal_all' };
-    case 'to': return botTo(state, player);
-    case 'xidach': return botXiDach(state, player);
+    case 'to': return botTo(state, state.players[index]);
+    case 'xidach': return botXiDach(state.players[index]);
     default: return null;
   }
 }
 
-function botTienLen(state, player) {
+function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen']['players'][number]): PlayerAction {
   const plays = findValidTienLenPlays(player.hand, state.lastCombo, state.mustIncludeCardId);
   if (plays.length === 0) return { type: 'pass' };
 
@@ -82,7 +83,7 @@ function botTienLen(state, player) {
   return { type: 'play', cardIds: best.combo.cards.map((c) => c.id) };
 }
 
-function botPhom(state, player) {
+function botPhom(state: GameStates['phom'], player: GameStates['phom']['players'][number]): PlayerAction {
   if (state.turnStep === 'draw_or_eat') {
     if (state.lastDiscard && canEatForPhom(player.hand, state.lastDiscard.card, player.eaten || [])) {
       return { type: 'eat' };
@@ -121,12 +122,12 @@ function botPhom(state, player) {
   return { type: 'discard', cardId: scored[0].c.id };
 }
 
-function botBinh(state, player) {
+function botBinh(player: GameStates['binh']['players'][number]): PlayerAction {
   const arranged = autoArrangeBinh(player.hand);
   return { type: 'submit', cardIds: arranged.map((c) => c.id) };
 }
 
-function botLieng(state, player) {
+function botLieng(state: GameStates['lieng'], player: GameStates['lieng']['players'][number]): PlayerAction {
   const ev = evaluateLiengHand(player.hand);
   const callCost = Math.max(0, state.currentBet - player.bet);
   const rng = Math.random();
@@ -138,13 +139,13 @@ function botLieng(state, player) {
     }
     return rng < 0.35 ? { type: 'allin' } : { type: 'call' };
   }
-  if (ev.cat === 1 || ev.pts >= 8) {
+  if (ev.cat === 1 || (ev.pts ?? 0) >= 8) {
     if (callCost === 0 || (callCost <= state.betAmount * 3 && rng < 0.45)) {
       return rng < 0.38 ? { type: 'raise', amount: state.betAmount * 2 } : { type: 'call' };
     }
     return { type: 'call' };
   }
-  if (ev.pts >= 5) {
+  if ((ev.pts ?? 0) >= 5) {
     if (callCost === 0) return rng < 0.16 ? { type: 'raise', amount: state.betAmount } : { type: 'call' };
     if (callCost <= state.betAmount * 2) return { type: 'call' };
     return rng < 0.4 ? { type: 'call' } : { type: 'fold' };
@@ -155,7 +156,7 @@ function botLieng(state, player) {
   return { type: 'fold' };
 }
 
-function botTo(state, player) {
+function botTo(state: GameStates['to'], player: GameStates['to']['players'][number]): PlayerAction {
   const ev = evaluatePokerHand(player.hand);
   const callCost = Math.max(0, state.currentBet - player.roundBet);
   const rng = Math.random();
@@ -175,7 +176,7 @@ function botTo(state, player) {
   return { type: 'fold' };
 }
 
-function botXiDach(state, player) {
+function botXiDach(player: GameStates['xidach']['players'][number]): PlayerAction {
   const ev = evaluateXiDachHand(player.hand);
   if (ev.type === 'xibang' || ev.type === 'xidach' || ev.type === 'ngulinh') return { type: 'stand' };
   const minStand = player.isDealer ? 15 : 16;

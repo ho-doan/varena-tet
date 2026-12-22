@@ -2,6 +2,7 @@
  * Xì Tố (5-card Hong Kong Poker) game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import {
   createDeck,
   shuffleDeck,
@@ -14,13 +15,13 @@ import {
   evaluatePokerHand,
   comparePokerEval,
   distributeSidePots,
-} from './shared.js';
+} from './shared.ts';
 
-export function createToState(players, options) {
+export function createToState(players: Player[], options: GameOptions): GameStates['to'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.to.defaultBet;
   let offset = 0;
-  const pStates = players.map((p, idx) => {
+  const pStates: GameStates['to']['players'] = players.map((p, idx) => {
     const hand = deck.slice(offset, offset + 2);
     offset += 2;
     return {
@@ -41,7 +42,7 @@ export function createToState(players, options) {
   });
 
   const deckRest = deck.slice(offset);
-  const state = {
+  const state: GameStates['to'] = {
     gameId: 'to',
     phase: 'betting',
     street: 2,
@@ -58,7 +59,7 @@ export function createToState(players, options) {
   return state;
 }
 
-function pickToStarter(state) {
+function pickToStarter(state: GameStates['to']) {
   let bestIdx = 0;
   let bestScore = -1;
   state.players.forEach((p, idx) => {
@@ -75,7 +76,7 @@ function pickToStarter(state) {
   return bestIdx;
 }
 
-export function applyToAction(state, playerId, action) {
+export function applyToAction(state: GameStates['to'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'betting') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
@@ -155,7 +156,7 @@ export function applyToAction(state, playerId, action) {
       p.roundBet = 0;
       p.acted = false;
       if (!p.folded) {
-        p.hand.push(state.deck.pop());
+        p.hand.push(state.deck.pop()!);
         if (!p.allIn) p.statusText = '';
       }
     });
@@ -163,7 +164,7 @@ export function applyToAction(state, playerId, action) {
       while (state.street < 5) {
         state.street += 1;
         state.players.forEach((p) => {
-          if (!p.folded) p.hand.push(state.deck.pop());
+          if (!p.folded) p.hand.push(state.deck.pop()!);
         });
       }
       finalizeTo(state);
@@ -181,7 +182,7 @@ export function applyToAction(state, playerId, action) {
   return { ok: true, sound: action.type === 'fold' ? 'pass' : 'chip' };
 }
 
-function finalizeTo(state) {
+function finalizeTo(state: GameStates['to']) {
   state.phase = 'gameover';
   const { evals } = distributeSidePots(
     state.players,
@@ -189,8 +190,7 @@ function finalizeTo(state) {
     (a, b) => comparePokerEval(a, b, true),
   );
   const contenders = state.players
-    .map((p, idx) => ({ p, ev: evals[idx] }))
-    .filter((item) => !item.p.folded)
+    .flatMap((p, idx) => evals[idx] ? [{ p, ev: evals[idx] }] : [])
     .sort((a, b) => comparePokerEval(b.ev, a.ev, true));
 
   const winner = contenders[0];

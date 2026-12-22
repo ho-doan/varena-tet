@@ -2,12 +2,15 @@
  * Mậu Binh (Xập Xám) game engine.
  */
 
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { Card } from '../cards.ts';
 import {
   createDeck,
   shuffleDeck,
   sortCardsStandard,
   suitValue,
 } from '../cards.ts';
+import type { PokerEval } from './shared.ts';
 import { GAME_META } from './meta.ts';
 import {
   findPlayerIndex,
@@ -15,9 +18,9 @@ import {
   groupByRank,
   evaluatePokerHand,
   comparePokerEval,
-} from './shared.js';
+} from './shared.ts';
 
-export function validateBinhArrangement(cards) {
+export function validateBinhArrangement(cards: Card[]) {
   const top = evaluatePokerHand(cards.slice(0, 3));
   const mid = evaluatePokerHand(cards.slice(3, 8));
   const bot = evaluatePokerHand(cards.slice(8, 13));
@@ -25,7 +28,7 @@ export function validateBinhArrangement(cards) {
   return { top, mid, bot, isFoul };
 }
 
-function checkBinhSpecial(cards) {
+function checkBinhSpecial(cards: Card[]) {
   const counts = cardCountsByRank(cards);
   const suits = cards.map((c) => c.s);
   const allSameSuit = suits.every((s) => s === suits[0]);
@@ -42,11 +45,11 @@ function checkBinhSpecial(cards) {
   return null;
 }
 
-export function autoArrangeBinh(hand) {
+export function autoArrangeBinh(hand: Card[]) {
   let best = hand.slice();
   let bestScore = -Infinity;
 
-  const evalArr = (arr) => {
+  const evalArr = (arr: Card[]) => {
     const v = validateBinhArrangement(arr);
     if (v.isFoul) return -1e9;
     return v.bot.cat * 100 + v.mid.cat * 140 + v.top.cat * 220 + v.bot.score / 1e10 + v.mid.score / 1e10 + v.top.score / 1e10;
@@ -78,10 +81,10 @@ export function autoArrangeBinh(hand) {
   return best;
 }
 
-export function createBinhState(players, options) {
+export function createBinhState(players: Player[], options: GameOptions): GameStates['binh'] {
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.binh.defaultBet;
-  const pStates = players.map((p, idx) => {
+  const pStates: GameStates['binh']['players'] = players.map((p, idx) => {
     const hand = sortCardsStandard(deck.slice(idx * 13, (idx + 1) * 13));
     return {
       id: p.id,
@@ -110,7 +113,7 @@ export function createBinhState(players, options) {
   };
 }
 
-export function applyBinhAction(state, playerId, action) {
+export function applyBinhAction(state: GameStates['binh'], playerId: string, action: PlayerAction): ActionResult {
   if (state.phase !== 'arranging') return { ok: false, error: 'Ván đấu đã kết thúc.' };
   const idx = findPlayerIndex(state, playerId);
   if (idx === -1) return { ok: false, error: 'Không tìm thấy người chơi.' };
@@ -137,7 +140,7 @@ export function applyBinhAction(state, playerId, action) {
         return { ok: false, error: 'Bộ bài xếp phải gồm đủ 13 lá không trùng lặp.' };
       }
       const idMap = new Map(player.hand.map((c) => [c.id, c]));
-      const reordered = action.cardIds.map((id) => idMap.get(id)).filter(Boolean);
+      const reordered = action.cardIds.map((id) => idMap.get(id)).filter((card) => card !== undefined);
       if (reordered.length !== 13) {
         return { ok: false, error: 'Lá bài không hợp lệ.' };
       }
@@ -162,16 +165,17 @@ export function applyBinhAction(state, playerId, action) {
   return { ok: false, error: 'Hành động không hợp lệ.' };
 }
 
-function finalizeBinh(state) {
+function finalizeBinh(state: GameStates['binh']) {
   state.phase = 'gameover';
   const n = state.players.length;
-  const chiUnits = new Array(n).fill(0);
+  const chiUnits = new Array<number>(n).fill(0);
   const comparisons = [];
 
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       const A = state.players[i];
       const B = state.players[j];
+      if (!A.chiEval || !B.chiEval) throw new Error('Missing submitted arrangement');
       if (A.special && B.special) {
         const specDiff = A.special.bonus - B.special.bonus;
         chiUnits[i] += specDiff;
@@ -207,13 +211,13 @@ function finalizeBinh(state) {
       let aWins = 0;
       let bWins = 0;
       let diff = 0;
-      const compareChi = (ea, eb, bonusA = 1, bonusB = 1) => {
+      const compareChi = (ea: PokerEval, eb: PokerEval, bonusA = 1, bonusB = 1) => {
         const cmp = comparePokerEval(ea, eb);
         if (cmp > 0) { diff += bonusA; aWins++; }
         else if (cmp < 0) { diff -= bonusB; bWins++; }
       };
-      const midBonus = (ev) => (ev.cat === 8 ? 10 : ev.cat === 7 ? 8 : ev.cat === 6 ? 2 : 1);
-      const botBonus = (ev) => (ev.cat === 8 ? 5 : ev.cat === 7 ? 4 : 1);
+      const midBonus = (ev: PokerEval) => (ev.cat === 8 ? 10 : ev.cat === 7 ? 8 : ev.cat === 6 ? 2 : 1);
+      const botBonus = (ev: PokerEval) => (ev.cat === 8 ? 5 : ev.cat === 7 ? 4 : 1);
       compareChi(A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1);
       compareChi(A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid));
       compareChi(A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot));
@@ -233,7 +237,7 @@ function finalizeBinh(state) {
     p.delta = delta;
     const label = p.special
       ? `${p.special.name} (${chiUnits[idx] >= 0 ? '+' : ''}${chiUnits[idx]} chi)`
-      : p.chiEval.isFoul
+      : p.chiEval?.isFoul
         ? `Binh lủng (${chiUnits[idx]} chi)`
         : `${chiUnits[idx] >= 0 ? '+' : ''}${chiUnits[idx]} chi`;
     p.statusText = label;

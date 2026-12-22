@@ -2,11 +2,13 @@
  * Table Opponent Seats — counter-clockwise polar oval anchors and zero-flicker DOM patching.
  */
 
+import { isCard, type Seat, type TableCard, type TableState } from '../gameTypes';
+import type { Card } from '../cards';
 import { escapeHtml, renderCardFaceHtml, renderCardBackHtml } from '../cards.ts';
-import { COIN_SVG } from '../components/icons.js';
-import { formatChips, getAvatarUrl, getSeatStamp } from '../components/utils.js';
+import { COIN_SVG } from '../components/icons.ts';
+import { formatChips, getAvatarUrl, getSeatStamp } from '../components/utils.ts';
 
-export function mapOpponentSeats(players, viewerIdx) {
+export function mapOpponentSeats(players: Seat[], viewerIdx: number) {
   const n = players.length;
   const order = [];
   for (let i = 1; i < n; i++) {
@@ -45,24 +47,24 @@ export function mapOpponentSeats(players, viewerIdx) {
   ];
 }
 
-export function getOpponentDisplayCards(op, gs, showAll) {
+export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {
   const hand = op.hand || [];
-  if (showAll) return hand.map((c) => (c.hidden ? { hidden: true } : c));
+  if (showAll) return hand.map((c) => (!isCard(c) ? { hidden: true } : c));
   if (gs.gameId === 'to') {
     // Xì Tố: card 0 is always secret hole card; cards 1+ are face-up
-    return hand.map((c, i) => (i === 0 || c.hidden ? { hidden: true } : c));
+    return hand.map((c, i) => (i === 0 || !isCard(c) ? { hidden: true } : c));
   }
   if (gs.gameId === 'cao') {
     // Bài Cào: reveal only cards already flipped by player/bot
-    return hand.map((c, i) => (op.revealed?.[i] && !c.hidden ? c : { hidden: true }));
+    return hand.map((c, i) => (op.revealed?.[i] && isCard(c) ? c : { hidden: true }));
   }
   return hand.map(() => ({ hidden: true }));
 }
 
-function renderOpponentCardsHtml(op, gs, showAll) {
+function renderOpponentCardsHtml(op: Seat, gs: TableState, showAll: boolean) {
   const cards = getOpponentDisplayCards(op, gs, showAll);
-  if (showAll && gs.gameId === 'binh' && cards.length === 13 && cards.every((c) => !c.hidden)) {
-    const row = (slice, lbl) => `
+  if (showAll && gs.gameId === 'binh' && cards.length === 13 && cards.every(isCard)) {
+    const row = (slice: Card[], lbl: string) => `
       <div class="seat-binh-row">
         <span class="seat-binh-lbl">${lbl}</span>
         <div class="seat-binh-cards">${slice.map((c) => renderCardFaceHtml(c, { size: 'sm' })).join('')}</div>
@@ -70,11 +72,11 @@ function renderOpponentCardsHtml(op, gs, showAll) {
     return `<div class="seat-binh-grid">${row(cards.slice(0, 3), 'Đ')}${row(cards.slice(3, 8), 'G')}${row(cards.slice(8, 13), 'C')}</div>`;
   }
   return cards.map((c) => (
-    c.hidden ? renderCardBackHtml({ size: 'sm' }) : renderCardFaceHtml(c, { size: 'sm' })
+    !isCard(c) ? renderCardBackHtml({ size: 'sm' }) : renderCardFaceHtml(c, { size: 'sm' })
   )).join('');
 }
 
-function renderPhomTableCardsHtml(op, showAll) {
+function renderPhomTableCardsHtml(op: Seat, showAll: boolean) {
   const discs = op.discards || [];
   const eaten = op.eaten || [];
   const melds = showAll && Array.isArray(op.melds) ? op.melds : [];
@@ -91,18 +93,18 @@ function renderPhomTableCardsHtml(op, showAll) {
   return parts.join('');
 }
 
-function buildSeatCardsSig(op, gs, showAll) {
-  return getOpponentDisplayCards(op, gs, showAll).map((c) => (c.hidden ? '?' : c.id)).join(',');
+function buildSeatCardsSig(op: Seat, gs: TableState, showAll: boolean) {
+  return getOpponentDisplayCards(op, gs, showAll).map((c) => (!isCard(c) ? '?' : c.id)).join(',');
 }
 
-function buildPhomExtraSig(op, showAll) {
+function buildPhomExtraSig(op: Seat, showAll: boolean) {
   const d = (op.discards || []).map((c) => c.id).join(',');
   const e = (op.eaten || []).map((c) => c.id).join(',');
   const m = showAll && op.melds ? op.melds.map((g) => g.map((c) => c.id).join('-')).join('/') : '';
   return `${d}|${e}|${m}`;
 }
 
-function renderOpponentSeat(op, gs, showAll, anchor = 'top') {
+function renderOpponentSeat(op: Seat, gs: TableState, showAll: boolean, anchor = 'top') {
   const opIdx = gs.players.findIndex((p) => p.id === op.id);
   const isTurn = gs.phase !== 'gameover' && gs.gameId !== 'binh' && gs.gameId !== 'cao' && gs.currentTurn === opIdx;
   const openCards = showAll || gs.gameId === 'to' || gs.gameId === 'cao';
@@ -146,7 +148,7 @@ function renderOpponentSeat(op, gs, showAll, anchor = 'top') {
   `;
 }
 
-export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
+export function patchSeatsLayer(layerEl: HTMLElement | null, assignments: ReturnType<typeof mapOpponentSeats>, gs: TableState, showAll: boolean) {
   if (!layerEl) return;
   const sig = assignments.map(({ player: op, anchor }) => {
     const opIdx = gs.players.findIndex((p) => p.id === op.id);
@@ -164,7 +166,7 @@ export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
     return;
   }
 
-  const existingKeys = Array.from(layerEl.querySelectorAll('.seat-box')).map((n) => `${n.dataset.seatId}@${n.dataset.anchor}`).join(',');
+  const existingKeys = Array.from(layerEl.querySelectorAll<HTMLElement>('.seat-box')).map((n) => `${n.dataset.seatId}@${n.dataset.anchor}`).join(',');
   const nextKeys = assignments.map(({ player, anchor }) => `${player.id}@${anchor}`).join(',');
   if (existingKeys !== nextKeys) {
     layerEl.innerHTML = assignments.map(({ player, anchor }) => renderOpponentSeat(player, gs, showAll, anchor)).join('');
@@ -172,24 +174,24 @@ export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
   }
 
   assignments.forEach(({ player: op }) => {
-    const box = layerEl.querySelector(`.seat-box[data-seat-id="${op.id}"]`);
+    const box = layerEl.querySelector<HTMLElement>(`.seat-box[data-seat-id="${op.id}"]`);
     if (!box) return;
     const opIdx = gs.players.findIndex((p) => p.id === op.id);
     const isTurn = gs.phase !== 'gameover' && gs.gameId !== 'binh' && gs.gameId !== 'cao' && gs.currentTurn === opIdx;
     box.classList.toggle('is-turn', isTurn);
     box.classList.toggle('is-folded', Boolean(op.folded));
 
-    const nameEl = box.querySelector('.seat-name');
+    const nameEl = box.querySelector<HTMLElement>('.seat-name');
     if (nameEl && nameEl.textContent !== op.name) nameEl.textContent = op.name;
 
-    const dealerBadge = box.querySelector('.seat-dealer-badge');
+    const dealerBadge = box.querySelector<HTMLElement>('.seat-dealer-badge');
     if (dealerBadge) dealerBadge.hidden = !op.isDealer;
 
-    const chipsValEl = box.querySelector('.seat-chips-val');
+    const chipsValEl = box.querySelector<HTMLElement>('.seat-chips-val');
     const nextChips = formatChips(op.chips);
     if (chipsValEl && chipsValEl.textContent !== nextChips) chipsValEl.textContent = nextChips;
 
-    const statusEl = box.querySelector('.seat-status');
+    const statusEl = box.querySelector<HTMLElement>('.seat-status');
     const statusDisplay = op.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
     if (statusEl) {
       if (statusEl.textContent !== statusDisplay) statusEl.textContent = statusDisplay;
@@ -198,17 +200,17 @@ export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
 
     const openCards = showAll || gs.gameId === 'to' || gs.gameId === 'cao';
     const cardCount = op.handCount ?? (op.hand || []).length;
-    const countBadge = box.querySelector('.seat-count-badge');
+    const countBadge = box.querySelector<HTMLElement>('.seat-count-badge');
     if (countBadge) {
       const showCount = !openCards && cardCount > 0;
       countBadge.hidden = !showCount;
-      const numEl = countBadge.querySelector('.seat-count-num');
+      const numEl = countBadge.querySelector<HTMLElement>('.seat-count-num');
       const nextNum = String(cardCount);
       if (numEl && numEl.textContent !== nextNum) numEl.textContent = nextNum;
     }
 
     const stamp = getSeatStamp(op);
-    const stampEl = box.querySelector('.seat-stamp');
+    const stampEl = box.querySelector<HTMLElement>('.seat-stamp');
     if (stampEl) {
       stampEl.hidden = !stamp;
       if (stamp) {
@@ -217,7 +219,7 @@ export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
       }
     }
 
-    const cardsEl = box.querySelector('.seat-cards-row');
+    const cardsEl = box.querySelector<HTMLElement>('.seat-cards-row');
     if (cardsEl) {
       cardsEl.hidden = !openCards;
       cardsEl.classList.toggle('is-binh-showdown', showAll && gs.gameId === 'binh');
@@ -231,7 +233,7 @@ export function patchSeatsLayer(layerEl, assignments, gs, showAll) {
     }
 
     if (gs.gameId === 'phom') {
-      const extraEl = box.querySelector('.seat-phom-extra');
+      const extraEl = box.querySelector<HTMLElement>('.seat-phom-extra');
       const extraSig = buildPhomExtraSig(op, showAll);
       if (extraEl && extraEl.dataset.phomSig !== extraSig) {
         extraEl.dataset.phomSig = extraSig;

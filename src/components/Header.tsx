@@ -1,6 +1,6 @@
 import { ArenaView, PlayMode } from '../state/arena';
 import { useArenaSelector } from '../state/hooks';
-import { formatChips } from '../game/components/utils.js';
+import { formatChips } from '../game/components/utils.ts';
 
 const links = [
   { view: ArenaView.Lobby, label: 'Sảnh Xuân' },

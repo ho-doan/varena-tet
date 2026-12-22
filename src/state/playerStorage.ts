@@ -1,4 +1,4 @@
-import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY } from '../game/components/constants.js';
+import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY } from '../game/components/constants.ts';
 import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } from './arena';
 
 function read(key: string): unknown {

@@ -2,28 +2,30 @@
  * Table Event Bindings — static shell actions, card selection/swap/flip, and action bar handlers.
  */
 
+import type { TableContext, TableSession } from '../table/TableSession';
+import type { GameId } from '../engines/meta';
 import { ArenaView } from '../../state/arena';
 import { arenaActions, arenaStore } from '../../state/arenaStore.ts';
 
 import { escapeHtml } from '../cards.ts';
-import { findValidTienLenPlays } from '../engines.js';
-import { REACTION_ITEMS } from '../components/constants.js';
-import { formatChips, syncSelectionActionButtons } from '../components/utils.js';
-import { playSound, toast } from '../components/fx.js';
+import { findValidTienLenPlays } from '../engines.ts';
+import { REACTION_ITEMS } from '../components/constants.ts';
+import { formatChips, syncSelectionActionButtons } from '../components/utils.ts';
+import { playSound, toast } from '../components/fx.ts';
 
 function closeSeatReactionMenu() {
   const pop = document.getElementById('seat-react-popover');
   if (pop) pop.hidden = true;
 }
 
-function clearTargetPickMode(appState) {
+function clearTargetPickMode(appState: TableSession) {
   appState.pendingReactionId = null;
   document.getElementById('felt-table')?.classList.remove('is-picking-target');
   const tip = document.getElementById('reaction-pick-tip');
   if (tip) tip.hidden = true;
 }
 
-function openSeatReactionMenu(ctx, seatEl) {
+function openSeatReactionMenu(ctx: TableContext, seatEl: HTMLElement) {
   const { appState, sendReaction } = ctx;
   const targetId = seatEl.dataset.seatId;
   if (!targetId) return;
@@ -66,14 +68,15 @@ function openSeatReactionMenu(ctx, seatEl) {
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
 
-  pop.querySelector('.seat-react-close')?.addEventListener('click', (e) => {
+  pop.querySelector<HTMLElement>('.seat-react-close')?.addEventListener('click', (e) => {
     e.stopPropagation();
     closeSeatReactionMenu();
   });
-  pop.querySelectorAll('[data-seat-react]').forEach((btn) => {
+  pop.querySelectorAll<HTMLElement>('[data-seat-react]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const reactionId = btn.dataset.seatReact;
+      if (!reactionId) return;
       closeSeatReactionMenu();
       sendReaction?.(reactionId, targetId);
     });
@@ -81,7 +84,7 @@ function openSeatReactionMenu(ctx, seatEl) {
   pop.onclick = (e) => e.stopPropagation();
 }
 
-export function bindTableStaticEvents(ctx) {
+export function bindTableStaticEvents(ctx: TableContext) {
   const { appState, realtime, clearBotTimer, closeModal, render, sendReaction } = ctx;
 
   document.getElementById('btn-back-lobby')?.addEventListener('click', () => {
@@ -107,7 +110,7 @@ export function bindTableStaticEvents(ctx) {
   document.getElementById('table-chat-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('table-chat-input');
-    if (input && input.value.trim()) {
+    if (input instanceof HTMLInputElement && input.value.trim()) {
       realtime.sendChat(input.value.trim());
       input.value = '';
     }
@@ -115,7 +118,8 @@ export function bindTableStaticEvents(ctx) {
 
   const seatsLayer = document.getElementById('table-seats-layer');
   seatsLayer?.addEventListener('click', (e) => {
-    const seatEl = e.target.closest('.seat-box[data-seat-id]');
+    if (!(e.target instanceof Element)) return;
+    const seatEl = e.target.closest<HTMLElement>('.seat-box[data-seat-id]');
     if (!seatEl) return;
     e.stopPropagation();
     const emotePop = document.getElementById('emote-popover');
@@ -132,7 +136,8 @@ export function bindTableStaticEvents(ctx) {
 
   seatsLayer?.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const seatEl = e.target.closest('.seat-box[data-seat-id]');
+    if (!(e.target instanceof Element)) return;
+    const seatEl = e.target.closest<HTMLElement>('.seat-box[data-seat-id]');
     if (!seatEl) return;
     e.preventDefault();
     e.stopPropagation();
@@ -140,13 +145,14 @@ export function bindTableStaticEvents(ctx) {
   });
 }
 
-export function bindViewerZoneEvents(ctx, gameId) {
+export function bindViewerZoneEvents(ctx: TableContext, gameId: GameId) {
   const { rootEl, appState, getViewerPlayer, dispatchPlayerAction } = ctx;
 
   if (gameId === 'tienlen' || gameId === 'phom') {
-    rootEl.querySelectorAll('#player-cards-stage .card[data-card-id]').forEach((el) => {
+    rootEl.querySelectorAll<HTMLElement>('#player-cards-stage .card[data-card-id]').forEach((el) => {
       el.addEventListener('click', () => {
         const cid = el.dataset.cardId;
+        if (!cid) return;
         let lifting = true;
         if (gameId === 'phom') {
           if (appState.selectedCardIds.has(cid)) {
@@ -155,7 +161,7 @@ export function bindViewerZoneEvents(ctx, gameId) {
             el.setAttribute('aria-pressed', 'false');
             lifting = false;
           } else {
-            rootEl.querySelectorAll('#player-cards-stage .card.is-selected').forEach((prev) => {
+            rootEl.querySelectorAll<HTMLElement>('#player-cards-stage .card.is-selected').forEach((prev) => {
               prev.classList.remove('is-selected');
               prev.setAttribute('aria-pressed', 'false');
             });
@@ -185,7 +191,7 @@ export function bindViewerZoneEvents(ctx, gameId) {
   }
 
   if (gameId === 'binh') {
-    rootEl.querySelectorAll('#player-cards-stage [data-binh-idx]').forEach((el) => {
+    rootEl.querySelectorAll<HTMLElement>('#player-cards-stage [data-binh-idx]').forEach((el) => {
       el.addEventListener('click', () => {
         const idx = Number(el.dataset.binhIdx);
         if (appState.binhSwapIdx === null) {
@@ -208,13 +214,13 @@ export function bindViewerZoneEvents(ctx, gameId) {
   }
 
   if (gameId === 'cao') {
-    rootEl.querySelectorAll('#player-cards-stage [data-cao-flip]').forEach((el) => {
+    rootEl.querySelectorAll<HTMLElement>('#player-cards-stage [data-cao-flip]').forEach((el) => {
       el.addEventListener('click', () => {
         if (el.classList.contains('is-flipped')) return;
         const cardIndex = Number(el.dataset.caoFlip);
         el.classList.add('is-flipped');
         el.classList.remove('is-interactive');
-        el.disabled = true;
+        el.toggleAttribute('disabled', true);
         playSound('flip');
         setTimeout(() => {
           dispatchPlayerAction({ type: 'flip_one', cardIndex });
@@ -224,7 +230,7 @@ export function bindViewerZoneEvents(ctx, gameId) {
   }
 }
 
-export function bindActionBarEvents(ctx) {
+export function bindActionBarEvents(ctx: TableContext) {
   const {
     rootEl,
     appState,
@@ -258,14 +264,14 @@ export function bindActionBarEvents(ctx) {
     const liveGs = appState.gameState;
     const liveViewer = getViewerPlayer();
     if (!liveGs || !liveViewer) return;
-    const valid = findValidTienLenPlays(liveViewer.hand.filter((c) => !c.hidden), liveGs.lastCombo, liveGs.mustIncludeCardId);
+    const valid = findValidTienLenPlays(liveViewer.hand, liveGs.lastCombo ?? null, liveGs.mustIncludeCardId);
     if (!valid.length) {
       toast('Không có bộ bài chặn được — hãy nhấn Bỏ lượt.', true);
       return;
     }
     appState.selectedCardIds = new Set(valid[0].cards.map((c) => c.id));
-    rootEl.querySelectorAll('#player-cards-stage .card[data-card-id]').forEach((el) => {
-      const sel = appState.selectedCardIds.has(el.dataset.cardId);
+    rootEl.querySelectorAll<HTMLElement>('#player-cards-stage .card[data-card-id]').forEach((el) => {
+      const sel = appState.selectedCardIds.has(el.dataset.cardId ?? '');
       el.classList.toggle('is-selected', sel);
       el.setAttribute('aria-pressed', sel ? 'true' : 'false');
     });
@@ -289,11 +295,11 @@ export function bindActionBarEvents(ctx) {
   });
 
   document.getElementById('btn-cao-reveal')?.addEventListener('click', () => {
-    rootEl.querySelectorAll('#player-cards-stage [data-cao-flip]').forEach((el, i) => {
+    rootEl.querySelectorAll<HTMLElement>('#player-cards-stage [data-cao-flip]').forEach((el, i) => {
       setTimeout(() => {
         el.classList.add('is-flipped');
         el.classList.remove('is-interactive');
-        el.disabled = true;
+        el.toggleAttribute('disabled', true);
       }, i * 110);
     });
     playSound('flip');
@@ -302,7 +308,7 @@ export function bindActionBarEvents(ctx) {
     }, 520);
   });
 
-  const slider = document.getElementById('raise-slider');
+  const slider = document.querySelector<HTMLInputElement>('#raise-slider');
   const readout = document.getElementById('raise-readout');
   slider?.addEventListener('input', () => {
     const liveGs = appState.gameState;
