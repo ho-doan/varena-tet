@@ -20,7 +20,7 @@ function PlayedCards({ cards, previous = false }: { cards: Card[]; previous?: bo
   // Leave at least 31% of each card visible. On long runs shrink the entire row to fit.
   const gaps = cards.length - 1;
   const sizing = {
-    '--face': `min(4.5rem, 9dvh, (100cqi - 1rem) / ${1 + .31 * gaps})`,
+    '--face': `min(4.5rem, max(32px, 9dvh), (100cqi - 1rem) / ${1 + .31 * gaps})`,
     '--step': `min(.64 * var(--face), (100cqi - 1rem - var(--face)) / ${Math.max(1, gaps)})`,
   } as CSSProperties;
   return <div className={`relative isolate grid auto-cols-(--step) grid-flow-col pr-[calc(var(--face)-var(--step))] ${
@@ -121,7 +121,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     : game.gameId === 'xidach' ? `Cược bàn ${formatChips(game.betAmount)}` : formatChips(game.pot ?? 0);
   const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
     : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
-  const potDisplay = <div ref={potEffects.ref} className={`pot-display tabular-nums ${potEffects.bump ? 'is-bump' : ''}
+  const potDisplay = <div ref={potEffects.ref} className={`pot-display tabular-nums max-w-full ${potEffects.bump ? 'is-bump' : ''}
     ${game.gameId === 'poker' ? 'max-lg:gap-1! max-lg:px-1! max-lg:py-0! max-lg:text-xs!' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>;
   if (game.gameId === 'poker') return <>
     <div className="flex items-center justify-center gap-1 text-center sm:gap-3">
@@ -136,7 +136,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
   </>;
   return <>
     {potDisplay}
-    {detail && <div id="center-pot-sub" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{detail}</div>}
+    {detail && <div id="center-pot-sub" className="text-[clamp(10px,2.6vw,13px)] text-(--ink-secondary)">{detail}</div>}
   </>;
 }
 
@@ -148,13 +148,13 @@ export function CenterArena(props: Props) {
     !props.viewer && game.gameId === 'binh' ? 'Đang chờ người chơi xếp bài' : game.log;
   return (
     <div className={`center-arena relative z-2 flex min-h-0 flex-auto flex-col items-center justify-center gap-2 ${game.gameId === 'poker' && props.viewer
-      ? 'w-[44%]! max-sm:w-[40%]! max-w-[28rem] px-0! max-lg:gap-1! max-lg:[&_.center-stage]:gap-1!' : 'w-full'}`} id="table-center">
-      <div className="center-stage flex w-full flex-col items-center justify-center gap-2 empty:hidden" id="center-stage"><CenterStage {...props} /></div>
+      ? 'w-[40%]! max-w-[28rem] px-0! max-lg:gap-1! max-lg:[&_.center-stage]:gap-1!' : 'w-full'}`} id="table-center">
+      <div className="center-stage flex w-full min-w-0 text-center wrap-anywhere flex-col items-center justify-center gap-2 empty:hidden" id="center-stage"><CenterStage {...props} /></div>
       {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
         <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
-      {log && log !== game.bombEvent && <p className={`center-banner ${game.gameId === 'poker' ? 'max-lg:sr-only' : hasVisiblePlay || game.gameId === 'cate'
-        ? 'landscape:max-lg:sr-only' : ''}`} id="center-log-banner">{log}</p>}
+      {log && log !== game.bombEvent && <p className={`center-banner wrap-anywhere ${game.gameId === 'poker' ? 'max-lg:sr-only!' : hasVisiblePlay || game.gameId === 'cate'
+        ? 'landscape:max-lg:sr-only!' : ''}`} id="center-log-banner">{log}</p>}
     </div>
   );
 }

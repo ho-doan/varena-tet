@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { on, once } from 'node:events';
 import test from 'node:test';
 import { WebSocket } from 'ws';
+import { createArena, type Peer } from '../src/server/arena.ts';
 
 interface Response {
   type: string;
@@ -21,6 +22,37 @@ async function request(client: WebSocket, command: object, type = 'room:state', 
     if (message.type === 'error') assert.fail(message.error);
   }
   throw new Error('Missing response for ' + JSON.stringify(command));
+}
+
+for (const guestReady of [false, true]) {
+  test(`A timed-out host rejoins on start with a ${guestReady ? 'ready' : 'waiting'} guest`, t => {
+    const arena = createArena(true);
+    t.after(() => arena.dispose());
+    const peer = (): Peer => ({ readyState: 1, send() {}, close() {} });
+    const host = peer(), guest = peer();
+    const owner = arena.connect(host);
+    const other = arena.connect(guest);
+    arena.receive(host, { type: 'room:create', gameId: 'cao' });
+    const room = arena.rooms.get(owner.roomCode!)!;
+    arena.receive(guest, { type: 'room:join', code: room.code });
+    arena.receive(guest, { type: 'room:seat', position: 1 });
+    for (const position of [2, 3]) arena.receive(host, { type: 'room:add_bot', position });
+    const bots = room.players.filter(p => p.isBot).map(p => p.id);
+    arena.receive(host, { type: 'room:start' });
+    assert.deepEqual(room.gameState?.players.map(p => p.id), [owner.playerId, ...bots]);
+    room.gameState!.turnEndsAt = Date.now() - 1;
+    arena.sweep(Date.now());
+    assert.equal(room.gameState?.phase, 'gameover');
+    assert.equal(room.players[0].afk, true);
+    arena.receive(host, { type: 'room:reviewed', deal: room.deal });
+    if (guestReady) arena.receive(guest, { type: 'room:ready', ready: true, autoReady: false });
+    arena.receive(host, { type: 'room:start' });
+    const expected = guestReady ? [owner.playerId, other.playerId, ...bots] : [owner.playerId, ...bots];
+    assert.deepEqual(room.gameState?.players.map(p => p.id), expected);
+    assert.equal(room.players[0].afk, false);
+    arena.receive(host, { type: 'game:action', action: { type: 'reveal_all' } });
+    assert.equal(room.gameState?.players[0].done, true);
+  });
 }
 
 test('Room changes preserve seats, active rounds and balances on disconnect', async t => {

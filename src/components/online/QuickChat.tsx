@@ -86,7 +86,7 @@ export function QuickChat({ send, onClose, children }: {
   }
 
   return <FestivalDialog title="Chat nhanh" onClose={onClose}>
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.75rem,100%),1fr))] gap-2">
         {phrases.map(text => <button type="button" key={text} className="btn-ghost py-1.5! text-left! text-[.8125rem]! whitespace-normal!"
           onClick={() => post(text)}>{text}</button>)}

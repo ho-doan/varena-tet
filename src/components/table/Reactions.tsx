@@ -26,7 +26,7 @@ interface DockProps {
 
 export function EmoteDock({ onEmote, onPick }: DockProps) {
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <div className="emote-row-emoji">
         {EMOTE_LIST.map(em => <button type="button" key={em} className="emote-emoji-btn" data-emote={em}
           title="Biểu cảm" onClick={() => onEmote(em)}>{em}</button>)}

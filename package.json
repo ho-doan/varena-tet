@@ -14,6 +14,7 @@
     "check": "astro check",
     "lint": "astro check",
     "test:hands": "node --experimental-strip-types tests/hands.test.ts",
+    "test:responsive": "node --experimental-strip-types --env-file-if-exists=.env.qa tests/responsive.playwright.ts",
     "test": "node --experimental-strip-types --env-file-if-exists=.env.qa --test tests/engines.test.ts tests/effects.test.ts tests/regressions.test.ts tests/rooms.test.ts tests/sites.test.ts tests/online.playwright.ts"
   },
   "dependencies": {

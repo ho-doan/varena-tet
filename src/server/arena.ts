@@ -642,11 +642,13 @@ export function createArena(pull = false) {
 
     if (msg.type === 'room:start') {
       if (room.hostId !== meta.playerId) return;
-      const ready = occupied(room).filter(p => (p.id === room.hostId || p.ready) && online(p));
+      // The host just sent the start command, even if their last turn timed out.
+      const ready = occupied(room).filter(p => p === member || (p.ready && online(p)));
       if (ready.length < 2) {
         sendJson(ws, { type: 'error', error: 'Cần ít nhất 2 ghế sẵn sàng để chia bài.' });
         return;
       }
+      member.afk = false;
       clearBotTimer(room);
       room.deal++;
       for (const p of room.players) p.reviewing = false;

@@ -57,7 +57,9 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   const inviteBot = canManage && hasSeat;
   const connected = (p: Room['players'][number]) => p.connected && (p.id !== realtime.playerId || realtime.status === 'connected');
   const reviewing = seated.filter(p => p.reviewing && connected(p)).length;
-  const ready = seated.filter(p => (p.id === r.hostId || p.ready) && connected(p)).length;
+  const ready = seated.filter(p => isHost && p === me
+    ? realtime.status === 'connected'
+    : (p.id === r.hostId || p.ready) && connected(p)).length;
   const meta = GAME_META[r.gameId];
   const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
   const [watchedDeal, setWatchedDeal] = useState<number | null>(null);
@@ -111,7 +113,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
 
   const crowded = r.maxPlayers > 6;
   const seatClass = `absolute flex flex-col items-center justify-center gap-1 text-center text-sm max-sm:text-xs
-    landscape:max-lg:w-[20%] landscape:max-lg:flex-row ${crowded ? 'w-[min(23%,11rem)]' : 'w-[min(26%,11rem)]'}`;
+    landscape:max-lg:w-[20%] landscape:max-lg:flex-row ${crowded ? 'w-[min(20%,11rem)]' : 'w-[min(25%,11rem)]'}`;
   const statusClass = 'panel-sub z-2 my-1! text-center text-sm! max-sm:text-xs!';
 
   function member(p: Room['players'][number]) {
@@ -136,7 +138,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
           onPick={!live && atTable && p !== me
           ? rect => setMenu({ type: 'seat', seat: p, rect }) : undefined} />
       </div>
-      {atTable ? <div className="seat-caption min-w-0 w-full rounded-xl border border-[#e9ab6177] bg-[#420d12f5] px-1 py-0.5 [&_small]:text-[.7rem] [&_small]:leading-tight [&_small]:text-(--ink-secondary)" title={p.name}>
+      {atTable ? <div className="seat-caption @container min-w-0 w-full rounded-xl border border-[#e9ab6177] bg-[#420d12f5] px-[3%] py-0.5
+        leading-tight wrap-anywhere [&_strong]:block [&_strong]:text-[clamp(9px,12cqi,14px)] [&_small]:block [&_small]:text-[clamp(9px,10cqi,11px)] [&_small]:text-(--ink-secondary)" title={p.name}>
         <strong>{p.id === r.hostId && <span aria-label="Chủ bàn">♛ </span>}{p.name}</strong>
         {playing ? <small>{active ? 'Đến lượt' : playing.hand.length + ' lá'} · {formatScore(p.chips)}</small> : <small>{p.isBot ? 'Bot' : <span className="player-presence" data-online={connected(p)}>
           <span className={crowded ? 'max-lg:sr-only' : 'landscape:max-lg:sr-only'}>{connected(p) ? (me === p ? 'Bạn' : 'Online') : 'AFK'}</span>
@@ -149,7 +152,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
           <span className="player-presence" data-online={connected(p)}>{connected(p) ? 'Online' : 'AFK'}</span>}
         </div>
       </div>}
-      {canManage && me !== p && <button type="button" className={`seat-kick ${atTable ? 'absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-[#621218] p-0 text-lg leading-none lg:size-7 landscape:max-lg:-top-2 landscape:max-lg:-right-2 landscape:max-lg:size-5' : 'rounded-lg bg-red-900/50 p-2 text-sm'}`} aria-label={`Đuổi ${p.name}`}
+      {canManage && me !== p && <button type="button" className={`seat-kick ${atTable ? 'absolute top-0 right-0 grid size-6 place-items-center rounded-full bg-[#621218] p-0 text-lg leading-none lg:size-7 landscape:max-lg:size-5' : 'rounded-lg bg-red-900/50 p-2 text-sm'}`} aria-label={`Đuổi ${p.name}`}
         title={p.isBot ? 'Cho nghỉ' : 'Đuổi ' + p.name}
         onClick={() => realtime.kick(p.id)}>{atTable ? '×' : 'Đuổi'}</button>}
     </div>;
@@ -157,7 +160,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
 
   function start() {
     // An older room server may still require the seated host's ready flag.
-    if (isHost && me?.position != null && !me.ready) realtime.setReady(true, false);
+    if (isHost && me?.position != null && (!me.ready || !me.connected)) realtime.setReady(true, false);
     realtime.startGame();
   }
 
@@ -212,12 +215,12 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       )}
     </>}>
     {reviewingHand ? <RoundResult game={game} viewerId={me?.id} details={details} animate={false} /> : <>
-    <div className="seat-grid room-felt relative z-3 w-full flex-1 text-[#fff0c6]" data-seats={r.maxPlayers}>
-      <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[44%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
+    <div className="seat-grid room-felt relative z-3 w-full flex-1 @container text-[#fff0c6]" data-seats={r.maxPlayers}>
+      <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[38%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
         {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>
-          {startPair ? <button type="button" className="btn-ghost btn-sm max-sm:p-1! max-sm:text-xs! max-sm:whitespace-normal!" id="start-pair" onClick={startPair}>2 người cùng máy</button>
-            : <button type="button" className="btn-ghost btn-sm px-2!" id="btn-copy-room" title="Chép mã mời bạn" onClick={copyCode}>
-              <span className="room-code font-mono text-base font-semibold tracking-wider text-(--brass-bright) max-sm:text-xs">{r.code}</span><TableIcon name="copy" />
+          {startPair ? <button type="button" className="btn-ghost btn-sm max-w-full px-[4%]! text-[clamp(10px,3.5cqi,13px)]! whitespace-normal!" id="start-pair" onClick={startPair}>2 người cùng máy</button>
+            : <button type="button" className="btn-ghost btn-sm max-w-full px-[4%]! max-sm:gap-0.5! max-sm:[&_svg]:size-3" id="btn-copy-room" title="Chép mã mời bạn" onClick={copyCode}>
+              <span className="room-code font-mono text-base font-semibold tracking-wider text-(--brass-bright) max-sm:text-[clamp(9px,3.5cqi,12px)]">{r.code}</span><TableIcon name="copy" />
             </button>}
           <small className="text-xs max-sm:text-[.67rem]">{formatChips(r.betAmount)} lộc · {seated.length}/{r.maxPlayers} ghế</small>
         </>}
@@ -227,7 +230,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         return p ? member(p) :
           <button type="button" className={`seat-open group border-0 bg-transparent p-0 font-semibold ${seatClass}`} key={i} data-position={i} style={spot(i)}
             onClick={() => inviteBot ? realtime.addBot(i) : realtime.chooseSeat(i)}>
-            <span aria-hidden="true" className="grid size-[clamp(2rem,6dvh,3.875rem)] place-items-center rounded-full border-2 border-dashed border-[#ffde9b] bg-[#48120fe6] text-2xl shadow-lg group-hover:border-solid group-hover:bg-[#8d3024]">＋</span>{inviteBot ? 'Gọi bot' : 'Ngồi'} ghế {i + 1}
+            <span aria-hidden="true" className="grid size-[clamp(2rem,6dvh,3.875rem)] shrink-0 place-items-center rounded-full border-2 border-dashed border-[#ffde9b] bg-[#48120fe6] text-2xl shadow-lg group-hover:border-solid group-hover:bg-[#8d3024]">＋</span>
+            <span>{inviteBot ? 'Gọi bot' : 'Ngồi'} ghế {i + 1}</span>
           </button>;
       })}
     </div>

@@ -323,7 +323,7 @@ html:has(.table-shell[data-table-phase='playing']) {
 }
 
 .felt-table {
-  --seat-gutter: clamp(210px, 21vw, 250px);
+  --seat-gutter: min(24%, 250px);
   position: relative;
   border-radius: 110px;
   border: 14px solid #4a090d;
@@ -360,7 +360,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 }
 
 .felt-table[data-game-id='binh'] .center-arena {
-  flex: 0 0 auto;
   min-height: 0;
   padding: 2px 0;
   gap: 4px;
@@ -670,9 +669,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   font-size: 13px;
   font-weight: 700;
   color: #faf6eb;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .seat-chips {
@@ -694,9 +690,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 .seat-status {
   font-size: 11px;
   color: #a7f3d0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .seat-stamp {
@@ -1056,15 +1049,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   color: var(--ink-primary);
 }
 
-.player-hand {
-  /* Below the opponents, the hand can use half of each side gutter. */
-  max-width: calc(100% + var(--seat-gutter));
-  /* Reserve one full card. Each following column can shrink to increase overlap. */
-  grid-template-columns: max-content;
-  grid-auto-columns: minmax(0, max-content);
-  padding: 2.25rem 1rem 0.75rem;
-}
-
 /* Mậu Binh 3-chi Layout — compact & balanced so all opponents + center stay clearly visible */
 .binh-board {
   display: flex;
@@ -1090,7 +1074,7 @@ html:has(.table-shell[data-table-phase='playing']) {
 }
 
 .binh-chi-meta {
-  width: 136px;
+  width: 26%;
   flex-shrink: 0;
   font-size: 12px;
   line-height: 1.25;
@@ -1288,7 +1272,6 @@ html:has(.table-shell[data-table-phase='playing']) {
   font-size: 9.5px;
   font-weight: 600;
   line-height: 1.1;
-  white-space: nowrap;
 }
 
 .seat-react-popover {
@@ -2523,7 +2506,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 @media (max-width: 1024px) and (min-width: 681px) {
   .felt-table {
-    --seat-gutter: clamp(148px, 19vw, 196px);
+    --seat-gutter: min(29%, 196px);
     padding: 106px var(--seat-gutter) 12px;
   }
 
@@ -2544,7 +2527,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
 
 /* Landscape and short viewports */
-@media (max-height: 660px) and (orientation: landscape), (max-width: 960px) and (max-height: 520px) {
+@media (max-height: 660px) and (orientation: landscape) {
   .app-main.is-table-mode {
     padding: max(3px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
@@ -2594,7 +2577,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .felt-table {
     border-width: 5px;
     border-radius: 64px;
-    padding: 46px 136px 4px;
+    padding: 46px min(26%, 142px) 4px;
     gap: 2px;
     overflow: hidden;
   }
@@ -2605,7 +2588,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .felt-table[data-game-id='binh'] {
-    padding: 40px 130px 4px;
+    padding: 46px min(26%, 142px) 4px;
   }
 
   .felt-table::before {
@@ -2776,11 +2759,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     height: 33px;
   }
 
-  .player-hand {
-    max-width: 100%;
-    padding: 1.6rem 0.6rem 0.2rem;
-  }
-
   .card.is-selected .card-inner {
     transform: rotate(var(--tilt, 0deg)) translateY(-14px);
   }
@@ -2807,7 +2785,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .binh-chi-meta {
-    width: 96px;
     flex-shrink: 0;
     font-size: 10px;
     line-height: 1.2;
@@ -2899,7 +2876,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
-    overflow: hidden;
   }
 
   .hud-right {
@@ -2910,9 +2886,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
   .hud-title {
     font-size: 14.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .hud-meta {
@@ -2972,7 +2945,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .felt-table[data-game-id='binh'] {
-    padding-top: 52px;
+    padding-top: 66px;
   }
 
   .felt-table::before {
@@ -3110,7 +3083,7 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .seat-box[data-anchor='right-high'] .seat-name,
   .seat-box[data-anchor='left-low'] .seat-name,
   .seat-box[data-anchor='right-low'] .seat-name {
-    max-width: 60px;
+    max-width: 100%;
     font-size: 9.5px;
     line-height: 1.15;
   }
@@ -3235,7 +3208,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .felt-table[data-game-id='binh'] .center-arena {
-    flex: 0 0 auto;
     padding: 0 72px;
   }
 
@@ -3297,11 +3269,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
     text-align: center;
   }
 
-  .player-hand {
-    max-width: 100%;
-    padding: 2.25rem 0.25rem 0.375rem;
-  }
-
   /* Slightly gentler lift on compact mobile viewport so lifted cards stay inside frame */
   .card.is-selected .card-inner {
     transform: rotate(var(--tilt, 0deg)) translateY(-18px);
@@ -3329,7 +3296,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 
   .binh-chi-meta {
-    width: 82px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -3448,10 +3414,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
 
   .felt-table[data-player-count='3'] {
     padding-top: 10px;
-  }
-
-  .felt-table[data-game-id='binh'] {
-    padding-top: 44px;
   }
 
   .binh-board {

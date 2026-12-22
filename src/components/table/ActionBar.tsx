@@ -44,7 +44,7 @@ export function ActionBar({ frame, controls }: {
             </button>
           : gs.players.filter(p => p.id !== viewer.id && gs.pigTargets?.includes(p.id)).map(p =>
               <button key={p.id} type="button" data-catch={p.id} className="btn-gold" onClick={() => dispatch({ type: 'catch_pigs', targetId: p.id })}>
-                Bắt <span className="truncate">{p.name}</span>
+                Bắt <span className="wrap-anywhere">{p.name}</span>
               </button>)}
         <button type="button" id="btn-tl-skip" className="btn-ghost" onClick={() => dispatch({ type: 'skip_pigs' })}>Bỏ qua</button>
       </>;
@@ -140,7 +140,7 @@ export function ActionBar({ frame, controls }: {
         {callCost === 0 ? 'Xem bài' : `Theo (${formatChips(callCost)})`}
       </button>
       <div className="raise-group">
-        <input type="range" id="raise-slider" aria-label="Mức tố" onChange={e => setRaiseAmount(e.currentTarget.valueAsNumber)} min={minRaise} max={maxRaise} step={gs.gameId === 'poker' ? 1 : gs.betAmount} value={raiseVal} disabled={!isMyTurn || !canRaise} />
+        <input type="range" className="min-w-0" id="raise-slider" aria-label="Mức tố" onChange={e => setRaiseAmount(e.currentTarget.valueAsNumber)} min={minRaise} max={maxRaise} step={gs.gameId === 'poker' ? 1 : gs.betAmount} value={raiseVal} disabled={!isMyTurn || !canRaise} />
         <span className="tabular-nums" id="raise-readout" style={{ fontSize: 13, color: 'var(--brass-bright)', minWidth: 62 }}>
           {gs.gameId === 'poker' ? canRaise ? '+' + formatChips(raiseVal) : '—' : formatChips(raiseVal)}
         </span>

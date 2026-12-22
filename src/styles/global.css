@@ -1,3 +1,6 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant phone-table (@media (max-width: 680px) and (orientation: portrait));
+@custom-variant low-table (@media (max-height: 660px) and (orientation: landscape));

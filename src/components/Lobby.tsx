@@ -30,10 +30,10 @@ function TablePreview({ room }: { room: RoomSummary }) {
         const state = !player ? 'empty' : !player.connected ? 'afk' : player.isBot ? 'bot' : player.ready ? 'ready' : 'taken';
         const showName = player && count <= 4;
         return <span key={i} data-position-number={i + 1} data-state={state}
-          className={`absolute flex size-[1.1rem] @min-[10rem]:size-[1.2rem] -translate-1/2 items-center justify-center gap-1 rounded-full border text-[.7rem] shadow-sm ${seatColors[state]} ${showName ? '@min-[10rem]:w-12 @min-[10rem]:px-1' : ''}`}
+          className={`absolute flex size-[min(16cqi,1.1rem)] @min-[10rem]:size-[1.2rem] -translate-1/2 items-center justify-center gap-1 rounded-full border text-[clamp(8px,9cqi,11px)] shadow-sm ${seatColors[state]} ${showName ? '@min-[10rem]:h-auto @min-[10rem]:min-h-5 @min-[10rem]:w-[46%] @min-[10rem]:px-1' : ''}`}
           title={player ? `Ghế ${i + 1} · ${player.name}` : `Ghế ${i + 1} trống`}
           style={{ left, top }}>
-          <b>{i + 1}</b><span className={showName ? 'truncate @max-[10rem]:sr-only' : 'sr-only'}>{player?.name ?? 'Trống'}</span>
+          <b>{i + 1}</b><span className={showName ? '@max-[10rem]:sr-only text-[.625rem] leading-tight wrap-anywhere text-center' : 'sr-only'}>{player?.name ?? 'Trống'}</span>
         </span>;
       })}
     </span>
@@ -103,17 +103,17 @@ export function Lobby({ session, onLocal }: Props) {
           <p>{connected ? 'Tạo bàn khai xuân, rủ bạn bè hoặc gọi bot chơi cùng.' : 'Bạn vẫn có thể tạo bàn tại máy.'}</p>
         </div>}
         {rooms.map(r => <button type="button" key={r.code} data-join-code={r.code} onClick={() => join(r.code)}
-          className="spring-table @container flex min-w-0 flex-col gap-1 rounded-2xl p-2 text-left transition hover:-translate-y-0.5 hover:border-[#ffe49f]! sm:p-2.5"
+          className="spring-table @container flex min-w-0 flex-col gap-1 rounded-2xl p-[min(5%,8px)] text-left transition hover:-translate-y-0.5 hover:border-[#ffe49f]! sm:p-2.5"
           aria-label={`Vào xem ${r.gameName}, bàn ${r.code}, ${r.playerCount}/${r.maxPlayers} ghế. ${r.seats.map(p => `Ghế ${p.position + 1} ${p.name}`).join(', ')}`}>
           <span className="flex w-full items-center justify-between gap-1">
-            <strong className="truncate font-[family-name:var(--font-display)] text-base text-[#ffedc5] @min-[10rem]:text-lg">{r.gameName}</strong>
-            <span className="shrink-0 text-[.7rem] text-[#91e6b4] data-[playing=true]:text-[#ffd395] @min-[10rem]:text-xs"
+            <strong className="font-[family-name:var(--font-display)] text-[clamp(10px,10cqi,16px)] leading-tight text-[#ffedc5] @min-[10rem]:text-lg">{r.gameName}</strong>
+            <span className="shrink-0 text-[clamp(8px,7.5cqi,11px)] text-[#91e6b4] data-[playing=true]:text-[#ffd395] @min-[10rem]:text-xs"
               data-playing={r.status === 'playing'}>{r.status === 'playing' ? 'Đang chơi' : 'Đang chờ'}</span>
           </span>
           <TablePreview room={r} />
-          <span className="flex w-full items-center gap-1 text-xs">
+          <span className="flex w-full items-center gap-1 text-[clamp(9px,7.5cqi,12px)]">
             <b className="font-mono text-(--brass-bright)">{r.code}</b>
-            <span className="flex-1 truncate text-right" title={`Chủ bàn ${r.hostName}`}>♛ {r.hostName}</span>
+            <span className="min-w-0 flex-1 text-right text-[clamp(10px,7cqi,12px)] wrap-anywhere" title={`Chủ bàn ${r.hostName}`}>♛ {r.hostName}</span>
             {r.watchers > 0 && <span className="flex items-center gap-0.5 [&>svg]:size-3.5" title={`${r.watchers} đứng xem`}><TableIcon name="watchers" />{r.watchers}</span>}
           </span>
         </button>)}
@@ -148,8 +148,8 @@ export function Lobby({ session, onLocal }: Props) {
               <span className="spring-avatar relative grid size-7 shrink-0 place-items-center md:size-9" aria-hidden="true">{isAvatar(person.avatar)
                 ? <img src={AVATAR_FILES[person.avatar]} className="size-full" alt="" width="33" height="33" />
                 : person.name.trim().slice(0, 1).toUpperCase()}</span>
-              <span className="min-w-0 flex-1"><strong className="block truncate">{person.name}{self && person.name !== 'Bạn' && ' (bạn)'}</strong>
-                <small className="mt-0.5 block truncate text-(--ink-secondary)">{table ? `${GAME_META[table.gameId]?.name ?? table.gameName} · ${table.code}` : 'Ở sảnh'}</small></span>
+              <span className="min-w-0 flex-1"><strong className="block wrap-anywhere">{person.name}{self && person.name !== 'Bạn' && ' (bạn)'}</strong>
+                <small className="mt-0.5 block wrap-anywhere text-(--ink-secondary)">{table ? `${GAME_META[table.gameId]?.name ?? table.gameName} · ${table.code}` : 'Ở sảnh'}</small></span>
               {table && <b aria-hidden="true">→</b>}
             </button>;
           })}

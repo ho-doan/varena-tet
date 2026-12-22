@@ -65,14 +65,14 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
   return <div className={`absolute @container flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center ${size}`}
     data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
     <div ref={ref} className={`relative flex max-w-full shrink-0 items-center justify-center gap-1 rounded-xl border bg-[#300608ed] px-1.5 py-1 shadow-lg
-      text-[clamp(.72rem,1.4vw,1rem)] leading-tight sm:gap-2 sm:px-2 ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'}
+      text-[clamp(9px,9cqi,1rem)] leading-tight sm:gap-2 sm:px-2 @max-[8rem]:gap-0.5 @max-[8rem]:px-0.5 ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'}
       ${compact ? 'max-md:flex-col max-md:gap-0.5 max-md:px-1 landscape:max-lg:max-w-[48%] landscape:max-lg:px-0.5 landscape:max-lg:py-0.5 landscape:max-lg:text-[.65rem]' : ''} ${className}`}>
       {winner && <span className={compact ? 'max-lg:absolute max-lg:-top-2 max-lg:-left-2' : 'shrink-0'}><Crown /></span>}
       {onChat ? <button type="button" onClick={onChat} className={`shrink-0 rounded-full border-0 bg-transparent p-0 ${compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}`}
         aria-label="Chat nhanh">{avatar}</button> : <span className={compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}>{avatar}</span>}
-      <div className="min-w-0">
-        <strong className="block truncate" title={row.name}>{row.name}</strong>
-        <small className={`block truncate font-normal text-(--ink-secondary) landscape:max-lg:hidden ${compact ? 'max-md:hidden' : ''}`} title={row.handLabel}>{label}</small>
+      <div className="min-w-0 wrap-anywhere">
+        <strong className="block" title={row.name}>{row.name}</strong>
+        <small className={`block font-normal text-(--ink-secondary) landscape:max-lg:hidden ${compact ? 'max-md:hidden' : ''}`} title={row.handLabel}>{label}</small>
       </div>
       <strong data-payout={row.delta} className={`shrink-0 tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
         {formatScore(row.delta)}

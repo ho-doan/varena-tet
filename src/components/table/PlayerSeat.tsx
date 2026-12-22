@@ -91,9 +91,10 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
           <span className="seat-react-hint" aria-hidden="true">🧧</span>
           {!open && !poker && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
         </div>
-        <div className={poker ? 'seat-info min-w-0! max-w-full gap-0! max-md:items-center! [&_*]:max-w-full [&_*]:truncate [&_*]:text-[clamp(.67rem,1.3vw,.875rem)]! [&_*]:leading-tight!' : 'seat-info'}>
+        <div className={`seat-info max-w-full wrap-anywhere [&>*]:max-w-full [&_*]:leading-tight!
+          ${poker ? 'gap-0! max-md:items-center! [&_*]:text-[clamp(9px,1.25vw,13px)]!' : ''}`}>
           <div className="flex min-w-0 items-center gap-1">
-            <span className="seat-name">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
+            <span className="seat-name max-md:text-center max-md:text-[clamp(9px,2.6vw,11px)]!">{game.gameId === 'poker' && player.seat === game.dealerIndex && 'Ⓓ '}{player.name}</span>
             {connected !== undefined && <span className="player-presence" data-online={connected} title={connected ? 'Online' : 'AFK'}>
               {!connected && 'AFK'}
             </span>}
@@ -102,7 +103,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
           {status && <span className="seat-status">{status}</span>}
         </div>
       </div>
-      {open && <div className={`seat-cards-row is-open ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
+      {open && <div className={`seat-cards-row is-open w-full min-w-0 [&>.card]:min-w-0 [&>.card]:max-w-[45%] [&>.card]:shrink! [&>.card]:aspect-[5/7] [&>.card]:h-auto! [&>.card+.card]:-ml-[min(18%,14px)]! ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
         <OpponentHand game={game} player={player} />
       </div>}
       {(game.gameId === 'phom' || game.gameId === 'tala') && <PhomCards seat={player} showAll={showAll || game.gameId === 'tala'} />}

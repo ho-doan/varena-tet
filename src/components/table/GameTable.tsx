@@ -59,21 +59,41 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const finished = frame?.game.phase === 'gameover';
   const phase = finished ? 'finished' : frame ? 'playing' : watching ? 'watching' : 'ready';
+  const layout = !frame || finished ? 'gap-0! px-2! py-1.5!'
+    : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!'
+    : 'pt-[clamp(6.25rem,14dvh,8.25rem)]';
+  // Fit the original seat ring to the space left by the HUD and actions.
+  const fit = phase === 'ready'
+    ? `[--min-w:352px] landscape:max-lg:[--min-w:540px] landscape:max-lg:[--min-h:242px]
+       ${gameId === 'poker' ? '[--min-h:470px]' : '[--min-h:320px]'}`
+    : `[--min-w:770px] [--min-h:600px] phone-table:[--min-w:360px] low-table:[--min-w:560px]
+       ${gameId === 'tienlen' || gameId === 'sam'
+         ? 'phone-table:[--min-h:368px] low-table:[--min-h:266px]'
+         : 'phone-table:[--min-h:560px] low-table:[--min-h:380px]'}`;
   return <div className="table-shell flex h-full min-h-0 flex-col gap-2" data-table-phase={phase}>
-    <div className="table-hud shrink-0" ref={setHeader}>{!frame && hud}</div>
-    <section className={`felt-table min-h-0 flex-1 ${!frame || finished ? 'gap-0! px-2! py-1.5!' : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!' : 'pt-[clamp(6.25rem,14dvh,8.25rem)]'} ${shaking ? 'is-shaking' : ''}`} id="felt-table"
-      data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
-      <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
-      <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
-      <div className="table-watermark" aria-hidden="true">
-        <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
-        <span className="table-wm-brand">TẾT TỤ TẬP</span>
-        <span className="table-wm-dir">↺</span>
-      </div>
-      {frame ? header && bar && <ActiveHand key={`${frame.round}-${frame.viewer.id}`} frame={frame}
-        muted={muted} header={header} bar={bar} chat={chat} sendChat={sendChat} /> : children}
-    </section>
-    <div className={`action-bar shrink-0 ${frame ? '' : 'flex-wrap! max-sm:gap-1! max-sm:p-1! max-sm:[&>button]:min-h-9! max-sm:[&>button]:px-1! max-sm:[&>button]:text-xs!'}`} id="table-action-bar" ref={setBar}>{!frame && actions}</div>
+    <div className="table-hud shrink-0 max-sm:px-[2%]! max-sm:[&_.hud-left]:min-w-0
+      max-sm:[&_.hud-title]:text-[clamp(11px,4vw,14px)]! max-sm:[&_.hud-title]:whitespace-normal! max-sm:[&_.hud-title]:leading-tight
+      max-sm:[&_.hud-right]:shrink-0 max-[360px]:gap-1! max-[360px]:[&_.icon-btn]:size-[26px]!
+      max-[360px]:[&_.hud-right]:gap-1! max-[360px]:[&_.turn-clock]:min-w-0! max-[360px]:[&_.turn-clock_svg]:size-[12px]!" ref={setHeader}>{!frame && hud}</div>
+    <div className="flex min-h-0 flex-1 [container-type:size]">
+      <section className={`felt-table min-h-0 flex-1 ${layout} ${fit} [zoom:min(1,100cqi/var(--min-w),100cqh/var(--min-h))] ${shaking ? 'is-shaking' : ''}`} id="felt-table"
+        data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
+        <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
+        <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
+        <div className="table-watermark" aria-hidden="true">
+          <span className="table-wm-tet">CHÚC MỪNG NĂM MỚI</span>
+          <span className="table-wm-brand">TẾT TỤ TẬP</span>
+          <span className="table-wm-dir">↺</span>
+        </div>
+        {frame ? header && bar && <ActiveHand key={`${frame.round}-${frame.viewer.id}`} frame={frame}
+          muted={muted} header={header} bar={bar} chat={chat} sendChat={sendChat} /> : children}
+      </section>
+    </div>
+    <div className={`action-bar shrink-0 max-sm:gap-1! max-sm:[&>button]:whitespace-normal! max-sm:[&>button]:px-[1%]!
+      [@media(max-height:350px)]:py-1! [@media(max-height:350px)]:[&>button]:min-h-[30px]!
+      max-sm:[&>span]:text-center max-sm:[&>span]:text-[11px] max-sm:[&>button]:min-w-0!
+      landscape:max-sm:has-[.raise-group]:[zoom:min(1,96vw/430px)]
+      ${frame ? '' : 'flex-wrap! max-sm:p-1! max-sm:[&>button]:min-h-9! max-sm:[&>button]:text-xs!'}`} id="table-action-bar" ref={setBar}>{!frame && actions}</div>
   </div>;
 }
 
@@ -116,7 +136,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
   return (
     <>
       {createPortal(<>
-        <div className="hud-left">
+        <div className="hud-left [&>.icon-btn]:shrink-0">
           <button type="button" className="icon-btn" id="btn-back-lobby" title="Rời bàn" aria-label="Rời bàn" onClick={ctx.leave}><TableIcon name="leave" /></button>
           <span className="hud-title">{name}</span>
           <span className="hud-meta" id="hud-meta-text">{mode} · {formatChips(game.betAmount)} lộc</span>
@@ -135,7 +155,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
             </svg>
           </button>
           {appState.mode === PlayMode.Bot && game.gameId === 'xidach' && (
-            <button type="button" className="btn-ghost btn-sm" id="btn-toggle-dealer" onClick={ctx.toggleDealer}>
+            <button type="button" className="btn-ghost btn-sm max-sm:px-1! max-sm:text-[10px]! max-[320px]:min-w-0! max-[320px]:max-w-[38px] max-[320px]:whitespace-normal! max-sm:[&_.lbl-full]:hidden max-sm:[&_.lbl-short]:inline!" id="btn-toggle-dealer" onClick={ctx.toggleDealer}>
               <span className="lbl-full">{appState.xidachAsDealer ? 'Đổi về Nhà Con' : 'Làm Nhà Cái'}</span>
               <span className="lbl-short">{appState.xidachAsDealer ? 'Làm Con' : 'Làm Cái'}</span>
             </button>
@@ -146,7 +166,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
       </>, header)}
         {finished ? <RoundResult game={game} viewerId={appState.mode === PlayMode.LocalPair ? undefined : viewer.id}
           bottomSeat={viewer.seat} details={details} onChat={() => setMenu({ type: 'dock' })} /> : <>
-          {locked && <div className="privacy-veil" id="privacy-veil">
+          {locked && <div className="privacy-veil overflow-y-auto justify-center-safe! px-[4%]! [&>button]:max-w-full [&>button]:whitespace-normal!" id="privacy-veil">
             <h3 id="veil-title">Đến lượt {viewer.name}</h3>
             <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
             <button type="button" className="btn-gold" id="btn-unlock-veil" onClick={ctx.unlock}>Tôi sẵn sàng — Xem bài</button>

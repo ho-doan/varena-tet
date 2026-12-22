@@ -58,7 +58,6 @@ body:has(#lobby-view) { min-height: 100dvh; }
 #watch-table .center-stage { min-height: 0; }
 .table-hud .waiting-results { margin-bottom: 0; }
 .room-felt [data-mine=true] .seat-caption { border-color: var(--brass-bright); }
-.seat-caption strong, .seat-caption small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .room-settings .form-select { width: 100%; }
 .festival-dialog:has(.room-settings) { width: min(680px, 94vw); }
 .room-settings label:has(select) { display: grid; font-size: 13px; gap: 5px; max-width: 100%; }

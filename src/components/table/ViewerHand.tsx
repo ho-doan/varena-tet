@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { formatScore, getAvatarUrl } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
 import { validateBinhArrangement } from '../../game/engines/binh';
@@ -41,19 +41,25 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
   const phom = game.gameId === 'phom' || game.gameId === 'tala';
   const canSelect = controls.queueable || (game.phase === 'playing' && isMyTurn &&
     (game.gameId === 'tienlen' || game.gameId === 'sam' || game.gameId === 'cate' || (phom && game.turnStep !== 'send')));
-  const spacing = displayHand.length <= 5 ? '*:not-first:ml-3'
-    : displayHand.length >= 11 ? '*:not-first:-ml-6.5' : '*:not-first:-ml-5.5';
+  // Reserve a whole last card and at least 32% of every other face for tapping.
+  const gaps = Math.max(0, displayHand.length - 1);
+  const stageWidth = poker ? 'w-[42%]' : binh || game.gameId === 'cate' || game.players.length === 2
+    ? 'w-full' : 'w-full min-[681px]:w-[calc(100%+var(--seat-gutter))] low-table:w-[148%]';
+  const sizing = {
+    '--face': `min(${poker ? '5.5rem, max(40px, 14dvh), 18vw' : gaps < 8 ? '5.5rem, max(48px, 17dvh)' : '4.5rem, max(42px, 15dvh)'}, 98cqi / ${1 + gaps * .32})`,
+    '--step': `min(${gaps < 5 ? 1.12 : .65} * var(--face), (98cqi - var(--face)) / ${Math.max(1, gaps)})`,
+  } as CSSProperties;
   const turn = isMyTurn && !binh;
   return (
     <div id="table-player-zone" className="player-zone relative z-4 flex w-full min-w-0 shrink-0 flex-col items-center gap-1.5">
-      <div ref={effects.ref} className={`player-info-strip flex flex-wrap items-center justify-center gap-2.5 ${effects.className}`} id="player-info-strip">
-        <button type="button" className={`player-badge-pill ${turn ? 'is-turn' : ''}`}
+      <div ref={effects.ref} className={`player-info-strip flex w-full flex-wrap items-center justify-center gap-2.5 ${effects.className}`} id="player-info-strip">
+        <button type="button" className={`player-badge-pill min-w-0 max-w-full ${turn ? 'is-turn' : ''}`}
           title="Chat nhanh" aria-label="Chat nhanh" aria-haspopup="dialog" onClick={onChat}>
           <span className={`mini-avatar-wrap ${turn ? 'is-turn' : ''}`}>
             <span className="seat-turn-ring" aria-hidden="true" />
             <img className="mini-avatar" data-chat-avatar={viewer.id} src={getAvatarUrl(viewer, viewer.seat)} alt="" draggable={false} />
           </span>
-          <strong>{game.gameId === 'poker' && viewer.seat === game.dealerIndex && 'Ⓓ '}{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
+          <strong className="text-[clamp(10px,3vw,1em)] leading-tight wrap-anywhere">{game.gameId === 'poker' && viewer.seat === game.dealerIndex && 'Ⓓ '}{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
           <span className="seat-chips tabular-nums"><CoinIcon />{formatScore(tableScore(viewer, game))}</span>
         </button>
         {binh && (binh.isFoul
@@ -64,16 +70,17 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
         {children}
       </div>
       {phom && <PhomCards seat={viewer} showAll={showAll || game.gameId === 'tala'} mine />}
-      <div className={`flex flex-col items-center ${poker ? 'w-fit' : 'w-full'}`} id="player-cards-stage"
+      <div className={`@container flex flex-col items-center ${stageWidth}`} id="player-cards-stage"
         ref={node => { if (node) node.inert = controls.disconnected; }}>
         {binh ? (
           <div className={`binh-board ${showAll ? 'is-showdown' : ''}`}>
             {rows.map(row => (
-              <div key={row.key} className={`binh-chi-row ${binh.isFoul ? 'is-foul' : ''}`}>
+              <div key={row.key} className={`binh-chi-row min-w-0 ${binh.isFoul ? 'is-foul' : ''}`}>
                 <div className="binh-chi-meta"><strong>{row.label}</strong>
                   <span data-binh-label={row.key}>{binh[row.key].label}</span>
                 </div>
-                <div className="binh-chi-cards">
+                <div className="binh-chi-cards @container min-w-0 gap-[2%]!
+                  [&>.card]:h-auto! [&>.card]:w-[min(18.4cqi,clamp(32px,7.5dvh,54px))]! [&>.card]:aspect-[12/17]">
                   {viewer.hand.slice(row.start, row.end).map((card, i) => (
                     <CardFace key={card.id} card={card} binhIndex={row.start + i} selected={controls.swapIndex === row.start + i}
                       onClick={viewer.submitted || showAll ? undefined : () => controls.swap(row.start + i)} />
@@ -83,8 +90,10 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
             ))}
           </div>
         ) : (
-          <div className={`player-hand isolate grid w-max grid-flow-col items-end justify-items-end
-            ${poker ? 'p-1! [&>.card-lg]:w-[min(5.5rem,14dvh,18vw)]!' : '[&>.card-lg]:w-[clamp(4.5rem,21dvh,5.5rem)]!'} [&>.card-lg]:h-auto! [&>.card-lg]:aspect-[12/17] ${spacing}`}>
+          <div style={sizing} className={`player-hand isolate grid grid-flow-col grid-cols-(--face) auto-cols-(--step) justify-items-end
+            [&>*]:w-(--face)! [&>*]:h-auto! [&>*]:aspect-[12/17] [&_.card-rank]:text-[clamp(10px,calc(var(--face)*.23),18px)]!
+            [&_.card-suit]:text-[clamp(9px,calc(var(--face)*.2),14px)]! [&_.pip]:text-[calc(var(--face)*.2)]!
+            ${poker ? 'py-1' : 'pt-[clamp(16px,4dvh,2.25rem)] pb-[min(1dvh,.75rem)]'}`}>
             {displayHand.map((card, i) => {
               if (game.gameId === 'cao') return (
                 <FlipCard key={card.id} card={card} index={i} delay={deal ? i * 70 : undefined}

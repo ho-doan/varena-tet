@@ -33,8 +33,8 @@ function AccountForm() {
     }
   }
 
-  return <form className="welcome-account" aria-label={register ? 'Đăng ký' : 'Đăng nhập'} onSubmit={submit}>
-    <div className="welcome-switch">
+  return <form className="welcome-account max-[320px]:px-[5%]!" aria-label={register ? 'Đăng ký' : 'Đăng nhập'} onSubmit={submit}>
+    <div className="welcome-switch max-[320px]:[&>button]:text-sm!">
       {['Đăng nhập', 'Đăng ký'].map((label, i) => <button key={label} type="button" disabled={busy}
         aria-pressed={register === !!i} onClick={() => { setRegister(!!i); setError(''); }}>{label}</button>)}
     </div>
@@ -75,14 +75,14 @@ function Envelope({ onUnlock }: { onUnlock(): void }) {
   return <div className={`lixi${open ? ' is-open' : ''}`}>
     <div className="lixi-back" />
     <div className="lixi-flap" />
-    {open && <form className="lixi-note" onSubmit={event => {
+    {open && <form className="lixi-note max-[360px]:gap-3! max-[360px]:px-[6%]!" onSubmit={event => {
       event.preventDefault();
       const key = event.currentTarget.elements.namedItem('key') as HTMLInputElement;
       if (key.value.trim() === inviteKey) return onUnlock();
       setInvalid(true);
       key.select();
     }}>
-      <label htmlFor="invite-key">Nhập key lì xì</label>
+      <label className="text-[min(7.5vw,27px)]!" htmlFor="invite-key">Nhập key lì xì</label>
       <input autoFocus required id="invite-key" name="key" autoComplete="off" spellCheck={false}
         placeholder="Mã mời của bạn" aria-invalid={invalid} onChange={() => setInvalid(false)} />
       {invalid && <div role="alert">Key chưa đúng. Bạn thử lại nhé!</div>}
@@ -99,15 +99,15 @@ function Envelope({ onUnlock }: { onUnlock(): void }) {
 export function Welcome({ splash }: { splash: boolean }) {
   const [unlocked, setUnlocked] = useState(false);
   const stage = splash ? 'splash' : unlocked ? 'account' : 'invite';
-  return <main className="welcome" data-stage={stage}>
+  return <main className="welcome max-[320px]:px-[4%]! [@media(max-height:450px)]:py-[5dvh]!" data-stage={stage}>
     <div className="welcome-scene" aria-hidden="true">
       <div className="welcome-sky" />
       <div className="welcome-sky mirrored" />
       <div className="welcome-hills" />
     </div>
     <div className="welcome-title">
-      <h1>Tết Tụ Tập</h1>
-      <p>Xuân an lành</p>
+      <h1 className="max-[320px]:text-[15vw]!">Tết Tụ Tập</h1>
+      <p className="whitespace-nowrap">Xuân an lành</p>
     </div>
     {!splash && (unlocked ? <AccountForm /> : <Envelope onUnlock={() => setUnlocked(true)} />)}
   </main>;
