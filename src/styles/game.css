@@ -143,7 +143,7 @@ select:focus-visible {
   line-height: 1;
   color: #fde047;
   filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.65));
-  animation: blossomSpin 14s linear infinite;
+  animation: blossomSpin 42s linear infinite;
 }
 
 @keyframes blossomSpin {
@@ -2539,7 +2539,7 @@ button:disabled {
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--drift, 40px), 108vh, 0) rotate(320deg);
+    transform: translate3d(var(--drift, 40px), 108vh, 0) rotate(80deg);
   }
 }
 
@@ -2915,6 +2915,30 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   font-family: var(--font-display);
   font-size: 25px;
   color: var(--brass-bright);
+}
+
+.motion-dialog {
+  width: min(440px, 100% - 32px);
+  padding: clamp(16px, 5vw, 26px);
+  color: var(--ink-secondary);
+}
+
+.motion-dialog::backdrop {
+  background: rgba(28, 3, 5, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.motion-dialog h2 {
+  font-size: clamp(21px, 6vw, 25px);
+  text-wrap: balance;
+}
+
+.motion-dialog .modal-actions {
+  flex-wrap: wrap;
+}
+
+.motion-dialog .modal-actions button {
+  padding-inline: 14px;
 }
 
 .modal-results {
@@ -4280,11 +4304,11 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
 }

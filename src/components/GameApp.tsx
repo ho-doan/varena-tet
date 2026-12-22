@@ -8,6 +8,7 @@ import type { TableFrame, OnlineSession, RoundSummary } from '../game/table/Tabl
 import { OnlineLobby } from './online/OnlineLobby';
 import { GameTable } from './table/GameTable';
 import { Header } from './Header';
+import { MotionProvider } from './MotionSettings';
 import { History } from './History';
 import { Lobby } from './Lobby';
 import { Rules } from './Rules';
@@ -42,7 +43,7 @@ export function GameApp() {
   }, [inTable]);
 
   return (
-    <>
+    <MotionProvider>
       <Header
         muted={muted}
         onToggleMute={() => controller.current?.toggleMute()}
@@ -59,6 +60,6 @@ export function GameApp() {
       </main>
       <Effects />
       {inTable && result && <RoundResult {...result} />}
-    </>
+    </MotionProvider>
   );
 }

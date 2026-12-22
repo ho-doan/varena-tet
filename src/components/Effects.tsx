@@ -1,19 +1,16 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { BlossomPetal } from './icons/Decorations';
+import { useMotion } from './MotionSettings';
 import { subscribeEffects, type Effect } from '../game/components/fx';
 
 function Petals() {
-  const [styles, setStyles] = useState<CSSProperties[]>([]);
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    setStyles(Array.from({ length: 14 }, (_, i) => ({
-      left: `${(i * 7.4 + Math.random() * 4) % 97}%`,
-      '--size': `${14 + (i % 4) * 5}px`,
-      '--drift': `${(i % 2 === 0 ? 1 : -1) * (28 + (i % 5) * 16)}px`,
-      '--fall-dur': `${10 + (i % 5) * 2.4}s`,
-      '--delay': `${-i * 1.05}s`,
-    })));
-  }, []);
+  const [styles] = useState<CSSProperties[]>(() => Array.from({ length: 14 }, (_, i) => ({
+    left: `${(i * 7.4 + Math.random() * 4) % 97}%`,
+    '--size': `${14 + (i % 4) * 5}px`,
+    '--drift': `${(i % 2 === 0 ? 1 : -1) * (28 + (i % 5) * 16)}px`,
+    '--fall-dur': `${10 + (i % 5) * 2.4}s`,
+    '--delay': `${-i * 1.05}s`,
+  })));
   return (
     <div id="tet-petals-layer" className="tet-petals-layer" aria-hidden="true">
       {styles.map((style, i) => (
@@ -40,6 +37,7 @@ function Toast({ text, isError }: { text: string; isError: boolean }) {
 }
 
 export function Effects() {
+  const { reduced } = useMotion();
   const [items, setItems] = useState<(Extract<Effect, { kind: 'toast' }> & { id: number })[]>([]);
   useEffect(() => {
     const timers = new Set<number>();
@@ -61,7 +59,7 @@ export function Effects() {
   }, []);
   return (
     <>
-      <Petals />
+      {!reduced && <Petals />}
       <div id="toast-layer" className="toast-layer" aria-live="polite">
         {items.map(item => <Toast key={item.id} text={item.text} isError={item.isError} />)}
       </div>

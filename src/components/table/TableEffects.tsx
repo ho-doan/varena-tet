@@ -3,6 +3,7 @@ import { REACTION_MAP } from '../../game/components/constants';
 import { playSound, subscribeEffects } from '../../game/components/fx';
 import { formatChips } from '../../game/components/utils';
 import { Confetti, Fireworks, Impact, Projectile, type Point } from './Particles';
+import { useMotion } from '../MotionSettings';
 
 type Anchor = 'pot' | `player:${string}`;
 type Feedback = { kind: 'shake' | 'bump' } | { kind: 'hit'; playerId: string; lucky: boolean };
@@ -58,7 +59,10 @@ export function TableEffects({ children }: { children: ReactNode }) {
   }, []);
   const [layers, setLayers] = useState<Layer[]>([]);
 
-  useEffect(() => subscribeTableEffects(anchors.current, setLayers), []);
+  const { reduced } = useMotion();
+  const reducedRef = useRef(reduced);
+  useEffect(() => { reducedRef.current = reduced; }, [reduced]);
+  useEffect(() => subscribeTableEffects(anchors.current, setLayers, () => reducedRef.current), []);
 
   return (
     <Visuals.Provider value={{ register, layers }}>
@@ -73,6 +77,7 @@ export function TableEffects({ children }: { children: ReactNode }) {
 export function subscribeTableEffects(
   anchors: ReadonlyMap<Anchor, HTMLElement>,
   setLayers: Dispatch<SetStateAction<Layer[]>>,
+  isReduced: () => boolean,
 ) {
   let nextId = 0;
   const timers = new Set<number>();
@@ -92,7 +97,7 @@ export function subscribeTableEffects(
 
   const unsubscribe = subscribeEffects(effect => {
     if (effect.kind === 'toast') return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduced = isReduced();
     if (effect.kind === 'callout') {
       show(1400, <div className={`combo-callout is-${effect.tone}`}>{effect.text}</div>);
       if (!reduced) {

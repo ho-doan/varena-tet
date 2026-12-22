@@ -1,6 +1,7 @@
 import { ArenaView, PlayMode } from '../state/arena';
 import { useArenaSelector } from '../state/hooks';
 import { formatChips } from '../game/components/utils.ts';
+import { useMotion } from './MotionSettings';
 
 const links = [
   { view: ArenaView.Lobby, label: 'Sảnh Xuân' },
@@ -16,6 +17,7 @@ interface HeaderProps {
 }
 
 export function Header({ muted, onToggleMute, onNavigate }: HeaderProps) {
+  const { openSettings } = useMotion();
   const chips = useArenaSelector(state => state.profile.chips);
   const activeView = useArenaSelector(state =>
     state.view === ArenaView.Table && state.mode === PlayMode.Online ? ArenaView.Online : state.view
@@ -41,6 +43,13 @@ export function Header({ muted, onToggleMute, onNavigate }: HeaderProps) {
         <span className="chip-readout tabular-nums" id="header-chips" title="Số chip hiện tại">
           {formatChips(chips)} chip
         </span>
+        <button type="button" className="icon-btn" title="Cài đặt hiệu ứng" aria-label="Cài đặt hiệu ứng"
+          aria-haspopup="dialog" onClick={openSettings}>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 4l2.2 6.8L19 13l-6.8 2.2L10 22l-2.2-6.8L1 13l6.8-2.2zM19 2v6m-3-3h6" />
+          </svg>
+        </button>
         <button
           type="button" className="icon-btn" id="btn-mute" title="Âm thanh"
           aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} onClick={onToggleMute}

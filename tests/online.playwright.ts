@@ -69,7 +69,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
   try {
     for (let i = 0; i < count; i++) {
       const page = await browser.newPage({
-        viewport, locale: 'vi-VN',
+        viewport, locale: 'vi-VN', reducedMotion: 'no-preference',
         recordVideo: record && !i ? { dir: output, size: viewport } : undefined,
       });
       clients.push(new Client(page));
@@ -85,7 +85,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.equal(await guest.locator('#btn-start-online').count(), 0);
     }
     if (count === 4 && GAME_META[id].maxPlayers === 4) {
-      const extra = new Client(await browser.newPage({ viewport }));
+      const extra = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
       try {
         await extra.connect(url, 4);
         await extra.page.locator('#ws-join-code').fill(initial.room.code);
@@ -144,7 +144,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
   }
 }
 
-test('Playwright multiplayer tables', { skip: process.env.ARENA_E2E !== '1' }, async t => {
+test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !== '1' }, async t => {
   await mkdir(output, { recursive: true });
   process.env.PORT = '0';
   process.env.HOST = '127.0.0.1';
@@ -155,11 +155,74 @@ test('Playwright multiplayer tables', { skip: process.env.ARENA_E2E !== '1' }, a
   assert.ok(address && typeof address === 'object');
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
+  const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Keeping the system setting remembers the answer and follows live changes', async t => {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.goto(url);
+    const logo = page.locator('.brand-blossom');
+    const petal = page.locator('.tet-petal').first();
+    const checkReduced = async () => {
+      await petal.waitFor({ state: 'detached' });
+      assert.equal(await logo.evaluate(el => el.getAnimations().length), 0);
+    };
+    const prompt = page.getByRole('dialog', { name: 'Bật hiệu ứng chuyển động?' });
+    await prompt.waitFor();
+    await checkReduced();
+    await prompt.getByRole('button', { name: 'Giữ nguyên' }).click();
+    await prompt.waitFor({ state: 'detached' });
+    await page.reload();
+    await page.getByRole('button', { name: 'Cài đặt hiệu ứng' }).click();
+    await page.getByRole('button', { name: 'Xong' }).click();
+    await checkReduced();
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await petal.waitFor({ state: 'attached' });
+    assert.equal(await logo.evaluate(el => getComputedStyle(el).animationDuration), '42s');
+    const endTransform = await petal.evaluate(el => {
+      const effect = el.getAnimations()[0]?.effect;
+      return effect instanceof KeyframeEffect ? effect.getKeyframes().at(-1)?.transform : undefined;
+    });
+    assert.match(String(endTransform), /rotate\(80deg\)/);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await checkReduced();
+    assert.equal(await prompt.count(), 0);
+  });
+
+  await t.test('Game motion can override the system, persist and reset on mobile', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.goto(url);
+    const petal = page.locator('.tet-petal').first();
+    const settings = page.getByRole('button', { name: 'Cài đặt hiệu ứng' });
+    const mode = page.getByRole('combobox', { name: 'Chế độ chuyển động' });
+    await page.getByRole('button', { name: 'Bật hiệu ứng' }).click();
+    await petal.waitFor({ state: 'attached' });
+    await page.reload();
+    await petal.waitFor({ state: 'attached' });
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(await page.locator('.brand-blossom').evaluate(el => el.getAnimations().length), 1);
+    await settings.click();
+    assert.equal(await mode.inputValue(), 'full');
+    await mode.selectOption('system');
+    await petal.waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await petal.waitFor({ state: 'attached' });
+    await mode.selectOption('reduce');
+    await petal.waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await settings.click();
+    assert.equal(await mode.inputValue(), 'reduce');
+    assert.equal(await petal.count(), 0);
+  });
+
   for (const game of GAME_LIST) {
     if (process.env.ARENA_GAMES && !process.env.ARENA_GAMES.split(',').includes(game.id)) continue;
     for (let n = 2; n <= game.maxPlayers; n++) {
       if (process.env.ARENA_SEATS && n !== Number(process.env.ARENA_SEATS)) continue;
-      await t.test(`${game.id} × ${n}`, () => runRoom(browser, `http://127.0.0.1:${address.port}`, game.id, n));
+      await t.test(`${game.id} × ${n}`, () => runRoom(browser, url, game.id, n));
     }
   }
 });
