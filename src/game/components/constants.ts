@@ -13,6 +13,10 @@ export const AVATAR_FILES = [
   '/images/avatars/bot4.jpg',
 ];
 
+export function isAvatar(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < AVATAR_FILES.length;
+}
+
 export const EMOTE_LIST = ['😂', '👏', '🔥', '😮', '😎', '😭'];
 
 export const REACTION_ITEMS = [

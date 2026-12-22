@@ -45,6 +45,7 @@ export interface Room extends RoomInfo {
 export interface OnlinePerson {
   id: string;
   name: string;
+  avatar?: number;
   code: string | null;
 }
 
@@ -278,8 +279,8 @@ export class RealtimeClient {
     return true;
   }
 
-  announce(name: string) {
-    if (this.status === ConnectionStatus.Connected) this.send({ type: 'lobby:hello', name });
+  announce({ name, avatar }: Pick<Player, 'name' | 'avatar'>) {
+    if (this.status === ConnectionStatus.Connected) this.send({ type: 'lobby:hello', name, avatar });
   }
 
   refreshRooms() {

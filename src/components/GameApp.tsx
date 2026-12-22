@@ -8,10 +8,25 @@ import { LocalRoom } from './online/LocalRoom';
 import { Header } from './Header';
 import { MotionProvider } from './MotionSettings';
 import { Lobby } from './Lobby';
+import { Welcome } from './Welcome';
+import { useArenaSelector } from '../state/hooks';
 
 type GameController = ReturnType<typeof mountGame>;
 
 export function GameApp() {
+  const account = useArenaSelector(state => state.account);
+  const [splash, setSplash] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplash(false), 750);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return <MotionProvider>
+    {splash || !account ? <Welcome splash={splash} /> : <Arena key={account} />}
+  </MotionProvider>;
+}
+
+function Arena() {
   const [local, setLocal] = useState(false);
   const [result, setResult] = useState<RoundSummary | null>(null);
   const [muted, setMuted] = useState(false);
@@ -42,7 +57,7 @@ export function GameApp() {
   }, [inTable]);
 
   return (
-    <MotionProvider>
+    <>
       <Header key={String(inTable)}
         muted={muted}
         onToggleMute={() => controller.current?.toggleMute()}
@@ -63,6 +78,6 @@ export function GameApp() {
       </main>
       <Effects />
       {inTable && result && <RoundResult {...result} />}
-    </MotionProvider>
+    </>
   );
 }

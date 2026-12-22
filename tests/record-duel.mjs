@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { enterLobby } from './welcome.ts';
 import { findValidTienLenPlays } from '../src/game/engines.ts';
 
 const out = 'build/playwright/duel';
@@ -77,7 +78,7 @@ async function open(name, index) {
       return connect.apply(this, args);
     };
   }, index === 0);
-  await page.goto(url);
+  await enterLobby(page, url, name);
   await page.locator('.ws-dot.is-online').waitFor();
   await page.locator('#ws-name').fill(name);
   await page.locator('#ws-name').blur();

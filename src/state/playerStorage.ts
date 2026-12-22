@@ -1,4 +1,5 @@
-import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY } from '../game/components/constants.ts';
+import { STORAGE_HISTORY_KEY, STORAGE_PROFILE_KEY, isAvatar } from '../game/components/constants.ts';
+import { playerKey } from './accounts';
 import { DEFAULT_PROFILE, HISTORY_LIMIT, type MatchResult, type PlayerProfile } from './arena';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
 
@@ -51,10 +52,11 @@ function isMatchResult(value: unknown): value is MatchResult {
     && typeof value.delta === 'number';
 }
 
-export function loadProfile(): PlayerProfile {
-  const raw = read(STORAGE_PROFILE_KEY);
+export function loadProfile(account: string): PlayerProfile {
+  const raw = read(playerKey(STORAGE_PROFILE_KEY, account));
   if (!isRecord(raw)) return DEFAULT_PROFILE;
   return {
+    avatar: isAvatar(raw.avatar) ? raw.avatar : 0,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : DEFAULT_PROFILE.name,
     chips: typeof raw.chips === 'number' && Number.isFinite(raw.chips) && raw.chips >= 0 ? raw.chips : DEFAULT_PROFILE.chips,
     wins: typeof raw.wins === 'number' && Number.isFinite(raw.wins) ? raw.wins : 0,
@@ -62,23 +64,24 @@ export function loadProfile(): PlayerProfile {
   };
 }
 
-export function loadHistory(): MatchResult[] {
-  const raw = read(STORAGE_HISTORY_KEY);
+export function loadHistory(account: string): MatchResult[] {
+  const raw = read(playerKey(STORAGE_HISTORY_KEY, account));
   return Array.isArray(raw) ? raw.filter(isMatchResult).slice(0, HISTORY_LIMIT) : [];
 }
 
-export function saveProfile(profile: PlayerProfile) {
+export function saveProfile(account: string, profile: PlayerProfile) {
   try {
-    localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+    localStorage.setItem(playerKey(STORAGE_PROFILE_KEY, account), JSON.stringify(profile));
   } catch {
     // Keep the session playable when browser storage is unavailable.
   }
 }
 
-export function saveHistory(history: MatchResult[]) {
+export function saveHistory(account: string, history: MatchResult[]) {
   try {
-    if (history.length) localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(history));
-    else localStorage.removeItem(STORAGE_HISTORY_KEY);
+    const key = playerKey(STORAGE_HISTORY_KEY, account);
+    if (history.length) localStorage.setItem(key, JSON.stringify(history));
+    else localStorage.removeItem(key);
   } catch {
     // The current history remains available in Redux.
   }

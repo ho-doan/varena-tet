@@ -1,5 +1,5 @@
 import type { Player, Seat } from '../gameTypes';
-import { AVATAR_FILES } from './constants.ts';
+import { AVATAR_FILES, isAvatar } from './constants.ts';
 
 export function formatChips(num: number) {
   return Number(num || 0).toLocaleString('vi-VN');
@@ -7,6 +7,7 @@ export function formatChips(num: number) {
 
 export function getAvatarUrl(player: Player, fallbackIdx = 0) {
   if (!player) return AVATAR_FILES[0];
+  if (isAvatar(player.avatar)) return AVATAR_FILES[player.avatar];
   if (player.id === 'human' || player.id === 'local_p1') return '/images/avatars/player.jpg';
   if (player.id === 'local_p2') return '/images/avatars/bot2.jpg';
   const name = String(player.name || '');

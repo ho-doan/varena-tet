@@ -103,6 +103,11 @@ body:has(#lobby-view) { min-height: 100dvh; }
 .spring-local input { accent-color: var(--brass); }
 .spring-corner { position: absolute; width: min(54%, 225px); top: 0; left: 0; }
 .spring-people { padding: 18px; }
+.spring-profile { display: flex; align-items: center; gap: 10px; }
+.spring-profile img, .spring-avatar img { border-radius: 50%; object-fit: cover; }
+.spring-profile img { border: 2px solid var(--brass); }
+.spring-profile input { min-width: 0; }
+.spring-people .spring-logout { margin: 6px 0 0 auto; color: var(--brass); }
 .spring-people-top { font-size: 12px; margin-bottom: 8px; }
 .spring-status { color: var(--ink-secondary); font-size: 12px; gap: 6px; background: none; border: 0; padding: 3px 0; }
 .spring-status:hover { text-decoration: underline; }

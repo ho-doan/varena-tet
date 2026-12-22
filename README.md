@@ -19,7 +19,15 @@ Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệ
 
 `src/state/arena.ts` định nghĩa màn hình, chế độ chơi, hồ sơ và lịch sử. `TableSession` quản lý dữ liệu ván đang chơi. `RealtimeClient` kết nối máy chủ. Các component trong `src/components/table/` dùng `useHandControls` để quản lý chọn bài, đổi bài, lật bài và mức tố. Khi đổi ván hoặc đổi người chơi cùng máy, React khởi tạo lại các thao tác này. Các engine trong `src/game/engines/` dùng chung bộ bài TypeScript với máy chủ.
 
-Hồ sơ và lịch sử dùng các khóa `localStorage` hiện có. Tailwind CSS được build cùng CSS giao diện của bàn chơi.
+Tailwind CSS được build cùng CSS giao diện của bàn chơi.
+
+## Mở lì xì và vào sảnh
+
+Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhập tên, mật khẩu từ 6 ký tự và chọn nhân vật. Khi mở lại trên cùng trình duyệt và địa chỉ web, app tự vào sảnh sau màn hình chào. **Đăng xuất** trong sảnh để đổi tài khoản. Bạn có thể chọn nhân vật khác khi đăng nhập lại.
+
+- Tài khoản và phiên đăng nhập được lưu trong `localStorage`. Cần HTTPS hoặc localhost để dùng Web Crypto. Mật khẩu được lưu dưới dạng giá trị kiểm tra PBKDF2 kèm salt riêng. Xóa dữ liệu trang sẽ xóa tài khoản trên trình duyệt đó.
+- Tài khoản đầu tiên kế thừa lộc và lịch sử cũ. Các tài khoản tiếp theo có hồ sơ, nhân vật và lịch sử riêng. Đổi tên hiển thị ở sảnh vẫn giữ nguyên tên đăng nhập.
+- Đổi `PUBLIC_INVITE_KEY` trong `.env` rồi build lại nếu muốn thay mã mời. Mã này có trong frontend tĩnh và chỉ dùng cho màn chào. Máy chủ WebSocket không xác thực tài khoản hoặc mã mời.
 
 ## Sảnh Xuân
 
@@ -62,4 +70,4 @@ Mỗi ghế dùng một browser context riêng. Playwright thao tác qua giao di
 
 ## ChatGPT Sites
 
-Site **Tết Tụ Tập** (`vietcard-arena`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.
+Site **Tết Tụ Tập** (`tet-tu-tap`) dùng `.openai/hosting.json` với thư mục static `dist`. Build bằng `npm run build`, sau đó dùng quy trình đóng gói và publish của ChatGPT Sites cho project đã đăng ký. Bản static chỉ cần nội dung `dist/` và manifest khi đóng gói.

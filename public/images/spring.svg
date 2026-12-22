@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 520 540" fill="none">
+  <defs>
+    <radialGradient id="paper" cx=".48" cy=".42" r=".56">
+      <stop stop-color="#ffb23c"/><stop offset=".32" stop-color="#ff6123"/>
+      <stop offset=".74" stop-color="#dc2017"/><stop offset="1" stop-color="#880916"/>
+    </radialGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#a65217"/><stop offset=".4" stop-color="#ffed93"/><stop offset="1" stop-color="#d58526"/>
+    </linearGradient>
+    <radialGradient id="aura"><stop stop-color="#ff9924" stop-opacity=".36"/><stop offset="1" stop-color="#ff6811" stop-opacity="0"/></radialGradient>
+    <g id="lantern">
+      <circle r="176" fill="url(#aura)"/>
+      <path d="M0-320V120" stroke="#f6b43e" stroke-width="2"/>
+      <path d="M0 91Q-9 130-9 156L0 161L9 156Q8 130 0 91" fill="#da3019"/>
+      <path d="M0 100L-3 157M0 100L3 157" stroke="#ff913e" stroke-width="1.5"/>
+      <circle cy="85" r="5" fill="url(#gold)"/>
+      <circle cy="96" r="5" fill="#ffd168"/>
+      <rect x="-23" y="-77" width="46" height="154" rx="4" fill="url(#gold)" stroke="#632d1b" stroke-width="2"/>
+      <path d="M-23-67C-99-55-99 55-23 67Q0 71 23 67C99 55 99-55 23-67Q0-71-23-67Z" fill="url(#paper)" stroke="#ed8c32" stroke-width="2"/>
+      <g stroke="#991121" stroke-width="2" opacity=".58">
+        <path d="M-21-66C-64-46-64 46-21 66M-9-68C-24-46-24 46-9 68M21-66C64-46 64 46 21 66M9-68C24-46 24 46 9 68"/>
+      </g>
+      <g id="rim" stroke="#ffcf60">
+        <path d="M-46-58Q0-42 46-58M-53-52Q0-34 53-52" stroke-width="2"/>
+        <path d="M-60-45Q0-24 60-45" stroke-dasharray="2 4"/>
+      </g>
+      <use xlink:href="#rim" transform="scale(1 -1)"/>
+      <path d="M-72 0Q-51 16-28 0Q0-19 28 0Q51 16 72 0M-72 0Q-51-16-28 0Q0 19 28 0Q51-16 72 0" stroke="#ffe68a" opacity=".7"/>
+    </g>
+    <g id="petal">
+      <path d="M0 0C-17-10-10-24 0-20C10-24 17-10 0 0" fill="#ffc341" stroke="#ffe58c"/>
+      <path d="M0 0V-11M0 0L5-9M0 0L-5-9" stroke="#ef7825"/>
+    </g>
+    <g id="bloom">
+      <use xlink:href="#petal"/><use xlink:href="#petal" transform="rotate(72)"/>
+      <use xlink:href="#petal" transform="rotate(144)"/><use xlink:href="#petal" transform="rotate(216)"/>
+      <use xlink:href="#petal" transform="rotate(288)"/><circle r="4" fill="#ae3919" stroke="#ffef94"/>
+      <circle r="7" stroke="#fff6b1" stroke-width="2.5" stroke-dasharray="1 3"/>
+    </g>
+    <path id="spark" d="M0-10Q1 0 7 0Q1 0 0 10Q-1 0-7 0Q-1 0 0-10" fill="#ffdf76"/>
+  </defs>
+  <use xlink:href="#lantern" transform="translate(256 80) scale(.49)"/>
+  <use xlink:href="#lantern" transform="translate(124 207) scale(.92)"/>
+  <path d="M-10 33Q69 78 197 53T384 22M19 48Q66 79 77 144M168 59Q202 48 245 15M11 46Q11 176 68 265" stroke="#723923" stroke-width="7"/>
+  <path d="M-10 29Q69 74 197 49T384 18M19 44Q66 75 77 140M168 55Q202 44 245 11M11 42Q11 172 68 261" stroke="#d58a39" stroke-width="2"/>
+  <g fill="#6b994a" stroke="#d1ac42" stroke-width="1">
+    <path d="M100 62Q65 40 85 15Q108 26 100 62M103 59Q111 15 144 25Q145 50 103 59"/>
+    <path d="M202 52Q166 86 139 76Q156 54 202 52M313 23Q356 18 370 48Q337 51 313 23M25 142Q55 161 42 190Q13 171 25 142"/>
+  </g>
+  <use xlink:href="#bloom" transform="translate(25 55) scale(1.6)"/>
+  <use xlink:href="#bloom" transform="translate(60 81) rotate(33) scale(.87)"/>
+  <use xlink:href="#bloom" transform="translate(70 123) rotate(20) scale(.63)"/>
+  <use xlink:href="#bloom" transform="translate(103 61) rotate(31) scale(1.1)"/>
+  <use xlink:href="#bloom" transform="translate(186 49) scale(.76)"/>
+  <use xlink:href="#bloom" transform="translate(216 32) rotate(21)"/>
+  <use xlink:href="#bloom" transform="translate(292 26) rotate(30) scale(.7)"/>
+  <use xlink:href="#bloom" transform="translate(315 18) scale(.86)"/>
+  <use xlink:href="#bloom" transform="translate(15 125) scale(.85)"/>
+  <use xlink:href="#bloom" transform="translate(42 208) scale(.8)"/>
+  <use xlink:href="#bloom" transform="translate(61 249) rotate(37) scale(.53)"/>
+  <use xlink:href="#spark" x="224" y="233"/><use xlink:href="#spark" x="308" y="342"/>
+  <use xlink:href="#spark" x="365" y="147"/><use xlink:href="#spark" x="140" y="461"/>
+  <path d="M227 176q19-24 25-6q-1 13-25 6M75 383q9-26 18-14q3 12-18 14M354 298q-12-28-19-9q1 10 19 9" fill="#fdb635"/>
+</svg>

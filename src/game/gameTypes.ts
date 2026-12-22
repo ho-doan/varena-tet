@@ -24,6 +24,7 @@ export function isCard(card: TableCard): card is Card {
 export interface Player {
   id: string;
   name: string;
+  avatar?: number;
   chips: number;
   isBot: boolean;
 }

@@ -15,7 +15,7 @@ export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
   const { profile, betAmount, phomFish, phomProgressive, samInstantWin, tienLenRules } = useArenaSelector(s => s);
   const [gameId, setGame] = useState<GameId>(setup?.gameId ?? 'tienlen');
   const [players, setPlayers] = useState<Room['players']>(setup?.players ?? [{
-    name: profile.name, chips: profile.chips, id: 'human', position: 0, isBot: false,
+    name: profile.name, avatar: profile.avatar, chips: profile.chips, id: 'human', position: 0, isBot: false,
     ready: false, autoReady: false, connected: true,
   }]);
   useEffect(() => {

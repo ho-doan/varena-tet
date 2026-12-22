@@ -48,7 +48,7 @@ export function mountGame(events: GameEvents) {
     },
     onWelcome: (msg) => {
       appState.rooms = msg.rooms || [];
-      realtime.announce(appState.profile.name);
+      realtime.announce(appState.profile);
       if (appState.view === ArenaView.Lobby) render();
     },
     onRoomList: (rooms) => {
@@ -87,7 +87,7 @@ export function mountGame(events: GameEvents) {
       }
     },
     onRoomLeft: () => {
-      realtime.announce(appState.profile.name);
+      realtime.announce(appState.profile);
       appState.currentRoom = null;
       appState.watching = null;
       if (appState.isOnlineGame) returnToRoom();
@@ -208,7 +208,7 @@ export function mountGame(events: GameEvents) {
 
     if (mode === PlayMode.LocalPair) {
       players = [
-        { id: 'local_p1', name: 'Người chơi 1', chips: 2000, isBot: false },
+        { id: 'local_p1', name: 'Người chơi 1', avatar: appState.profile.avatar, chips: 2000, isBot: false },
         { id: 'local_p2', name: 'Người chơi 2', chips: 2000, isBot: false },
       ];
       dealerIndex = 1;

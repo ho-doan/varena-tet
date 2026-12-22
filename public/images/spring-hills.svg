@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 330" preserveAspectRatio="none" fill="none">
+  <defs>
+    <g id="cloud" stroke="#f6be62" stroke-width="1.6" stroke-linecap="round">
+      <path d="M0 38H169C209 38 200 3 173 14C166-5 130-6 127 14C115 8 97 12 94 23H41M63 30H113Q130 30 130 22M158 26C137 31 133 10 150 10Q159 10 158 17M174 24H231"/>
+      <path d="M38 47H118M132 47H162M23 30H12"/>
+    </g>
+    <pattern id="wave" width="80" height="40" patternUnits="userSpaceOnUse">
+      <g id="arch" stroke="#dca951" stroke-width="1" fill="#073732">
+        <circle r="40"/><circle r="34"/><circle r="28"/><circle r="22"/><circle r="16"/><circle r="10"/>
+      </g>
+      <use xlink:href="#arch" x="80"/><use xlink:href="#arch" x="40" y="20"/>
+      <use xlink:href="#arch" y="40"/><use xlink:href="#arch" x="80" y="40"/><use xlink:href="#arch" x="40" y="60"/>
+    </pattern>
+    <path id="ridge" d="M-10 135Q72 112 210 219T514 274Q718 223 902 272T1200 204Q1361 72 1450 120V340H-10Z"/>
+  </defs>
+  <g opacity=".48">
+    <use xlink:href="#cloud" x="104" y="37"/><use xlink:href="#cloud" transform="translate(1360 10) scale(-1.2 1.2)"/>
+    <use xlink:href="#cloud" transform="translate(1020 135) scale(.6)"/>
+    <use xlink:href="#cloud" transform="translate(490 158) scale(-.55 .55)"/>
+  </g>
+  <use xlink:href="#ridge" y="-60" fill="#126453" opacity=".52" stroke="#bea452"/>
+  <use xlink:href="#ridge" y="-24" fill="#085044" stroke="#ba9146" opacity=".8"/>
+  <use xlink:href="#ridge" fill="#062e2b" stroke="#ffcc70" stroke-width="2"/>
+  <use xlink:href="#ridge" fill="url(#wave)" opacity=".25"/>
+</svg>

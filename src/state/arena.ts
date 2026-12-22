@@ -13,6 +13,7 @@ export enum PlayMode {
 
 export interface PlayerProfile {
   name: string;
+  avatar: number;
   chips: number;
   wins: number;
   losses: number;
@@ -28,6 +29,7 @@ export interface MatchResult {
 }
 
 export interface ArenaState {
+  account: string | null;
   phomFish: boolean;
   phomProgressive: boolean;
   samInstantWin: boolean;
@@ -40,4 +42,4 @@ export interface ArenaState {
 }
 
 export const HISTORY_LIMIT = 40;
-export const DEFAULT_PROFILE: PlayerProfile = { name: 'Bạn', chips: 2000, wins: 0, losses: 0 };
+export const DEFAULT_PROFILE: PlayerProfile = { name: 'Bạn', avatar: 0, chips: 2000, wins: 0, losses: 0 };

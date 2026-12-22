@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { enterLobby, testKey, unlock } from './welcome.ts';
 import { GAME_META, GAME_LIST, canCoverPhomEaten, canEatForPhom, findValidTienLenPlays } from '../src/game/engines.ts';
 import { activeEaten } from '../src/game/engines/phom.ts';
 import { canPlayCate } from '../src/game/engines/cate.ts';
@@ -53,7 +54,7 @@ class Client {
   }
 
   async connect(url: string, seat: number) {
-    await this.page.goto(url);
+    await enterLobby(this.page, url, names[seat]);
     await this.page.locator('.ws-dot.is-online').waitFor();
     await this.page.locator('#ws-name').fill(names[seat]);
   }
@@ -275,6 +276,111 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${address.port}`;
+  await t.test('Lì xì gates the lobby, remembers local accounts and carries the character into play', async t => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 780 } });
+    t.after(() => page.close());
+    page.setDefaultTimeout(8000);
+    const sockets: string[] = [];
+    page.on('websocket', socket => sockets.push(socket.url()));
+    const shot = async (name: string) => {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled', fullPage: true });
+    };
+    await page.goto(url);
+    const envelope = page.getByRole('button', { name: 'Chạm để mở lì xì' });
+    await envelope.waitFor();
+    assert.equal(await page.locator('#lobby-view, #invite-key').count(), 0);
+    await shot('welcome');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await shot('welcome-small');
+    await page.setViewportSize({ width: 375, height: 740 });
+    await shot('welcome-mobile');
+    await envelope.click();
+    const key = page.getByLabel('Nhập key lì xì');
+    await shot('welcome-invite');
+    await key.fill(testKey + 'x');
+    await key.press('Enter');
+    await page.getByRole('alert').waitFor();
+    await shot('welcome-key');
+    await key.fill(testKey);
+    await key.press('Enter');
+    const account = page.getByLabel('Tên tài khoản');
+    const password = page.getByLabel('Mật khẩu');
+    const register = page.getByRole('button', { name: 'Đăng ký', exact: true });
+    await shot('welcome-login');
+    await register.click();
+    await page.getByRole('radio', { name: 'Bảo Ngọc' }).check();
+    await shot('welcome-register');
+    assert.deepEqual(sockets, []);
+    const secret = crypto.randomUUID();
+    await account.fill('Mai');
+    await password.fill(secret);
+    await password.press('Enter');
+    const portrait = page.getByAltText('Nhân vật của bạn');
+    await portrait.waitFor();
+    assert.equal(await portrait.getAttribute('src'), '/images/avatars/bot2.jpg');
+    assert.ok(!await page.evaluate(value => JSON.stringify(localStorage).includes(value), secret));
+    await page.locator('#ws-name').fill('Mai Xuân');
+    await page.locator('#ws-name').blur();
+    await page.reload();
+    await portrait.waitFor();
+    assert.equal(await page.locator('#ws-name').inputValue(), 'Mai Xuân');
+    assert.equal(await portrait.getAttribute('src'), '/images/avatars/bot2.jpg');
+    const logout = page.getByRole('button', { name: 'Đăng xuất' });
+    await logout.click();
+    await unlock(page);
+    await account.fill('mai');
+    await password.fill(secret + 'x');
+    await password.press('Enter');
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.locator('#lobby-view').count(), 0);
+    await password.fill(secret);
+    await page.getByRole('radio', { name: 'Thảo Vy' }).check();
+    await password.press('Enter');
+    await portrait.waitFor();
+    assert.equal(await portrait.getAttribute('src'), '/images/avatars/bot4.jpg');
+    await localRoom(page, 'tienlen');
+    await launchBots(page, 1);
+    await page.locator('.mini-avatar[src="/images/avatars/bot4.jpg"]').waitFor();
+  });
+  await t.test('The first account inherits old progress and a second account starts fresh', async t => {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(8000);
+    await page.goto(url);
+    await page.evaluate(() => {
+      localStorage.setItem('songbai52_profile_v1', JSON.stringify({ name: 'Bạn', chips: 3800 }));
+      localStorage.setItem('songbai52_history_v1', JSON.stringify([{
+        ts: 100, gameName: 'Phỏm', mode: 'bot', winner: 'Bạn', summary: 'Ván cũ', delta: 100,
+      }]));
+    });
+    const secret = crypto.randomUUID();
+    const account = page.getByLabel('Tên tài khoản');
+    const password = page.getByLabel('Mật khẩu');
+    const logout = page.getByRole('button', { name: 'Đăng xuất' });
+    const checkProgress = async (chips: string, rows: number) => {
+      assert.equal(await page.locator('#header-chips').innerText(), chips);
+      await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+      await page.getByRole('dialog').waitFor();
+      assert.equal(await page.locator('.data-table tbody tr').count(), rows);
+      await page.keyboard.press('Escape');
+    };
+    for (const name of ['An', 'Bình']) {
+      await unlock(page);
+      await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+      await account.fill(name);
+      await password.fill(secret);
+      await password.press('Enter');
+      if (name === 'An') await checkProgress('3.800 lộc', 1);
+      else await checkProgress('2.000 lộc', 0);
+      await logout.click();
+    }
+    await unlock(page);
+    await account.fill('An');
+    await password.fill(secret);
+    await password.press('Enter');
+    await checkProgress('3.800 lộc', 1);
+  });
   await t.test('Spring lobby shows seats and online players, opens dialogs and joins as a spectator', async t => {
     const host = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
     const guest = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
@@ -295,6 +401,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const created = await create(host, 'tienlen', 1);
     const card = page.locator(`[data-join-code="${created.room.code}"]`);
     const avatar = host.page.locator('[data-mine="true"] .room-avatar');
+    assert.equal(await avatar.locator('img').getAttribute('src'), '/images/avatars/bot3.jpg');
     const badge = avatar.getByText('Chưa sẵn sàng');
     await badge.waitFor();
     const labelRect = await badge.boundingBox();
@@ -331,6 +438,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await avatar.getByText('Sẵn sàng', { exact: true }).waitFor();
     await update(clients, () => host.page.locator('#btn-start-online').click());
     await page.locator('#watch-table').waitFor();
+    assert.equal(await page.locator(`[data-chat-avatar="${created.room.players[0].id}"]`).getAttribute('src'), '/images/avatars/bot3.jpg');
     await host.page.locator('.quick-chat-toggle').click();
     await update(clients, () => host.page.getByText('Thần tài gõ cửa!').click());
     const bubble = page.locator('.chat-bubble').filter({ hasText: 'Thần tài' });
@@ -354,7 +462,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     t.after(() => page.close());
     page.setDefaultTimeout(7000);
     await page.routeWebSocket('**/ws', socket => socket.close());
-    await page.goto(url);
+    await enterLobby(page, url);
     await page.locator('.spring-status').filter({ hasText: 'Mất kết nối' }).waitFor();
     await page.locator('#open-table').click();
     const felt = await page.locator('#felt-table').elementHandle();
@@ -388,7 +496,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   await t.test('Poker seats eight opponents and fits the board and controls on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'poker');
     await launchBots(page, 8);
     const board = page.locator('#poker-board');
@@ -499,7 +607,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
     await page.clock.install();
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'tala');
     await closeSettings(page);
     await page.locator('#start-pair').click();
@@ -552,7 +660,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
     page.setDefaultTimeout(6000);
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'sam');
     const option = page.getByRole('checkbox', { name: 'Sâm Lốc · Tới trắng' });
     await option.uncheck();
@@ -579,7 +687,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'reduce' });
     t.after(() => page.close());
     page.setDefaultTimeout(6000);
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'cate');
     await launchBots(page, 5);
     await page.locator('#felt-table[data-player-count="6"] .seat-box').nth(4).waitFor();
@@ -608,7 +716,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
     page.setDefaultTimeout(6000);
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'phom');
     const option = page.getByRole('checkbox', { name: 'Tính cá' });
     const progressive = page.getByRole('checkbox', { name: 'Ăn tăng dần' });
@@ -636,7 +744,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const guest = new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }));
     t.after(() => Promise.all([host.page.close(), guest.page.close()]));
     const page = host.page;
-    await page.goto(url);
+    await enterLobby(page, url);
     await localRoom(page, 'tienlen');
     const settings = page.getByRole('region', { name: 'Luật Tiến Lên' });
     assert.equal(await settings.count(), 0);
@@ -701,7 +809,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   await t.test('Motion follows system changes without an automatic prompt', async t => {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     t.after(() => page.close());
-    await page.goto(url);
+    await enterLobby(page, url);
     const logo = page.locator('.brand-blossom');
     const petal = page.locator('.tet-petal').first();
     const checkReduced = async () => {
@@ -734,7 +842,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
   await t.test('Game motion can override the system, persist and reset on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'reduce' });
     t.after(() => page.close());
-    await page.goto(url);
+    await enterLobby(page, url);
     const petal = page.locator('.tet-petal').first();
     const settings = page.getByRole('button', { name: 'Cài đặt hiệu ứng' });
     const mode = page.getByRole('combobox', { name: 'Chế độ chuyển động' });

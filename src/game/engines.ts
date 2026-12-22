@@ -75,6 +75,15 @@ export function createGameState(gameId: GameId, players: Player[], options: Game
   if (players.length < minPlayers || players.length > maxPlayers) {
     throw new RangeError(`${gameId} requires ${minPlayers} to ${maxPlayers} players`);
   }
+  const state = dealGame(gameId, players, options);
+  for (const seat of state.players) {
+    const avatar = players.find(p => p.id === seat.id)?.avatar;
+    if (avatar !== undefined) seat.avatar = avatar;
+  }
+  return state;
+}
+
+function dealGame(gameId: GameId, players: Player[], options: GameOptions): GameState {
   switch (gameId) {
     case 'tienlen': return createTienLenState(players, options);
     case 'sam': return createSamState(players, options);
@@ -176,6 +185,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     return {
       id: p.id,
       name: p.name,
+      avatar: p.avatar,
       chips: p.chips,
       isBot: p.isBot,
       seat: p.seat,

@@ -1,5 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
-import { arenaActions, arenaStore } from '../state/arenaStore';
+import { accountState, arenaActions, arenaStore } from '../state/arenaStore';
+import { signOut } from '../state/accounts';
+import { useArenaSelector } from '../state/hooks';
+import { AVATAR_FILES, isAvatar } from '../game/components/constants';
 import type { OnlineSession } from '../game/table/TableSession';
 import { formatChips } from '../game/components/utils';
 import type { RoomSummary } from '../game/network';
@@ -35,12 +38,13 @@ export function Lobby({ session, onLocal }: Props) {
   const realtime = session?.realtime;
   const connected = realtime?.status === 'connected';
   const rooms = connected && session ? session.appState.rooms : [];
-  const name = draft ?? session?.appState.profile.name ?? 'Bạn';
+  const profile = useArenaSelector(state => state.profile);
+  const name = draft ?? profile.name;
 
   function saveName() {
     if (draft === null) return;
     arenaStore.dispatch(arenaActions.playerRenamed(draft));
-    realtime?.announce(arenaStore.getState().profile.name);
+    realtime?.announce(arenaStore.getState().profile);
     setDraft(null);
   }
 
@@ -108,9 +112,16 @@ export function Lobby({ session, onLocal }: Props) {
             <span className={`ws-dot${connected ? ' is-online' : ''}`} />{status}
           </button>
         </div>
-        <input type="text" id="ws-name" className="form-input" value={name} maxLength={20}
-          onChange={event => setDraft(event.currentTarget.value)} onBlur={saveName}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        <div className="spring-profile">
+          <img src={AVATAR_FILES[profile.avatar]} alt="Nhân vật của bạn" width="42" height="42" />
+          <input type="text" id="ws-name" className="form-input" value={name} maxLength={20}
+            onChange={event => setDraft(event.currentTarget.value)} onBlur={saveName}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        </div>
+        <button type="button" className="spring-status spring-logout" onClick={() => {
+          signOut();
+          arenaStore.dispatch(arenaActions.accountChanged(accountState(null)));
+        }}>Đăng xuất</button>
         {connected && <label className="spring-local"><input type="checkbox" id="open-local" checked={localOnly}
           onChange={e => setLocalOnly(e.target.checked)} /> Chỉ chơi tại máy</label>}
         <h2>Đang online <span>{people.length}</span></h2>
@@ -120,7 +131,9 @@ export function Lobby({ session, onLocal }: Props) {
             const self = person.id === realtime?.playerId;
             return <button type="button" key={person.id} disabled={!table} data-person={person.id}
               onClick={() => table && join(table.code)} className="spring-person">
-              <span className="spring-avatar" aria-hidden="true">{person.name.trim().slice(0, 1).toUpperCase()}</span>
+              <span className="spring-avatar" aria-hidden="true">{isAvatar(person.avatar)
+                ? <img src={AVATAR_FILES[person.avatar]} alt="" width="33" height="33" />
+                : person.name.trim().slice(0, 1).toUpperCase()}</span>
               <span><strong>{person.name}{self && person.name !== 'Bạn' && ' (bạn)'}</strong>
                 <small>{table ? `${GAME_META[table.gameId]?.name ?? table.gameName} · ${table.code}` : 'Ở sảnh'}</small></span>
               {table && <b aria-hidden="true">→</b>}

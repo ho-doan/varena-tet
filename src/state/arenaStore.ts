@@ -6,8 +6,10 @@ import {
   loadSamInstantWin, saveSamInstantWin,
 } from './playerStorage';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules';
+import { restoreAccount } from './accounts';
 
 export const initialState: ArenaState = {
+  account: null,
   samInstantWin: true,
   phomFish: false,
   phomProgressive: false,
@@ -23,6 +25,9 @@ const arenaSlice = createSlice({
   name: 'arena',
   initialState,
   reducers: {
+    accountChanged(state, { payload }: PayloadAction<Pick<ArenaState, 'account' | 'profile' | 'history'>>) {
+      Object.assign(state, payload);
+    },
     samInstantWinChanged(state, { payload }: PayloadAction<boolean>) {
       state.samInstantWin = payload;
     },
@@ -69,11 +74,19 @@ const arenaSlice = createSlice({
 });
 
 export const arenaActions = arenaSlice.actions;
+export function accountState(account: string | null) {
+  return {
+    account,
+    profile: account ? loadProfile(account) : DEFAULT_PROFILE,
+    history: account ? loadHistory(account) : [],
+  };
+}
+
 export const arenaStore = configureStore({
   reducer: arenaSlice.reducer,
   preloadedState: typeof window === 'undefined'
     ? initialState
-    : { ...initialState, profile: loadProfile(), history: loadHistory(), tienLenRules: loadTienLenRules(),
+    : { ...initialState, ...accountState(restoreAccount()), tienLenRules: loadTienLenRules(),
         phomFish: loadPhomFish(), phomProgressive: loadPhomProgressive(), samInstantWin: loadSamInstantWin() },
 });
 
@@ -84,7 +97,7 @@ arenaStore.subscribe(() => {
   if (state.phomFish !== previousState.phomFish) savePhomFish(state.phomFish);
   if (state.phomProgressive !== previousState.phomProgressive) savePhomProgressive(state.phomProgressive);
   if (state.tienLenRules !== previousState.tienLenRules) saveTienLenRules(state.tienLenRules);
-  if (state.profile !== previousState.profile) saveProfile(state.profile);
-  if (state.history !== previousState.history) saveHistory(state.history);
+  if (state.account && state.profile !== previousState.profile) saveProfile(state.account, state.profile);
+  if (state.account && state.history !== previousState.history) saveHistory(state.account, state.history);
   previousState = state;
 });

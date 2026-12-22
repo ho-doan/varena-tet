@@ -17,6 +17,7 @@ import { nextPokerDealer } from './src/game/engines/poker.ts';
 import { chooseBotAction, interruptingBot } from './src/game/bots.ts';
 import { normalizeTienLenRules, type TienLenRules } from './src/game/engines/tienlenRules.ts';
 import { tienLenOpeningOrder } from './src/game/engines/tienlen.ts';
+import { isAvatar } from './src/game/components/constants.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,6 +31,7 @@ app.use(express.static(path.join(__dirname, 'dist')));
 interface RoomPlayer {
   id: string;
   name: string;
+  avatar?: number;
   chips: number;
   isBot: boolean;
   ready: boolean;
@@ -71,7 +73,7 @@ interface Room {
 
 const rooms = new Map<string, Room>();
 const lastPong = new WeakMap<WebSocket, number>();
-const socketMeta = new WeakMap<WebSocket, { playerId: string; name?: string; roomCode: string | null; lastReactionTs?: number }>();
+const socketMeta = new WeakMap<WebSocket, { playerId: string; name?: string; avatar?: number; roomCode: string | null; lastReactionTs?: number }>();
 
 function makeId(prefix = 'p') {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
@@ -129,7 +131,7 @@ function lobbySnapshot() {
     if (!meta || client.readyState !== WebSocket.OPEN) continue;
     const member = meta.roomCode ? rooms.get(meta.roomCode)?.players.find(p => p.ws === client) : null;
     if (meta.roomCode ? !member || !online(member) : !meta.name) continue;
-    people.push({ id: meta.playerId, name: member?.name ?? meta.name, code: meta.roomCode });
+    people.push({ id: meta.playerId, name: member?.name ?? meta.name, avatar: meta.avatar, code: meta.roomCode });
   }
   return { type: 'room:list', people, rooms: Array.from(rooms.values())
     .sort((a, b) => b.createdAt - a.createdAt).map(getRoomSummary) };
@@ -149,6 +151,7 @@ function broadcastRoomState(room: Room, only?: WebSocket) {
   const playersInfo = room.players.map((p) => ({
     id: p.id,
     name: p.name,
+    avatar: p.avatar,
     chips: p.chips,
     isBot: p.isBot,
     ready: p.ready,
@@ -385,6 +388,7 @@ wss.on('connection', (ws: WebSocket) => {
       }
       meta.playerId = p.id;
       meta.name = p.name;
+      meta.avatar = p.avatar;
       meta.roomCode = room.code;
       p.ws = ws;
       p.afk = false;
@@ -396,6 +400,7 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.type === 'lobby:hello' && !meta.roomCode) {
       meta.name = safeName(msg.name);
+      meta.avatar = isAvatar(msg.avatar) ? msg.avatar : undefined;
       broadcastRoomList();
       return;
     }
@@ -413,6 +418,7 @@ wss.on('connection', (ws: WebSocket) => {
       const code = makeRoomCode();
       const player: RoomPlayer = {
         id: meta.playerId,
+        avatar: meta.avatar,
         name: safeName(msg.name),
         chips: 2000,
         isBot: false,
@@ -456,6 +462,7 @@ wss.on('connection', (ws: WebSocket) => {
       meta.name = safeName(msg.name);
       room.players.push({
         id: meta.playerId,
+        avatar: meta.avatar,
         name: safeName(msg.name),
         chips: 2000,
         isBot: false,
