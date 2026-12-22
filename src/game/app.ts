@@ -6,7 +6,7 @@ import { chooseBotAction } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, type Player, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient } from './network';
-import { TableSession } from './table/TableSession';
+import { TableSession, type TableFrame, type RoundSummary, type OnlineSession } from './table/TableSession';
 import {
   initFx,
   playSound,
@@ -19,20 +19,19 @@ import {
   toast,
 } from './components/fx.ts';
 import { REACTION_MAP } from './components/constants.ts';
-import type { RoundResultProps } from '../components/RoundResult';
 import { ArenaView, PlayMode } from '../state/arena';
 import { arenaActions, arenaStore } from '../state/arenaStore.ts';
-import type { OnlineProps } from '../components/online/OnlineLobby';
-import type { TableFrame } from './table/TableSession';
 import { computeIsMyTurn } from './table/selectors';
 
-export function mountGame(
-  rootEl: HTMLElement,
-  onOnline: (rooms: OnlineProps | null) => void,
-  onTable: (frame: TableFrame | null) => void,
-  onMutedChange: (muted: boolean) => void,
-  onResult: (result: RoundResultProps | null) => void,
-) {
+interface GameEvents {
+  onOnline(rooms: OnlineSession | null): void;
+  onTable(frame: TableFrame | null): void;
+  onMutedChange(muted: boolean): void;
+  onResult(result: RoundSummary | null): void;
+}
+
+export function mountGame(rootEl: HTMLElement, events: GameEvents) {
+  const { onOnline, onTable, onMutedChange, onResult } = events;
   initFx({ rootEl, fxLayerEl: document.getElementById('fx-layer') });
   const appState = new TableSession();
   const closeModal = () => onResult(null);
@@ -376,6 +375,7 @@ export function mountGame(
   }
 
   function render() {
+    if (listeners.signal.aborted) return;
     const inTable = appState.view === ArenaView.Table;
     const wasTable = document.body.classList.contains('is-table-mode');
     document.documentElement.classList.toggle('is-table-mode', inTable);

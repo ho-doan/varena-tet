@@ -15,9 +15,9 @@ npm run build
 npm run preview
 ```
 
-Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, thanh điều hướng, luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
+Astro dựng sẵn `GameApp` bằng React trong `dist/index.html`. Trình duyệt dùng `hydrateRoot` để gắn tương tác cho sảnh, bàn chơi, phòng online, thanh điều hướng, luật và lịch sử. Hook `useArenaSelector` đọc Redux Toolkit qua `useSyncExternalStore` và dùng cùng trạng thái ban đầu khi dựng HTML và hydrate.
 
-`src/state/arena.ts` định nghĩa màn hình, chế độ chơi, hồ sơ và lịch sử. `TableSession` quản lý dữ liệu ván đang chơi. `RealtimeClient` kết nối máy chủ. Các engine trong `src/game/engines/` dùng chung bộ bài TypeScript với máy chủ.
+`src/state/arena.ts` định nghĩa màn hình, chế độ chơi, hồ sơ và lịch sử. `TableSession` quản lý dữ liệu ván đang chơi. `RealtimeClient` kết nối máy chủ. Các component trong `src/components/table/` dùng `useHandControls` để quản lý chọn bài, đổi bài, lật bài và mức tố. Khi đổi ván hoặc đổi người chơi cùng máy, React khởi tạo lại các thao tác này. Các engine trong `src/game/engines/` dùng chung bộ bài TypeScript với máy chủ.
 
 Hồ sơ và lịch sử dùng các khóa `localStorage` hiện có. Tailwind CSS được build cùng CSS giao diện của bàn chơi.
 

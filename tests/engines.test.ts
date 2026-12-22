@@ -5,6 +5,7 @@
 
 import { SUITS, RANKS, type Card } from '../src/game/cards.ts';
 import { isPlayerAction, isViewer, type GameState, type GameStates } from '../src/game/gameTypes.ts';
+import { getOpponentDisplayCards, mapOpponentSeats } from '../src/game/table/seats.ts';
 import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
@@ -581,4 +582,24 @@ test('Bet controls use the current street for To and the total bet for Lieng', (
   to.players[0].roundBet = 50;
   assert.equal(selectBet(to, to.players[0], 0).callCost, 200);
   assert.equal(selectBet(lieng, lieng.players[0], 0).callCost, 150);
+});
+
+test('Table never renders the local opponent hole card before showdown', () => {
+  const game = createGameState('to', makePlayers(3));
+  const [other] = mapOpponentSeats(game.players, 1);
+  assert.equal(other.player.id, 'p2');
+  const visible = getOpponentDisplayCards(other.player, game, false);
+  assert.deepEqual(visible[0], { hidden: true });
+  assert.deepEqual(visible[1], other.player.hand[1]);
+  assert.deepEqual(getOpponentDisplayCards(other.player, game, true), other.player.hand);
+});
+
+test('Cao displays only flipped cards for local and projected opponents', () => {
+  const game = createGameState('cao', makePlayers(2));
+  const other = game.players[1];
+  assert.ok(applyAction(game, other.id, { type: 'flip_one', cardIndex: 1 }).ok);
+  const snapshot = sanitizeStateForPlayer(game, 'p0');
+  const visible = [{ hidden: true }, other.hand[1], { hidden: true }];
+  assert.deepEqual(getOpponentDisplayCards(other, game, false), visible);
+  assert.deepEqual(getOpponentDisplayCards(snapshot.players[1], snapshot, false), visible);
 });

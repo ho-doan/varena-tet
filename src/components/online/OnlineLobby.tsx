@@ -1,18 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import type { TableSession } from '../../game/table/TableSession';
-import type { RealtimeClient } from '../../game/network';
+import { useState, type SubmitEvent } from 'react';
+import type { OnlineSession } from '../../game/table/TableSession';
 import { isGameId, GAME_LIST } from '../../game/engines/meta';
 import { formatChips } from '../../game/components/utils';
 import { arenaActions, arenaStore } from '../../state/arenaStore';
 import { toast } from '../../game/components/fx';
 import { WaitingRoom } from './WaitingRoom';
 
-export interface OnlineProps {
-  appState: TableSession;
-  realtime: RealtimeClient;
-}
-
-export function OnlineLobby({ appState, realtime }: OnlineProps) {
+export function OnlineLobby({ appState, realtime }: OnlineSession) {
   const [name, setName] = useState(appState.profile.name);
   if (appState.currentRoom) return <WaitingRoom room={appState.currentRoom} realtime={realtime} />;
 
@@ -33,7 +27,7 @@ export function OnlineLobby({ appState, realtime }: OnlineProps) {
     realtime.connect();
   }
 
-  function create(event: FormEvent<HTMLFormElement>) {
+  function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const gameId = data.get('game');
@@ -47,12 +41,12 @@ export function OnlineLobby({ appState, realtime }: OnlineProps) {
     if (code) realtime.joinRoom({ code, name: name.trim() || appState.profile.name });
   }
 
-  function join(event: FormEvent<HTMLFormElement>) {
+  function join(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     joinCode(String(new FormData(event.currentTarget).get('code') ?? '').trim().toUpperCase());
   }
 
-  function saveUrl(event: FormEvent<HTMLFormElement>) {
+  function saveUrl(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const url = String(new FormData(event.currentTarget).get('url') ?? '').trim();
     realtime.saveCustomUrl(url);

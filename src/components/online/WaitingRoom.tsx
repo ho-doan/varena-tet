@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from 'react';
+import { useEffect, useRef, type SubmitEvent } from 'react';
 import { GAME_LIST, GAME_META, isGameId } from '../../game/engines/meta';
 import type { Room, RealtimeClient } from '../../game/network';
 import { formatChips } from '../../game/components/utils';
@@ -21,7 +21,7 @@ export function WaitingRoom({ room: r, realtime }: { room: Room; realtime: Realt
     }
   }
 
-  function chat(event: FormEvent<HTMLFormElement>) {
+  function chat(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = String(new FormData(event.currentTarget).get('message') ?? '').trim();
     if (text) realtime.sendChat(text);

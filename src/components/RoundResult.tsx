@@ -1,16 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { GAME_META } from '../game/engines/meta';
 import { formatChips } from '../game/components/utils';
-import type { TableState } from '../game/gameTypes';
+import type { RoundSummary } from '../game/table/TableSession';
 
-export interface RoundResultProps {
-  game: TableState;
-  online: boolean;
-  onReplay?: () => void;
-  onClose: () => void;
-}
-
-export function RoundResult({ game, online, onReplay, onClose }: RoundResultProps) {
+export function RoundResult({ game, online, onReplay, onClose }: RoundSummary) {
   const review = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const previous = document.activeElement;

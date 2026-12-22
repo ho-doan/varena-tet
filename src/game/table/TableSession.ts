@@ -1,7 +1,18 @@
 import type { GameState, OnlineState, TableState, PlayerAction, Viewer } from '../gameTypes';
-import type { RealtimeClient } from '../network';
 import { arenaStore } from '../../state/arenaStore';
-import { ConnectionStatus, type Room, type RoomSummary } from '../network';
+import { ConnectionStatus, type RealtimeClient, type Room, type RoomSummary } from '../network';
+
+export interface RoundSummary {
+  game: TableState;
+  online: boolean;
+  onReplay?: () => void;
+  onClose: () => void;
+}
+
+export interface OnlineSession {
+  appState: TableSession;
+  realtime: RealtimeClient;
+}
 
 export interface TableFrame {
   ctx: TableContext;
@@ -12,9 +23,7 @@ export interface TableFrame {
   deal: boolean;
 }
 
-interface TableContext {
-  appState: TableSession;
-  realtime: RealtimeClient;
+interface TableContext extends OnlineSession {
   leave(): void;
   replay(): void;
   toggleDealer(): void;
@@ -26,7 +35,7 @@ interface TableContext {
   sendReaction(reactionId: string, targetId?: string | null): void;
 }
 
-// Each mounted game owns its mutable match, card selection and browser timers.
+// React owns temporary UI state. This session owns the mutable match and bot timer.
 export class TableSession {
   get view() { return arenaStore.getState().view; }
   get mode() { return arenaStore.getState().mode; }

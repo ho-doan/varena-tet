@@ -3,9 +3,9 @@ import { mountGame } from '../game/app';
 import { ArenaView } from '../state/arena';
 import { useArenaSelector } from '../state/hooks';
 import { Effects } from './Effects';
-import { RoundResult, type RoundResultProps } from './RoundResult';
-import type { TableFrame } from '../game/table/TableSession';
-import { OnlineLobby, type OnlineProps } from './online/OnlineLobby';
+import { RoundResult } from './RoundResult';
+import type { TableFrame, OnlineSession, RoundSummary } from '../game/table/TableSession';
+import { OnlineLobby } from './online/OnlineLobby';
 import { GameTable } from './table/GameTable';
 import { Header } from './Header';
 import { History } from './History';
@@ -16,16 +16,21 @@ type GameController = ReturnType<typeof mountGame>;
 
 export function GameApp() {
   const view = useArenaSelector(state => state.view);
-  const [result, setResult] = useState<RoundResultProps | null>(null);
+  const [result, setResult] = useState<RoundSummary | null>(null);
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState<TableFrame | null>(null);
-  const [online, setOnline] = useState<OnlineProps | null>(null);
+  const [online, setOnline] = useState<OnlineSession | null>(null);
   const tableRoot = useRef<HTMLDivElement>(null);
   const controller = useRef<GameController | null>(null);
 
   useEffect(() => {
     if (!tableRoot.current) return;
-    const game = mountGame(tableRoot.current, setOnline, setFrame, setMuted, setResult);
+    const game = mountGame(tableRoot.current, {
+      onOnline: setOnline,
+      onTable: setFrame,
+      onMutedChange: setMuted,
+      onResult: setResult,
+    });
     controller.current = game;
     return () => {
       game.dispose();

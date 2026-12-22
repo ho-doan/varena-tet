@@ -1,4 +1,4 @@
 - Keep engine modules independent of browser DOM, Redux, and Astro so Node can import the same rule implementation. Engine transitions mutate match data in place.
-- Redux owns navigation, lobby settings, profile, and match history. `TableSession` owns the mutable match, bot timer, and selection set. Mount and dispose the WebSocket client with the React controller. Change Redux-backed fields with `arenaActions`.
+- Redux owns navigation, lobby settings, profile, and match history. `TableSession` owns the mutable match and bot timer. The React hook useHandControls owns card selection, sorting, flip timers and raise input for each round and viewer. Mount and dispose the WebSocket client with the React controller. Change Redux-backed fields with `arenaActions`.
 - Preserve `songbai52_profile_v1`, `songbai52_history_v1`, and the other browser preference keys. Profile and history persistence lives in the store subscriber, outside reducers.
 - Existing design rules are in `src/styles/game.css`; Tailwind utilities load without Preflight.
