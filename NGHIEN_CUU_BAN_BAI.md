@@ -40,6 +40,12 @@ Hệ số hiện bên tên bộ khi xếp hợp lệ. Ví dụ, thắng chi 2 b�
 
 **Thời gian xếp là 45 giây.** Mọi người cùng xếp dùng chung hạn lượt. Khi chuyền máy, mỗi người có 45 giây. Đổi lá, tự xếp và báo binh sớm không gia hạn lượt cho người còn lại. Những trò khác vẫn có 15 giây. [Đồng hồ](src/game/turns.ts) · [Kiểm thử hết giờ](tests/regressions.test.ts)
 
+### Khi bấm gợi ý nhiều lần
+
+- **Tiến Lên và Sâm.** Mỗi lần bấm chọn một bộ khác trong cùng lượt. [Cách xếp thứ tự](src/game/engines/playHints.ts) ưu tiên nước về ngay, phòng người kế tiếp còn một lá và tính số bộ ít nhất còn lại nếu mình được liên tục mở lượt. Ví dụ khi cần đè 3♦, tay có 4♠ 4♦ 4♥ 5♠ 6♠ 7♠ 8♠ 10♣ thì gợi ý 10♣ trước để giữ sám 4 và sảnh 5–8. Không dùng bài úp của đối thủ.
+- **Tránh trùng.** Sâm không so chất nên mỗi bộ cùng hạng chỉ cần một đại diện. Tiến Lên ưu tiên đổi hạng hoặc loại bộ trước khi đổi chất lá cao nhất. Bộ cùng loại, độ dài và sức mạnh chỉ hiện một lần trong vòng gợi ý. [Các ca kiểm thử](tests/engines.test.ts) đối chiếu kết quả tìm bộ với 8.191 tập con khác rỗng của một tay 13 lá.
+- **Mậu Binh.** [Tự xếp](src/game/engines/binh.ts) xét 286 cách chọn chi 3. Với mỗi cách, 10 lá còn lại chia được thành 126 cặp nhóm năm lá nếu gộp hai thứ tự đổi chỗ. Nhóm mạnh hơn vào chi 1. Trong 36.036 cách chia, loại bài lủng, gộp các cách cùng bộ chính ở cả ba chi và ưu tiên thưởng cùng độ mạnh từng chi. Chỉ đưa thêm một cách nếu có ít nhất một chi mạnh hơn khi so với từng cách đã chọn. Hiện tối đa 8 phương án để người chơi xem trong 45 giây. Không đảm bảo thắng vì kết quả còn phụ thuộc bài đối thủ.
+
 ## Ghi chép ban đầu và các đề xuất còn lại
 
 Các quan sát, liên kết theo số dòng và tên chi “Đầu, Giữa, Cuối” dưới đây thuộc bản đối chiếu `060bfe8`. Ba tên cũ tương ứng với chi 3, chi 2, chi 1 hiện nay. Từ bản `f85971e`, bàn đã có tiến độ chờ Cào và Binh, nút so bài, dữ liệu từng cặp và đồng hạng.

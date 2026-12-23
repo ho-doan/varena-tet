@@ -62,7 +62,10 @@ export function ActionBar({ frame, controls }: {
         <span>{controls.blockedByPig ? 'Cấm về heo' : catching ? 'Bắt Sâm' : 'Đánh'}{!controls.blockedByPig && selected.length > 1 && ` (${selected.length})`}</span>
       </button>
       {gs.lastCombo && <button type="button" className="btn-ghost" id="btn-tl-pass" onClick={() => dispatch({ type: 'pass' })} disabled={!isMyTurn}>Bỏ lượt</button>}
-      <button type="button" className="btn-emerald" id="btn-tl-hint" aria-label="Gợi ý" title="Gợi ý" onClick={controls.hint} disabled={!isMyTurn}><TableIcon name="hint" /></button>
+      <button type="button" className="btn-emerald" id="btn-tl-hint" aria-label="Gợi ý" title="Gợi ý" onClick={controls.hint} disabled={!isMyTurn}>
+        <TableIcon name="hint" />
+        {controls.hintProgress && <span className="text-[12px] tabular-nums">{controls.hintProgress}</span>}
+      </button>
       <button type="button" className="btn-ghost" id="btn-tl-sort" aria-label={sortLabel} title={sortLabel} onClick={controls.sort}><TableIcon name="sort" /></button>
     </>;
   }
@@ -120,9 +123,10 @@ export function ActionBar({ frame, controls }: {
   }
   if (gs.gameId === 'binh') {
     return <>
-      <button type="button" className="btn-emerald" id="btn-binh-auto" onClick={() => dispatch({ type: 'auto' })}>
+      <button type="button" className="btn-emerald" id="btn-binh-auto" onClick={controls.arrange} disabled={viewer.binhHint?.total === 1}>
         <span className="lbl-full">Tự xếp gợi ý</span>
         <span className="lbl-short">Tự xếp</span>
+        {viewer.binhHint && <span>{viewer.binhHint.position}/{viewer.binhHint.total}</span>}
       </button>
       <button type="button" className="btn-gold" id="btn-binh-submit" onClick={() => dispatch({ type: 'submit', cardIds: viewer.hand.map(card => card.id) })}>
         Báo binh xong

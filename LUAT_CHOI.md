@@ -250,6 +250,8 @@ A thường cao nhất. A–2–3–4–5 là sảnh đỉnh 5, 10–J–Q–K�
 
 Trong **45 giây**, xếp 13 lá sao cho **chi 1 ≥ chi 2 ≥ chi 3**. Trên bàn, đọc từ trên xuống hoặc từ trái sang phải theo thứ tự **chi 3 (3 lá), chi 2 (5 lá), chi 1 (5 lá)**. Chi 3 chỉ xét mậu thầu, đôi hoặc sám (xám). Chạm hai lá để đổi chỗ hoặc dùng **Tự xếp**. Báo binh xong thì khóa bài, chờ tất cả cùng báo.
 
+**Tự xếp** xét các cách chia đủ 13 lá, bỏ cách xếp lủng và gộp các phương án chỉ khác chất hoặc lá phụ. Nút hiển thị vị trí trong danh sách tối đa 8 phương án. Xem hết rồi bấm tiếp sẽ quay lại phương án đầu. Con số này chỉ mình bạn thấy.
+
 **So từng cặp** theo thứ tự sau.
 
 1. Xét bộ đặc biệt trước cả binh lủng. Lấy điều kiện đầu tiên thỏa trong bảng. Một bên có bộ đặc biệt thì ăn đúng số chi tương ứng. Nếu cả hai cùng có thì lấy chênh lệch thưởng, bằng thưởng thì hòa.
@@ -276,7 +278,7 @@ Mức thưởng thay cho 1 chi thường và chỉ tính cho bên thắng chi đ
 
 - [ ] Có thêm ba thùng, ba sảnh hoặc thưởng sập cả làng? Hiện tiền sập tính riêng từng cặp.
 - [ ] Giữ cách lấy chênh lệch khi gặp hai bộ đặc biệt hay phân bậc riêng? Đồng màu gặp 5 đôi 1 sám hiện hòa.
-- [ ] Tự xếp hiện thử một số phương án. Có cần bảo đảm luôn tìm được cách hợp lệ và cảnh báo trước khi nộp bài lủng?
+- [ ] Có cần thêm bước xác nhận khi người chơi chủ động báo một bài lủng?
 
 ## Cách tố và chia pot dùng chung cho Liêng và Xì Tố
 

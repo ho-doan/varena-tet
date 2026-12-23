@@ -37,6 +37,11 @@ Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhậ
 - Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Vào bàn, chạm avatar của mình để mở **Chat nhanh**. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** cạnh **Kết quả** để xem lại 25 tin gần nhất.
 - Mỗi người vào bàn với 0 lộc. Điểm được cộng hoặc trừ sau mỗi ván và có thể âm. Khi rời phòng rồi vào lại, bạn bắt đầu từ 0.
 
+## Gợi ý bài
+
+- Trong Tiến Lên và Sâm, chạm bóng đèn nhiều lần để xem các nước đánh khác nhau. Đổi cách sắp bài theo số hoặc chất vẫn giữ lựa chọn. Bấm **Đánh** khi đã chọn xong.
+- Trong Mậu Binh, bấm **Tự xếp** để xem lần lượt tối đa 8 cách xếp hợp lệ. Ví dụ **2/5** là cách thứ hai trong năm cách. Xem hết sẽ quay lại cách đầu. Bạn vẫn có thể đổi hai lá trước khi báo binh.
+
 ## Xem bài và so điểm
 
 - Tiến Lên và Sâm Lốc giữ bộ vừa đánh ở phía trước, bộ trước tối hơn và lộ góc hạng, chất. Khi bắt đầu vòng mới, bàn dọn cả hai bộ.

@@ -52,6 +52,7 @@ export interface Seat extends Player {
   chiEval?: ReturnType<typeof validateBinhArrangement> | null;
   delta: number;
   submitted?: boolean;
+  binhHint?: { position: number; total: number };
   done?: boolean;
   isDealer?: boolean;
   bet?: number;

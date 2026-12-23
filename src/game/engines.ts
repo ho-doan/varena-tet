@@ -224,6 +224,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       melds: (showAll || state.gameId === 'tala') && p.melds ? p.melds.map(meld => meld.slice()) : [],
       deadwood: p.deadwood ?? 0,
       submitted: p.submitted ?? false,
+      ...(isSelf && p.binhHint && { binhHint: { ...p.binhHint } }),
       chiEval: showAll ? p.chiEval : (isSelf && p.hand.length === 13 && state.gameId === 'binh' ? validateBinhArrangement(p.hand) : null),
       revealed: p.revealed ? p.revealed.slice() : null,
       done: p.done ?? false,

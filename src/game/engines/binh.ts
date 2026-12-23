@@ -8,14 +8,12 @@ import {
   createDeck,
   shuffleDeck,
   sortCardsStandard,
-  suitValue,
 } from '../cards.ts';
 import type { PokerEval } from './shared.ts';
 import { GAME_META } from './meta.ts';
 import {
   findPlayerIndex,
   cardCountsByRank,
-  groupByRank,
   evaluatePokerHand,
   comparePokerEval,
 } from './shared.ts';
@@ -64,41 +62,70 @@ export function checkBinhSpecial(cards: Card[]) {
   return null;
 }
 
-export function autoArrangeBinh(hand: Card[]) {
-  let best = hand.slice();
-  let bestScore = -Infinity;
-
-  const evalArr = (arr: Card[]) => {
-    const v = validateBinhArrangement(arr);
-    if (v.isFoul) return -1e9;
-    return v.bot.cat * 100 + v.mid.cat * 140 + v.top.cat * 220 + v.bot.score / 1e10 + v.mid.score / 1e10 + v.top.score / 1e10;
-  };
-
-  const desc = hand.slice().sort((a, b) => b.r - a.r || suitValue(b.s) - suitValue(a.s));
-  const candidates = [desc];
-
-  for (let i = 0; i < 80; i++) {
-    const arr = shuffleDeck(hand);
-    candidates.push(arr);
-    const byRank = Array.from(groupByRank(arr).values()).sort((a, b) => b.length - a.length || b[0].r - a[0].r);
-    const flat = byRank.flat();
-    if (flat.length === 13) {
-      const back = flat.slice(0, 5);
-      const mid = flat.slice(5, 10);
-      const top = flat.slice(10, 13);
-      candidates.push([...top, ...mid, ...back]);
-    }
-  }
-
-  for (const c of candidates) {
-    const s = evalArr(c);
-    if (s > bestScore) {
-      bestScore = s;
-      best = c;
-    }
-  }
-  return best;
+// Suits and spare kickers don't make a different suggestion. Keep both ranks
+// of two pair and full houses, and the high card of straights and flushes.
+function rowSignature(ev: PokerEval) {
+  return (ev.cat * 15 + ev.kickers[0]) * 15 + (ev.cat === 2 || ev.cat === 6 ? ev.kickers[1] : 0);
 }
+
+// Evaluate each of the 286 triples and 1,287 five-card hands once. A bit
+// identifies a card in the sorted deal, so the same split is stable after swaps.
+export function binhArrangements(hand: Card[]) {
+  if (hand.length !== 13) return [];
+  const cards = sortCardsStandard(hand);
+  const all = (1 << cards.length) - 1;
+  const triples: number[] = [];
+  const hands: PokerEval[] = [];
+  const take = (mask: number) => cards.filter((_, i) => mask & (1 << i));
+  for (let mask = 1; mask <= all; mask++) {
+    const group = take(mask);
+    if (group.length !== 3 && group.length !== 5) continue;
+    if (group.length === 3) triples.push(mask);
+    hands[mask] = evaluatePokerHand(group);
+  }
+
+  type Choice = { top: number; mid: number; bot: number; score: number };
+  const choices = new Map<number, Choice>();
+  const signatures = hands.map(rowSignature);
+  const base = 9 * 15 * 15; // Nine categories, up to two ranks per row.
+  const kickers = hands.map(ev => ev.kickers.reduceRight((value, rank) => rank + value / 15, 0));
+  for (const top of triples) {
+    const rest = all ^ top;
+    // The stronger half must go in chi 1. Inspect each unordered pair once.
+    for (let half = (rest - 1) & rest; half > (rest ^ half); half = (half - 1) & rest) {
+      const other = rest ^ half;
+      if (!hands[half] || !hands[other]) continue;
+      const mid = hands[half].score <= hands[other].score ? half : other;
+      const bot = rest ^ mid;
+      const a = hands[top], b = hands[mid], c = hands[bot];
+      if (a.score > b.score) continue;
+      const key = (signatures[top] * base + signatures[mid]) * base + signatures[bot];
+      const bonus = binhWinUnits('top', a) + binhWinUnits('mid', b) + binhWinUnits('bot', c);
+      // Reward extra units, then balance the rows, with an emphasis on the
+      // harder-to-build short row. Use the full comparison to break ties.
+      const score = bonus * 300 + a.cat * 220 + b.cat * 140 + c.cat * 100
+        + kickers[top] + kickers[mid] + kickers[bot];
+      if (score > (choices.get(key)?.score ?? -Infinity)) choices.set(key, { top, mid, bot, score });
+    }
+  }
+  const shortlist: Choice[] = [];
+  for (const candidate of [...choices.values()].sort((a, b) => b.score - a.score)) {
+    // Don't propose weakening a row without improving at least one other row.
+    if (shortlist.some(better => BINH_ROWS.every(({ key }) =>
+      hands[better[key]].score >= hands[candidate[key]].score))) continue;
+    shortlist.push(candidate);
+    if (shortlist.length === 8) break;
+  }
+  return shortlist.map(({ top, mid, bot }) => [...take(top), ...take(mid), ...take(bot)]);
+}
+
+export function autoArrangeBinh(hand: Card[]) {
+  return binhArrangements(hand)[0] ?? hand.slice();
+}
+
+// A seat belongs to a single deal. Keep its shortlist out of saved games
+// and public snapshots. Recomputing after a restore yields the same order.
+const arrangementCache = new WeakMap<GameStates['binh']['players'][number], Card[][]>();
 
 export function createBinhState(players: Player[], options: GameOptions): GameStates['binh'] {
   const deck = shuffleDeck(createDeck());
@@ -140,13 +167,24 @@ export function applyBinhAction(state: GameStates['binh'], playerId: string, act
   if (player.submitted) return { ok: false, error: 'Bạn đã báo binh xong.' };
 
   if (action.type === 'auto') {
-    player.hand = autoArrangeBinh(player.hand);
+    const options = arrangementCache.get(player) ?? binhArrangements(player.hand);
+    if (!options.length) return { ok: false, error: 'Không có cách xếp hợp lệ.' };
+    arrangementCache.set(player, options);
+    let index = (player.binhHint?.position ?? 0) % options.length;
+    if (!player.binhHint && options.length > 1) {
+      const current = validateBinhArrangement(player.hand);
+      const best = validateBinhArrangement(options[0]);
+      if (!current.isFoul && BINH_ROWS.every(({ key }) => current[key].score === best[key].score)) index = 1;
+    }
+    player.hand = options[index].slice();
+    player.binhHint = { position: index + 1, total: options.length };
     return { ok: true, sound: 'play' };
   }
 
   if (action.type === 'swap') {
     const { i, j } = action;
     if (i < 0 || i >= 13 || j < 0 || j >= 13 || i === j) return { ok: false, error: 'Vị trí đổi bài không hợp lệ.' };
+    player.binhHint = undefined;
     const tmp = player.hand[i];
     player.hand[i] = player.hand[j];
     player.hand[j] = tmp;
@@ -165,6 +203,7 @@ export function applyBinhAction(state: GameStates['binh'], playerId: string, act
       }
       player.hand = reordered;
     }
+    player.binhHint = undefined;
     player.submitted = true;
     player.chiEval = validateBinhArrangement(player.hand);
     player.statusText = player.special

@@ -10,7 +10,8 @@ import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
 import { countKhap, normalizeTienLenRules, type TienLenRules } from '../src/game/engines/tienlenRules.ts';
-import { tienLenOpeningOrder } from '../src/game/engines/tienlen.ts';
+import { tienLenHints, tienLenOpeningOrder } from '../src/game/engines/tienlen.ts';
+import { binhArrangements } from '../src/game/engines/binh.ts';
 import assert from 'node:assert/strict';
 
 import {
@@ -36,7 +37,7 @@ import {
 import { chooseBotAction } from '../src/game/bots.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import { cateInstantWin } from '../src/game/engines/cate.ts';
-import { canBeatSam, classifySam, samInstantHand, samPlays, suggestSam } from '../src/game/engines/sam.ts';
+import { canBeatSam, classifySam, samInstantHand, samHints, samPlays, suggestSam } from '../src/game/engines/sam.ts';
 
 /** Helper to create card objects concisely: c('AS'), c('10H'), c('2D') */
 function c(code: string): Card {
@@ -359,6 +360,48 @@ test('Tiến Lên: findValidTienLenPlays respects mustIncludeCardId', () => {
   for (const p of plays) {
     assert.ok(p.cards.some((x) => x.id === '3S'), `Combo ${p.label} must include 3S`);
   }
+});
+
+test('Tiến Lên: complete combinations agree with all subsets, including alternate suits and forced leads', () => {
+  const hand = cards('3S', '3C', '3D', '3H', '4C', '4H', '5S', '5C', '5H', '6C', '6D', '7H', '2D');
+  const key = (cards: Card[]) => cards.map(c => c.id).join(',');
+  const expected = new Set<string>();
+  for (let mask = 1; mask < 1 << hand.length; mask++) {
+    const combo = classifyTienLenCombo(hand.filter((_, i) => mask & (1 << i)));
+    if (combo) expected.add(key(combo.cards));
+  }
+  const actual = findValidTienLenPlays(hand, null);
+  assert.equal(actual.length, expected.size);
+  assert.deepEqual(new Set(actual.map(p => key(p.cards))), expected);
+  const forced = findValidTienLenPlays(hand, null, '3S');
+  assert.deepEqual(forced, actual.filter(p => p.cards.some(c => c.id === '3S')));
+  const previous = classifyTienLenCombo(cards('3S', '3C', '4S', '4D', '5S', '5D'));
+  const replies = findValidTienLenPlays(cards('3D', '3H', '4C', '4H', '5C', '5H'), previous);
+  assert.equal(replies[0]?.type, '3pairs');
+});
+
+test('Hints favor a clean finish, protect the remaining groups and cycle distinct strengths', () => {
+  const g = tienLenDeal(['4S 4D 4H 5S 6S 7S 8S 10C', '3C 9D']);
+  g.lastCombo = classifyTienLenCombo(cards('3D'));
+  const hints = tienLenHints(g, g.players[0]);
+  assert.equal(hints[0].cards[0].id, '10C'); // Leave a triple and a straight.
+  assert.equal(new Set(hints.map(p => p.highVal)).size, hints.length);
+  assert.ok(hints.every(p => canBeatTienLen(p, g.lastCombo)));
+  assert.ok(hints.findIndex(p => p.cards[0].id === '4D') > hints.findIndex(p => p.cards[0].id === '8S'));
+  const lead = tienLenDeal(['3S 3D 4D 5D 6D 2C', '7H 9C'], { forbidLastPig: true });
+  lead.mustIncludeCardId = '3S';
+  const options = tienLenHints(lead, lead.players[0]);
+  assert.ok(options.length > 1);
+  assert.ok(options.every(play => applyAction(structuredClone(lead), 'p0',
+    { type: 'play', cardIds: play.cards.map(c => c.id) }).ok));
+  const sam = samTable('AS 2S 3H 4C 5D', '6S 7D');
+  startSam(sam);
+  const choices = samHints(sam, sam.players[0]);
+  assert.equal(choices[0].length, 5);
+  assert.equal(new Set(choices.map(p => p.label)).size, choices.length);
+  const unsafe = samTable('3H 3D 2C', '7D 8D');
+  startSam(unsafe);
+  assert.ok(!samHints(unsafe, unsafe.players[0]).some(p => p.type === 'pair'));
 });
 
 test('Tiến Lên: thối 2 & thối tứ quý penalty applied zero-sum on gameover', () => {
@@ -837,6 +880,39 @@ test('Mậu Binh: only the winning row earns its multiplier, then add the sweep 
     assert.equal(gs.players[0].delta, units * 100);
     assertZeroSum(gs, 'Mậu Binh chi bonuses');
   }
+});
+
+test('Mậu Binh: deterministic shortlist, full bonus rows, no repeats or disclosure before submit', () => {
+  const gs = createGameState('binh', makePlayers(2));
+  const player = gs.players[0];
+  const deal = cards('6C','6D','6H','8C','8D','8H','4C','4D','JS','JC','JD','JH','AD');
+  player.hand = deal.slice().reverse();
+  player.special = null;
+  const choices = binhArrangements(deal);
+  assert.deepEqual(binhArrangements(player.hand), choices);
+  assert.ok(choices.length >= 2);
+  const best = validateBinhArrangement(choices[0]);
+  assert.deepEqual([best.top.cat, best.mid.cat, best.bot.cat], [3, 6, 7]);
+  const seen = new Set<string>();
+  startTurn(gs, 0);
+  for (let i = 0; i <= choices.length; i++) {
+    assert.ok(playTurn(gs, 'p0', { type: 'auto' }, 1000 * i).ok);
+    assert.equal(gs.turnEndsAt, 45000);
+    const { top, mid, bot, isFoul } = validateBinhArrangement(player.hand);
+    assert.ok(!isFoul);
+    assert.deepEqual(new Set(player.hand.map(c => c.id)), new Set(deal.map(c => c.id)));
+    const signature = [top, mid, bot].map(e => e.score).join('/');
+    if (i < choices.length) assert.ok(!seen.has(signature));
+    else assert.equal(signature, [...seen][0]);
+    seen.add(signature);
+    assert.deepEqual(sanitizeStateForPlayer(gs, 'p0').players[0].binhHint, player.binhHint);
+    assert.equal(sanitizeStateForPlayer(gs, 'p1').players[0].binhHint, undefined);
+    assert.deepEqual(player.hand, choices[i % choices.length]);
+  }
+  assert.ok(applyAction(gs, 'p0', { type: 'swap', i: 0, j: 1 }).ok);
+  assert.equal(player.binhHint, undefined);
+  assert.ok(applyAction(gs, 'p0', { type: 'auto' }).ok);
+  assert.deepEqual(player.hand, choices[1]);
 });
 
 test('Mậu Binh: autoArrangeBinh avoids foul across 30 random hands', () => {

@@ -1,5 +1,6 @@
 import { createDeck, shuffleDeck, sortCardsTienLen, tlRankValue, formatCardText, RANK_LABEL, SUIT_COLOR, type Card } from '../cards.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo, Viewer } from '../gameTypes.ts';
+import { rankPlayHints } from './playHints.ts';
 import { GAME_META } from './meta.ts';
 import { cardCountsByRank, groupByRank, nextIndex, removeCardsByIds } from './shared.ts';
 
@@ -101,6 +102,10 @@ export function createSamState(players: Player[], options: GameOptions): SamStat
 }
 
 export function suggestSam(state: TableState, player: Viewer) {
+  return samHints(state, player)[0];
+}
+
+export function samHints(state: TableState, player: Viewer) {
   const plays = samPlays(player.hand, state.lastCombo ?? null);
   const next = state.players[(player.seat + 1) % state.players.length];
   const guard = next.hand.length === 1 && !next.passed;
@@ -108,8 +113,7 @@ export function suggestSam(state: TableState, player: Viewer) {
   const safe = plays.filter(play => play.length === player.hand.length ||
     player.hand.some(c => c.r !== 2 && !play.cards.includes(c)));
   const choices = safe.length ? safe : plays;
-  if (guard && choices[0]?.type === 'single') return choices.at(-1);
-  return choices[0];
+  return rankPlayHints(player.hand, choices, state.lastCombo ? samPlays(player.hand, null) : plays, guard);
 }
 
 function transfer(state: SamState, from: number, to: number, units: number, reason: string) {

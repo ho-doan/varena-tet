@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { playSound, toast } from '../../game/components/fx';
-import { findValidTienLenPlays } from '../../game/engines';
+import { tienLenHints } from '../../game/engines/tienlen';
 import { blocksLastPig } from '../../game/engines/tienlenRules';
-import { suggestSam } from '../../game/engines/sam';
+import { samHints } from '../../game/engines/sam';
 import { canQueueCards } from '../../game/turns';
 import type { TableFrame } from '../../game/table/TableSession';
 
@@ -12,6 +12,7 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
   const [selection, setSelection] = useState<string[]>([]);
   const [pending, setPending] = useState<{ ids: string[]; deadline?: number } | null>(null);
   const queueable = canQueueCards(game, viewer);
+  const [hints, setHints] = useState<{ deadline?: number; options: string[][] } | null>(null);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [bySuit, setBySuit] = useState(false);
   const [raiseAmount, setRaiseAmount] = useState(game.betAmount);
@@ -84,12 +85,25 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
     setSwapIndex(swapIndex === null ? index : null);
   }
 
+  // A turn's deadline is stable across sorting and room refreshes.
+  const options = hints && hints.deadline === game.turnEndsAt ? hints.options : null;
+  const selectedOption = (ids: string[]) => ids.length === selected.length && ids.every(id => selected.includes(id));
+  const hintIndex = options?.findIndex(selectedOption) ?? -1;
+  const hintProgress = options && hintIndex >= 0 ? `${hintIndex + 1}/${options.length}` : '';
+
   function hint() {
-    const play = game.gameId === 'sam' ? suggestSam(game, viewer)
-      : findValidTienLenPlays(viewer.hand, game.lastCombo ?? null, game.mustIncludeCardId, game.tienLenRules)[0];
-    if (!play) return toast('Không có bài chặn.', true);
-    setSelection(play.cards.map(card => card.id));
+    const choices = options ?? (game.gameId === 'sam' ? samHints(game, viewer) : tienLenHints(game, viewer))
+      .map(play => play.cards.map(c => c.id));
+    if (!options) setHints({ deadline: game.turnEndsAt, options: choices });
+    if (!choices.length) return toast('Không có bài chặn.', true);
+    const index = choices.findIndex(selectedOption);
+    setSelection(choices[(index + 1) % choices.length]);
     playSound('select', true);
+  }
+
+  function arrange() {
+    setSwapIndex(null);
+    ctx.dispatchPlayerAction({ type: 'auto' });
   }
 
   function sort() {
@@ -97,6 +111,6 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
     setBySuit(value => !value);
   }
 
-  return { selected, select, queueable, blockedByPig: blocked(selected), disconnected, cancelQueue: () => updateSelection([]), hint, bySuit, sort, swapIndex, swap, raiseAmount, setRaiseAmount,
+  return { selected, select, queueable, blockedByPig: blocked(selected), disconnected, cancelQueue: () => updateSelection([]), hint, hintProgress, bySuit, sort, arrange, swapIndex, swap, raiseAmount, setRaiseAmount,
     flipping, flip, revealing, revealAll };
 }

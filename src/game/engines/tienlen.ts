@@ -2,7 +2,7 @@
  * Tiến Lên Miền Nam game engine.
  */
 
-import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo } from '../gameTypes.ts';
+import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo, Viewer } from '../gameTypes.ts';
 import { blocksLastPig, countKhap, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
 import type { Card, Rank } from '../cards.ts';
 import {
@@ -14,8 +14,9 @@ import {
   RANK_LABEL,
   formatCardText,
 } from '../cards.ts';
+import { rankPlayHints } from './playHints.ts';
 import { GAME_META } from './meta.ts';
-import { findPlayerIndex, nextIndex, removeCardsByIds } from './shared.ts';
+import { findPlayerIndex, groupByRank, nextIndex, removeCardsByIds } from './shared.ts';
 
 export function classifyTienLenCombo(cards: Card[]): TienLenCombo | null {
   if (!cards || cards.length === 0) return null;
@@ -187,87 +188,64 @@ function calcTienLenThoiPenalty(hand: Card[], rules: TienLenRules) {
 }
 
 export function findValidTienLenPlays(hand: Card[], lastCombo: TienLenCombo | null, mustIncludeCardId: string | null = null, rules?: TienLenRules) {
-  const sorted = sortCardsTienLen(hand);
   const results: TienLenCombo[] = [];
-  const seen = new Set<string>();
-
-  const addCombo = (cards: Card[]) => {
+  function add(cards: Card[]) {
+    if (mustIncludeCardId && !cards.some(c => c.id === mustIncludeCardId)) return;
     const combo = classifyTienLenCombo(cards);
-    if (!combo) return;
-    if (mustIncludeCardId && !combo.cards.some((c) => c.id === mustIncludeCardId)) return;
-    if (!canBeatTienLen(combo, lastCombo) || blocksLastPig(hand, cards, rules)) return;
-    const key = combo.cards.map((c) => c.id).join(',');
-    if (seen.has(key)) return;
-    seen.add(key);
-    results.push(combo);
-  };
-
-  for (const c of sorted) addCombo([c]);
-
-  const byRank = new Map<number, Card[]>();
-  for (const c of sorted) {
-    const rv = tlRankValue(c.r);
-    if (!byRank.has(rv)) byRank.set(rv, []);
-    byRank.get(rv)!.push(c);
+    if (combo && canBeatTienLen(combo, lastCombo) && !blocksLastPig(hand, cards, rules)) results.push(combo);
   }
 
-  for (const grp of byRank.values()) {
-    if (grp.length >= 2) {
-      addCombo([grp[0], grp[1]]);
-      if (grp.length >= 3) addCombo([grp[0], grp[grp.length - 1]]);
-    }
-    if (grp.length >= 3) {
-      addCombo([grp[0], grp[1], grp[2]]);
-      if (grp.length === 4) addCombo([grp[0], grp[1], grp[3]]);
-    }
-    if (grp.length === 4) addCombo(grp.slice(0, 4));
-  }
-
-  const rankVals = Array.from(byRank.keys()).filter((v) => v < 12).sort((a, b) => a - b);
-  for (let i = 0; i < rankVals.length; i++) {
-    let run = [rankVals[i]];
-    for (let j = i + 1; j < rankVals.length; j++) {
-      if (rankVals[j] === run[run.length - 1] + 1) {
-        run.push(rankVals[j]);
-        if (run.length >= 3) {
-          const base = run.map((rv) => byRank.get(rv)![0]);
-          addCombo(base);
-          const lastGrp = byRank.get(run[run.length - 1])!;
-          if (lastGrp.length > 1) {
-            const alt = base.slice(0, -1).concat(lastGrp[lastGrp.length - 1]);
-            addCombo(alt);
-          }
-          if (mustIncludeCardId) {
-            const forced = run.map((rv) => {
-              const g = byRank.get(rv)!;
-              return g.find((c) => c.id === mustIncludeCardId) || g[0];
-            });
-            addCombo(forced);
-          }
-        }
-      } else {
-        break;
-      }
+  // Enumerate each same-rank subset once, including all six pairs in a quad.
+  const singles: Card[][][] = [];
+  const pairs: Card[][][] = [];
+  for (const group of groupByRank(sortCardsTienLen(hand)).values()) {
+    const rank = tlRankValue(group[0].r);
+    singles[rank] = [];
+    pairs[rank] = [];
+    for (let mask = 1; mask < 1 << group.length; mask++) {
+      const set = group.filter((_, i) => mask & (1 << i));
+      add(set);
+      if (set.length === 1) singles[rank].push(set);
+      if (set.length === 2) pairs[rank].push(set);
     }
   }
 
-  const pairRanks = rankVals.filter((rv) => byRank.get(rv)!.length >= 2);
-  for (let i = 0; i < pairRanks.length; i++) {
-    let run = [pairRanks[i]];
-    for (let j = i + 1; j < pairRanks.length; j++) {
-      if (pairRanks[j] === run[run.length - 1] + 1) {
-        run.push(pairRanks[j]);
-        if (run.length === 3 || run.length === 4) {
-          const cards = run.flatMap((rv) => byRank.get(rv)!.slice(0, 2));
-          addCombo(cards);
-        }
-      } else {
-        break;
-      }
+  // A different suit can win the trick, satisfy the forced opener or leave
+  // a stronger follow-up. Extend all choices, stopping before rank 2.
+  function extend(groups: Card[][][], rank: number, prefix: Card[], limit: number) {
+    if (rank >= 12) return;
+    for (const part of groups[rank] ?? []) {
+      const run = prefix.concat(part);
+      if (run.length >= 3 * part.length) add(run);
+      if (run.length < limit) extend(groups, rank + 1, run, limit);
     }
   }
-
+  for (let rank = 0; rank <= 9; rank++) {
+    if (!lastCombo || lastCombo.type === 'straight') extend(singles, rank, [], lastCombo?.length ?? 12);
+    if (!lastCombo || lastCombo.type === '3pairs' || lastCombo.type === '4pairs' ||
+        lastCombo.type === 'four' || lastCombo.cards[0].r === 2) extend(pairs, rank, [], 8);
+  }
   return results.sort((a, b) => a.length - b.length || a.highVal - b.highVal);
+}
+
+export function tienLenHints(state: TableState, player: Viewer) {
+  const plays = findValidTienLenPlays(player.hand, state.lastCombo ?? null, state.mustIncludeCardId, state.tienLenRules);
+  const next = nextIndex(state.players.length, player.seat, i => !state.players[i].passed && !state.players[i].finishedRank);
+  const guard = next !== player.seat && state.players[next].hand.length === 1;
+  if (plays.length <= 1) return plays;
+  const leads = state.lastCombo || state.mustIncludeCardId || state.tienLenRules?.forbidLastPig
+    ? findValidTienLenPlays(player.hand, null) : plays;
+  const ranked = rankPlayHints(player.hand, plays, leads, guard);
+  // Show different rank patterns before cycling through stronger suits.
+  const seen = new Set<string>();
+  const first: TienLenCombo[] = [];
+  const variants: TienLenCombo[] = [];
+  for (const play of ranked) {
+    const ranks = play.cards.map(c => c.r).join(',');
+    (seen.has(ranks) ? variants : first).push(play);
+    seen.add(ranks);
+  }
+  return first.concat(variants);
 }
 
 // The next higher seat is on the right of the bottom player. Clockwise goes left.

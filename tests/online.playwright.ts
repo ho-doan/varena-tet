@@ -683,11 +683,53 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     }
     await last.tap();
     assert.equal(await last.getAttribute('data-card-id'), cardId);
+    const auto = page.locator('#btn-binh-auto');
+    await first.tap();
+    await auto.tap();
+    assert.equal(await page.locator('[data-binh-idx].is-selected').count(), 0);
+    const order = () => page.locator('[data-binh-idx]').evaluateAll(cards => cards.map(c => c.getAttribute('data-card-id')));
+    const arranged = await order();
+    assert.match(await auto.innerText(), /\d+\/\d+/);
+    if (await auto.isEnabled()) {
+      await auto.tap();
+      assert.notDeepEqual(await order(), arranged);
+    }
     assert.ok(parseInt(await clock.innerText()) <= 29);
     await page.clock.fastForward(30000);
     await page.locator('#btn-unlock-veil').waitFor();
     assert.ok(parseInt(await clock.innerText()) > 40);
   });
+  for (const id of ['tienlen', 'sam'] as const) {
+    await t.test(`${id} cycles distinct suggestions and keeps the selection across sorting`, async t => {
+      const page = await browser.newPage({ viewport: { width: 812, height: 375 }, hasTouch: true, reducedMotion: 'reduce' });
+      t.after(() => page.close());
+      await page.addInitScript(() => {
+        localStorage.setItem('songbai52_tienlen_v1', JSON.stringify({ allowInstantWin: false, threeSpades: true }));
+      });
+      await enterLobby(page, url);
+      await localRoom(page, id);
+      if (id === 'sam') await page.getByRole('checkbox', { name: 'Sâm Lốc · Tới trắng' }).uncheck();
+      await closeSettings(page);
+      await page.locator('#start-pair').tap();
+      await page.locator('#btn-unlock-veil').tap();
+      if (id === 'sam') await page.locator('#btn-sam-declare').tap();
+      const hint = page.locator('#btn-tl-hint');
+      const picked = () => page.locator('.player-hand .is-selected').evaluateAll(cards =>
+        cards.map(c => c.getAttribute('data-card-id')).sort().join(','));
+      const seen = new Set<string>();
+      for (let i = 1; i <= 3; i++) {
+        await hint.tap();
+        const ids = await picked();
+        assert.ok(ids && !seen.has(ids));
+        seen.add(ids);
+        assert.ok((await hint.innerText()).includes(i + '/'));
+        await page.locator('#btn-tl-sort').tap();
+        assert.equal(await picked(), ids);
+      }
+      await page.locator('#btn-tl-play').tap();
+      await page.locator('#btn-unlock-veil').waitFor();
+    });
+  }
   await t.test('Poker seats eight opponents and fits the board and controls on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
