@@ -3,6 +3,8 @@ import test from 'node:test';
 import { createDeck } from '../src/game/cards.ts';
 import { bestHoldem, nextPokerDealer, pokerOptions } from '../src/game/engines/poker.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
+import { tablePrompt } from '../src/game/table/selectors.ts';
+import { roundAwards } from '../src/game/showdown.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import {
   GAME_LIST, applyAction, canCoverPhomEaten, createGameState, findBestPhomPartition,
@@ -322,6 +324,45 @@ test('Xì Dách: drawing and standing do not reveal private hand scores through 
   assert.doesNotMatch(sanitizeStateForPlayer(game, '1').players[0].statusText!, /Xì Bàng/);
 });
 
+test('Cào and Binh show outstanding players only when waiting, and never expose pending comparisons', () => {
+  for (const id of ['cao', 'binh'] as const) {
+    const game = createGameState(id, players(4));
+    const finish = () => ({ type: id === 'cao' ? 'reveal_all' as const : 'submit' as const });
+    const verb = id === 'cao' ? 'lật' : 'xếp';
+    assert.equal(tablePrompt(game), `0/4 đã ${verb}`);
+    for (const p of game.players.slice(0, 3)) assert.ok(applyAction(game, p.id, finish()).ok);
+    const view = sanitizeStateForPlayer(game, '0');
+    assert.equal(tablePrompt(view, view.players[0]), `3/4 đã ${verb} · Chờ Player 3`);
+    assert.equal(tablePrompt(view), tablePrompt(view, view.players[0]));
+    assert.doesNotMatch(tablePrompt(view, view.players[3]), /Chờ/);
+    assert.equal(view.binhPairs, undefined);
+    assert.deepEqual(view.chiComparisons, []);
+    assert.ok(applyAction(game, '3', finish()).ok);
+    assert.equal(tablePrompt(game), game.log);
+    const final = sanitizeStateForPlayer(game, 'watcher');
+    if (id === 'binh') {
+      assert.equal(final.binhPairs?.length, 6);
+      for (const row of final.results!) {
+        const units: number = final.binhPairs!.reduce((sum, p) => sum +
+          (p.first === row.playerId ? p.units : p.second === row.playerId ? -p.units : 0), 0);
+        assert.equal(row.units, units);
+        assert.equal(units * final.betAmount, row.delta);
+      }
+    }
+  }
+});
+
+test('Mậu Binh gives equal leaders the same rank without changing payouts', () => {
+  const game = createGameState('binh', players(3), { betAmount: 100 });
+  for (const p of game.players) {
+    p.special = p.seat < 2 ? { name: 'Đồng màu 13 lá', bonus: 6 } : null;
+    assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
+  }
+  assert.deepEqual(game.results?.map(r => [r.rank, r.delta]), [[1, 600], [1, 600], [3, -1200]]);
+  assert.deepEqual(roundAwards(game).map(a => a.winner), [true, true, false]);
+  assert.match(game.log, /đồng dẫn đầu/);
+});
+
 test('Mậu Binh: two fouls cannot win chips from each other by comparing invalid rows', () => {
   const game = createGameState('binh', players(2));
   const deals = [
@@ -335,6 +376,9 @@ test('Mậu Binh: two fouls cannot win chips from each other by comparing invali
     assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
   }
   assert.deepEqual(game.players.map(p => p.delta), [0, 0]);
+  assert.equal(game.binhPairs?.[0].units, 0);
+  assert.equal(game.binhPairs?.[0].rows, undefined);
+  assert.ok(roundAwards(game).every(a => !a.winner));
 });
 
 test('Every supported table finishes with unique cards and balanced, consistent payouts', t => {

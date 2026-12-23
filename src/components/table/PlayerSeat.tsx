@@ -71,6 +71,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
   const count = player.handCount ?? player.hand.length;
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
   const stamp = getSeatStamp(player);
+  const ready = (game.gameId === 'binh' && player.submitted) || (game.gameId === 'cao' && player.done);
   const poker = game.gameId === 'poker';
   const tablePosition = poker ? seatPoint(offset, game.players.length) : undefined;
   return (
@@ -87,6 +88,8 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
         <div className={poker ? 'seat-avatar-wrap size-[clamp(1.75rem,5dvh,2.75rem)]! landscape:max-lg:hidden!' : 'seat-avatar-wrap'}>
           <div className="seat-turn-ring" aria-hidden="true" />
           <img className="seat-avatar" data-chat-avatar={player.id} src={getAvatarUrl(player, player.seat)} alt="" draggable={false} />
+          {ready && <span className="absolute -top-1 -left-1 z-10 grid size-4 place-items-center rounded-full border border-amber-200 bg-emerald-900 text-[11px] leading-none font-bold text-amber-100"
+            title="Đã xong">✓</span>}
           {player.isDealer && <span className="seat-dealer-badge">CÁI</span>}
           <span className="seat-react-hint" aria-hidden="true">🧧</span>
           {!open && !poker && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}

@@ -288,10 +288,44 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.deepEqual(errors, []);
     }));
     await host.screenshot({ path: `${output}/${tag}-result.png` });
+    if (id === 'binh') {
+      for (const [width, height] of [[320, 568], [375, 812], [812, 375]]) {
+        await host.setViewportSize({ width, height });
+        const seats = await host.locator('[data-result-seat]').evaluateAll(nodes => nodes.map(seat => {
+          const rows = Array.from(seat.querySelectorAll('.binh-result > div'));
+          return {
+            lengths: rows.map(row => row.children.length),
+            stacked: rows[0].getBoundingClientRect().bottom <= rows[1].getBoundingClientRect().top,
+            clipped: rows.some(row => row.scrollWidth > row.clientWidth + 1),
+          };
+        }));
+        assert.equal(seats.length, count);
+        for (const seat of seats) {
+          assert.deepEqual(seat.lengths, [3, 5, 5]);
+          if (width < height && count === 4) assert.ok(seat.stacked);
+          assert.ok(!seat.clipped);
+        }
+      }
+      await host.setViewportSize(viewport);
+    }
     await host.locator('#btn-show-summary').click();
     await host.locator('#round-breakdown').waitFor();
     assert.equal(await host.locator('dialog[open]').count(), 0);
     assert.equal(await host.locator('.result-row').count(), count);
+    if (id === 'binh') {
+      const left = host.getByLabel('Người tính chi', { exact: true });
+      const right = host.getByLabel('Đối thủ', { exact: true });
+      const net = host.locator('.binh-duel [role=status] strong');
+      for (const pair of states[0].gameState!.binhPairs!) {
+        await left.selectOption(pair.first);
+        await right.selectOption(pair.second);
+        const units = (n: number) => (n > 0 ? '+' : '') + n + ' chi';
+        assert.equal(await net.textContent(), units(pair.units));
+        await left.selectOption(pair.second);
+        assert.equal(await right.inputValue(), pair.first);
+        assert.equal(await net.textContent(), units(-pair.units));
+      }
+    }
     if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
     await host.getByRole('button', { name: 'Xem bài', exact: true }).click();
     await host.locator('#round-result').waitFor();
@@ -822,6 +856,12 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     const before = await leader.page.locator('.trick-previous .card').boundingBox();
     const after = await leader.page.locator('.trick-current .card').boundingBox();
     assert.ok(before && after && before.y < after.y && before.y + before.height > after.y);
+    await leader.page.setViewportSize({ width: 812, height: 375 });
+    await leader.page.locator('.trick-current .card').evaluate(el =>
+      Promise.all(el.getAnimations().map(a => a.finished)));
+    const suit = await leader.page.locator('.trick-previous .card-corner-tl .card-suit').boundingBox();
+    const front = await leader.page.locator('.trick-current .card').boundingBox();
+    assert.ok(suit && front && suit.y + suit.height <= front.y);
   });
   await t.test('Sâm Lốc settings persist, two players can declare, sort, use hints and catch', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });

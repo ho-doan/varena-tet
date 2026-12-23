@@ -807,6 +807,8 @@ test('Mậu Binh: special hands compare properly & higher special beats lower sp
   applyAction(gs, 'p1', { type: 'submit' });
   assert.equal(gs.phase, 'gameover');
   assert.equal(gs.players[0].delta > gs.players[1].delta, true, 'Sảnh rồng must beat Lục phé bôn');
+  assert.equal(gs.binhPairs?.[0].units, 8);
+  assert.equal(gs.binhPairs?.[0].rows, undefined);
   assertZeroSum(gs, 'Mậu Binh special vs special');
 });
 
@@ -829,6 +831,7 @@ test('Mậu Binh: chi bonuses (Tứ quý chi giữa = 8 chi, TPS chi cuối = 5 
   // P0 wins top (+1), mid tứ quý (+8), bot TPS (+5), sập hầm (+3) = +17 chi!
   assert.ok(gs.results);
   assert.equal(gs.results[0].units, 17);
+  assert.deepEqual(gs.binhPairs, [{ first: 'p0', second: 'p1', rows: [1, 8, 5], sweep: 3, units: 17 }]);
   assertZeroSum(gs, 'Mậu Binh chi bonuses');
 });
 

@@ -2110,6 +2110,44 @@ html:has(.table-shell[data-table-phase='playing']) {
   100% { opacity: 0; transform: translate(-50%, -58px) scale(0.96); }
 }
 
+/* Both rows share a grid cell so the live play stays put as the previous one appears. */
+.trick-stack > div { grid-area: 1 / 1; }
+.trick-previous .card-corner-br { display: none; }
+.trick-current {
+  z-index: 1;
+  margin-top: max(30px, 2.2rem, calc(.62 * var(--face)));
+}
+.trick-long .card-corner-tl {
+  top: 4%;
+  left: 4%;
+}
+.trick-long .card-rank { font-size: min(.9375rem, calc(.36 * var(--face))); }
+.trick-long .card-suit { font-size: min(.75rem, calc(.32 * var(--face))); }
+.trick-stack .card { container-type: inline-size; }
+@container (width < 50px) {
+  .trick-stack .card-inner > :not(.card-corner) { display: none; }
+  .trick-stack .card-corner-tl { top: 5%; left: 5%; }
+  .trick-stack .card-corner-br { bottom: 5%; right: 5%; }
+  .trick-stack .card-rank { font-size: min(.9375rem, 36cqi); }
+  .trick-stack .card-suit { font-size: min(.75rem, 32cqi); }
+}
+.trick-player { display: none; }
+@media (orientation: landscape) and (max-width: 1023px) {
+  .trick-player {
+    display: block;
+    position: absolute;
+    top: 100%;
+    max-width: 90%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--brass-bright);
+  }
+}
+
 .trick-ripple {
   position: absolute;
   left: 50%;

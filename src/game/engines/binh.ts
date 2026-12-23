@@ -2,7 +2,7 @@
  * Mậu Binh (Xập Xám) game engine.
  */
 
-import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { ActionResult, BinhPair, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
   createDeck,
@@ -19,6 +19,12 @@ import {
   evaluatePokerHand,
   comparePokerEval,
 } from './shared.ts';
+
+export const BINH_ROWS = [
+  { key: 'top', name: 'Đầu', label: 'Chi đầu (3)', start: 0, end: 3 },
+  { key: 'mid', name: 'Giữa', label: 'Chi giữa (5)', start: 3, end: 8 },
+  { key: 'bot', name: 'Cuối', label: 'Chi cuối (5)', start: 8, end: 13 },
+] as const;
 
 export function validateBinhArrangement(cards: Card[]) {
   const top = evaluatePokerHand(cards.slice(0, 3));
@@ -169,80 +175,70 @@ function finalizeBinh(state: GameStates['binh']) {
   state.phase = 'gameover';
   const n = state.players.length;
   const chiUnits = new Array<number>(n).fill(0);
-  const comparisons = [];
+  const comparisons: string[] = [];
+  const pairs: BinhPair[] = [];
 
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       const A = state.players[i];
       const B = state.players[j];
+      const settle = (units: number, summary: string, rows?: BinhPair['rows'], sweep?: number) => {
+        chiUnits[i] += units;
+        chiUnits[j] -= units;
+        comparisons.push(summary);
+        pairs.push({ first: A.id, second: B.id, units, rows, sweep });
+      };
       if (!A.chiEval || !B.chiEval) throw new Error('Missing submitted arrangement');
       if (A.special && B.special) {
         const specDiff = A.special.bonus - B.special.bonus;
-        chiUnits[i] += specDiff;
-        chiUnits[j] -= specDiff;
-        comparisons.push(`${A.name} (${A.special.name}) vs ${B.name} (${B.special.name}): ${specDiff >= 0 ? '+' : ''}${specDiff} chi`);
+        settle(specDiff, `${A.name} (${A.special.name}) vs ${B.name} (${B.special.name}): ${specDiff >= 0 ? '+' : ''}${specDiff} chi`);
         continue;
       }
       if (A.special && !B.special) {
-        chiUnits[i] += A.special.bonus;
-        chiUnits[j] -= A.special.bonus;
-        comparisons.push(`${A.name} tới trắng (${A.special.name}) thắng ${B.name} ${A.special.bonus} chi`);
+        settle(A.special.bonus, `${A.name} tới trắng (${A.special.name}) thắng ${B.name} ${A.special.bonus} chi`);
         continue;
       }
       if (B.special && !A.special) {
-        chiUnits[j] += B.special.bonus;
-        chiUnits[i] -= B.special.bonus;
-        comparisons.push(`${B.name} tới trắng (${B.special.name}) thắng ${A.name} ${B.special.bonus} chi`);
+        settle(-B.special.bonus, `${B.name} tới trắng (${B.special.name}) thắng ${A.name} ${B.special.bonus} chi`);
         continue;
       }
       if (A.chiEval.isFoul && B.chiEval.isFoul) {
-        comparisons.push(`${A.name} và ${B.name} cùng binh lủng, hòa 0 chi`);
+        settle(0, `${A.name} và ${B.name} cùng binh lủng, hòa 0 chi`);
         continue;
       }
       if (A.chiEval.isFoul && !B.chiEval.isFoul) {
-        chiUnits[j] += 6;
-        chiUnits[i] -= 6;
-        comparisons.push(`${A.name} binh lủng, thua ${B.name} 6 chi`);
+        settle(-6, `${A.name} binh lủng, thua ${B.name} 6 chi`);
         continue;
       }
       if (B.chiEval.isFoul && !A.chiEval.isFoul) {
-        chiUnits[i] += 6;
-        chiUnits[j] -= 6;
-        comparisons.push(`${B.name} binh lủng, thua ${A.name} 6 chi`);
+        settle(6, `${B.name} binh lủng, thua ${A.name} 6 chi`);
         continue;
       }
 
-      let aWins = 0;
-      let bWins = 0;
-      let diff = 0;
       const lines: string[] = [];
       const signed = (n: number) => n > 0 ? '+' + n : String(n);
       const compareChi = (name: string, ea: PokerEval, eb: PokerEval, bonusA = 1, bonusB = 1) => {
         const cmp = comparePokerEval(ea, eb);
         const units = cmp > 0 ? bonusA : cmp < 0 ? -bonusB : 0;
-        if (cmp > 0) aWins++;
-        if (cmp < 0) bWins++;
-        diff += units;
         lines.push(`${name} · ${ea.label} ${cmp > 0 ? '>' : cmp < 0 ? '<' : '='} ${eb.label} · ${signed(units)} chi`);
+        return units;
       };
       const midBonus = (ev: PokerEval) => (ev.cat === 8 ? 10 : ev.cat === 7 ? 8 : ev.cat === 6 ? 2 : 1);
       const botBonus = (ev: PokerEval) => (ev.cat === 8 ? 5 : ev.cat === 7 ? 4 : 1);
-      compareChi('Đầu', A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1);
-      compareChi('Giữa', A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid));
-      compareChi('Cuối', A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot));
-
-      if (aWins === 3 || bWins === 3) {
-        const bonus = aWins === 3 ? 3 : -3;
-        diff += bonus;
-        lines.push(`Sập cả 3 chi · ${signed(bonus)} chi`);
-      }
-      chiUnits[i] += diff;
-      chiUnits[j] -= diff;
-      comparisons.push([`${A.name} so với ${B.name} · ${signed(diff)} chi cho ${A.name}`, ...lines].join('\n'));
+      const rows: BinhPair['rows'] = [
+        compareChi('Đầu', A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1),
+        compareChi('Giữa', A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid)),
+        compareChi('Cuối', A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot)),
+      ];
+      const sweep = rows.every(n => n > 0) ? 3 : rows.every(n => n < 0) ? -3 : 0;
+      if (sweep) lines.push(`Sập cả 3 chi · ${signed(sweep)} chi`);
+      const diff = rows.reduce((total, n) => total + n, sweep);
+      settle(diff, [`${A.name} so với ${B.name} · ${signed(diff)} chi cho ${A.name}`, ...lines].join('\n'), rows, sweep);
     }
   }
 
   state.chiComparisons = comparisons;
+  state.binhPairs = pairs;
   state.results = state.players.map((p, idx) => {
     const delta = chiUnits[idx] * state.betAmount;
     p.chips += delta;
@@ -263,6 +259,11 @@ function finalizeBinh(state: GameStates['binh']) {
     };
   }).sort((a, b) => b.delta - a.delta);
 
-  state.results.forEach((r, i) => { r.rank = i + 1; });
-  state.log = `So bài xong! ${state.results[0].name} dẫn đầu với ${state.results[0].handLabel}.`;
+  state.results.forEach((r, i, all) => {
+    r.rank = i > 0 && all[i - 1].delta === r.delta ? all[i - 1].rank : i + 1;
+  });
+  const leaders = state.results.filter(r => r.rank === 1);
+  state.log = leaders.length === n ? 'Cả bàn hòa điểm.'
+    : leaders.length > 1 ? `${leaders.map(r => r.name).join(', ')} đồng dẫn đầu · +${leaders[0].units} chi`
+    : `${leaders[0].name} dẫn đầu · ${leaders[0].handLabel}`;
 }

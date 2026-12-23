@@ -4,7 +4,7 @@ import { formatChips } from '../../game/components/utils';
 import { RANK_LABEL, formatCardText, type Card } from '../../game/cards';
 import { cateHigh } from '../../game/engines/cate';
 import { SAM_UNITS } from '../../game/engines/sam';
-import { selectPhomActions } from '../../game/table/selectors';
+import { selectPhomActions, tablePrompt } from '../../game/table/selectors';
 import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePotEffects } from './TableEffects';
 import { ChipStack } from '../icons/TableIcons';
@@ -17,19 +17,20 @@ interface Props {
 }
 
 function PlayedCards({ cards, previous = false }: { cards: Card[]; previous?: boolean }) {
-  // Leave at least 31% of each card visible. On long runs shrink the entire row to fit.
+  // Long runs need enough of each face to read both digits of a ten.
   const gaps = cards.length - 1;
+  const long = cards.length >= 6;
   const sizing = {
-    '--face': `min(4.5rem, max(32px, 9dvh), (100cqi - 1rem) / ${1 + .31 * gaps})`,
+    '--face': `min(4.5rem, max(32px, 9dvh), (100cqi - 1rem) / ${1 + (long ? .47 : .4) * gaps})`,
     '--step': `min(.64 * var(--face), (100cqi - 1rem - var(--face)) / ${Math.max(1, gaps)})`,
   } as CSSProperties;
   return <div className={`relative isolate grid auto-cols-(--step) grid-flow-col pr-[calc(var(--face)-var(--step))] ${
-    previous ? 'trick-previous mr-3 mb-[calc(-0.8*var(--face))] opacity-80' : 'trick-current'}`}
+    previous ? 'trick-previous mr-3 brightness-75' : 'trick-current'} ${long ? 'trick-long' : ''}`}
     role="group" aria-label={previous ? 'Bộ trước' : 'Bộ vừa đánh'}
     style={sizing} data-len={cards.length}>
     {!previous && <span className="trick-ripple" aria-hidden="true" />}
     {cards.map((card, i) => <CardFace key={card.id} card={card} zIndex={i + 1} extraClass="w-(--face)! h-[calc(1.4167*var(--face))]!"
-      delay={previous ? undefined : i * 32} tilt={previous ? 0 : (i - (cards.length - 1) / 2) * (cards.length >= 6 ? .5 : 2)} />)}
+      delay={previous ? undefined : i * 32} tilt={previous || long ? 0 : (i - (cards.length - 1) / 2) * 1.5} />)}
   </div>;
 }
 
@@ -51,10 +52,13 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     }
     if (!game.lastCombo) return null;
     const previous = game.trickHistory?.at(-2);
+    const playedBy = game.trickHistory?.at(-1)?.playerName;
     const cards = game.lastCombo.cards;
-    return <div className="@container grid w-full justify-items-center">
+    return <div className="trick-stack @container relative grid w-full items-start justify-items-center">
       {previous && <PlayedCards cards={previous.combo.cards} previous />}
       <PlayedCards cards={cards} key={cards.map(c => c.id).join(',')} />
+      {playedBy && !game.bombEvent && game.samCaller == null &&
+        <span className="trick-player" title={playedBy}>{playedBy}</span>}
     </div>;
   }
 
@@ -152,8 +156,7 @@ export function CenterArena(props: Props) {
   const { game } = props;
   const reviewing = game.gameId === 'tienlen' && (game.phase === 'declaring' || game.phase === 'catching');
   const hasVisiblePlay = game.phase === 'playing' && (game.lastCombo || game.lastDiscard);
-  const log = reviewing ? '' : !props.viewer && game.gameId === 'cao' ? 'Đang chờ người chơi lật bài' :
-    !props.viewer && game.gameId === 'binh' ? 'Đang chờ người chơi xếp bài' : game.log;
+  const log = reviewing ? '' : tablePrompt(game, props.viewer);
   return (
     <div className={`center-arena relative z-2 flex min-h-0 flex-auto flex-col items-center justify-center gap-2 ${game.gameId === 'poker' && props.viewer
       ? 'w-[40%]! max-w-[28rem] px-0! max-lg:gap-1! max-lg:[&_.center-stage]:gap-1!' : 'w-full'}`} id="table-center">
@@ -161,7 +164,7 @@ export function CenterArena(props: Props) {
       {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
         <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
-      {log && log !== game.bombEvent && <p className={`center-banner wrap-anywhere ${game.gameId === 'poker' ? 'max-lg:sr-only!' : hasVisiblePlay || game.gameId === 'cate'
+      {log && log !== game.bombEvent && <p role="status" className={`center-banner wrap-anywhere ${game.gameId === 'poker' ? 'max-lg:sr-only!' : hasVisiblePlay || game.gameId === 'cate'
         ? 'landscape:max-lg:sr-only!' : ''}`} id="center-log-banner">{log}</p>}
     </div>
   );

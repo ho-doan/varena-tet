@@ -18,6 +18,21 @@ export function computeIsMyTurn(gs: TableState | null, viewer: Seat | null) {
   return gs.currentTurn === viewerIdx;
 }
 
+export function tablePrompt(game: TableState, viewer?: Seat) {
+  const flipping = game.gameId === 'cao' && game.phase === 'reveal';
+  const arranging = game.gameId === 'binh' && game.phase === 'arranging';
+  if (!flipping && !arranging) return game.log;
+  if (viewer && computeIsMyTurn(game, viewer)) {
+    if (arranging) return 'Xếp 3 chi · Cuối ≥ Giữa ≥ Đầu';
+    const left = viewer.revealed?.filter(open => !open).length ?? viewer.hand.length;
+    return left === 1 ? 'Lật lá cuối để so điểm' : `Chạm để lật ${left} lá hoặc chọn Lật hết`;
+  }
+  const waiting = game.players.filter(p => flipping ? !p.done : !p.submitted);
+  const total = game.players.length;
+  return `${total - waiting.length}/${total} đã ${flipping ? 'lật' : 'xếp'}` +
+    (waiting.length === 1 ? ` · Chờ ${waiting[0].name}` : '');
+}
+
 export function selectPhomActions(gs: TableState, viewer: Viewer, selectedCount: number) {
   const isMyTurn = (gs.gameId === 'phom' || gs.gameId === 'tala') && computeIsMyTurn(gs, viewer);
   const canDraw = isMyTurn && gs.turnStep === 'draw_or_eat';

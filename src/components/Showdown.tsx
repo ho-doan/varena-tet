@@ -1,11 +1,12 @@
+import { useState } from 'react';
 import { formatCardText, RANK_LABEL, type Card, type Rank } from '../game/cards';
 import { isCard, type Seat, type TableState } from '../game/gameTypes';
 import { formatScore } from '../game/components/utils';
 import { needsComparison, scoreDetail } from '../game/showdown';
-import { showPokerHand } from '../game/engines/poker';
+import { bestHoldem, showPokerHand } from '../game/engines/poker';
 import { evaluateCaoHand } from '../game/engines/cao';
+import { BINH_ROWS } from '../game/engines/binh';
 import { evaluateLiengHand } from '../game/engines/lieng';
-import { bestHoldem } from '../game/engines/poker';
 import { evaluatePokerHand, type PokerEval } from '../game/engines/shared';
 
 const order = 'So loại bài trước, rồi so lần lượt các hạng từ trái sang phải.';
@@ -19,13 +20,64 @@ const rules = {
   phom: 'Ù đứng đầu, móm xếp sau người có phỏm. Cộng điểm bài rác, ít hơn xếp trước. Bằng điểm thì ưu tiên thứ tự chia bài.',
 };
 
-function Cards({ cards }: { cards: Card[] }) {
+function Cards({ cards, highlight }: { cards: Card[]; highlight?: Card[] }) {
   return <span className="compare-cards">{cards.map(card =>
-    <span key={card.id} data-red={card.s === 'H' || card.s === 'D'}>{formatCardText(card)}</span>)}</span>;
+    <span key={card.id} data-highlight={highlight?.some(c => c.id === card.id)}
+      data-red={card.s === 'H' || card.s === 'D'}>{formatCardText(card)}</span>)}</span>;
 }
 
 function handName(ev: PokerEval) {
   return ev.label + ' · ' + ev.kickers.map(n => RANK_LABEL[n as Rank]).join(' › ');
+}
+
+function BinhComparison({ game, viewerId }: { game: TableState; viewerId?: string }) {
+  const { players, binhPairs } = game;
+  const [leftId, setLeft] = useState(viewerId);
+  const [rightId, setRight] = useState<string>();
+  const left = players.find(p => p.id === leftId) ?? players[0];
+  const right = players.find(p => p.id === rightId) ?? players.find(p => p !== left)!;
+  const index = binhPairs?.findIndex(p => (p.first === left.id && p.second === right.id) ||
+    (p.first === right.id && p.second === left.id)) ?? -1;
+  const pair = binhPairs?.[index];
+  if (!pair) return null;
+  const sign = pair.first === left.id ? 1 : -1;
+  const points = (n: number) => <strong className={n > 0 ? 'text-emerald-300' : n < 0 ? 'text-red-300' : 'text-amber-100'}>
+    {formatScore(n)} chi
+  </strong>;
+  function picker(seat: Seat, other: Seat, select: (id: string) => void, swap: (id: string) => void) {
+    return <select aria-label={seat === left ? 'Người tính chi' : 'Đối thủ'} value={seat.id} onChange={e => {
+      if (e.target.value === other.id) swap(seat.id);
+      select(e.target.value);
+    }}>
+      {players.map(p => <option key={p.id} value={p.id}>
+        {players.some(other => other.id !== p.id && other.name === p.name) && `Ghế ${p.seat + 1} · `}
+        {p.name}{p.id === viewerId ? ' (Bạn)' : ''}
+      </option>)}
+    </select>;
+  }
+  return <section className="binh-duel" aria-label="So từng chi">
+    <div className="duel-line">
+      {picker(left, right, setLeft, setRight)}
+      <span>với</span>
+      {picker(right, left, setRight, setLeft)}
+    </div>
+    {pair.rows ? BINH_ROWS.map(({ name, key, start, end }, i) => {
+      const hand = (seat: Seat) => <div>
+        <small>{seat.chiEval?.[key].label}</small>
+        <Cards cards={seat.hand.slice(start, end).filter(isCard)} />
+      </div>;
+      return <div className="duel-line" key={key}>
+        {hand(left)}
+        <div><small>{name}</small>{points(sign * pair.rows![i])}</div>
+        {hand(right)}
+      </div>;
+    }) : <p>{game.chiComparisons?.[index]}</p>}
+    {!!pair.sweep && <div>Sập cả 3 chi · {points(sign * pair.sweep)}</div>}
+    <div className="mt-2 border-t border-amber-100/20 pt-2 wrap-anywhere" role="status">
+      {left.name} so với {right.name} · {points(sign * pair.units)}
+      <small>Tổng của {left.name} cả bàn · {formatScore(left.delta)} lộc</small>
+    </div>
+  </section>;
 }
 
 function Hand({ seat, game }: { seat: Seat; game: TableState }) {
@@ -34,14 +86,14 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   if (cards.length !== seat.hand.length || (game.gameId === 'poker' && !showPokerHand(game, seat))) return <small>Bài úp</small>;
   const label = game.results?.find(r => r.playerId === seat.id)?.handLabel ?? '';
   if (game.gameId === 'binh' && seat.chiEval) {
-    const { top, mid, bot, isFoul } = seat.chiEval;
+    const { top, mid, isFoul } = seat.chiEval;
     const special = label.split(' (')[0];
     const foul = mid.score < top.score ? 'Chi giữa yếu hơn chi đầu' : 'Chi cuối yếu hơn chi giữa';
     return <>
       {label.includes(' (') ? <b>{special}</b> : isFoul && <b>Binh lủng · {foul}</b>}
-      {[top, mid, bot].map((ev, i) => <div className="compare-line" key={i}>
-        <small>{['Đầu', 'Giữa', 'Cuối'][i]} · {handName(ev)}</small>
-        <Cards cards={cards.slice([0, 3, 8][i], [3, 8, 13][i])} />
+      {BINH_ROWS.map(({ name, key, start, end }) => <div className="compare-line" key={key}>
+        <small>{name} · {handName(seat.chiEval![key])}</small>
+        <Cards cards={cards.slice(start, end)} />
       </div>)}
     </>;
   }
@@ -55,21 +107,24 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
     </>;
   }
   let detail = label;
+  let highlight: Card[] | undefined;
   if (game.gameId === 'cao' || game.gameId === 'lieng') {
     const ev = game.gameId === 'cao' ? evaluateCaoHand(cards) : evaluateLiengHand(cards);
     const values = cards.map(c => c.r === 14 ? 1 : c.r >= 10 ? 0 : c.r);
     const sum = values.reduce<number>((a, b) => a + b, 0);
-    detail = ev.label + (ev.pts != null && ev.pts < 10 ? ' · ' + values.join(' + ') + ' = ' + sum : '') +
-      ' · Lá so ' + formatCardText(ev.highCard);
+    const tied = game.results?.some(row => row.playerId !== seat.id && row.handLabel === label);
+    if (tied) highlight = [ev.highCard];
+    detail = (ev.pts != null && ev.pts < 10 ? values.join(' + ') + ' = ' + sum + ' → ' : '') +
+      ev.label + (tied ? ' · Lá so ' + formatCardText(ev.highCard) : '');
   } else if (game.gameId === 'poker') {
     const best = bestHoldem([...cards, ...(game.board ?? [])]);
-    return <><div className="compare-line"><small>Bài riêng</small><Cards cards={cards} /></div>
+    return <><div className="compare-line"><small>Bài riêng</small><Cards cards={cards} highlight={best.cards} /></div>
       <div className="compare-line"><small>{handName(best)}</small><Cards cards={best.cards} /></div></>;
   } else if (game.gameId === 'to') {
     const ev = evaluatePokerHand(cards);
     detail = handName(ev) + ' · Lá cao ' + formatCardText(ev.highCard);
   }
-  return <div className="compare-line"><small>{detail}</small><Cards cards={cards} /></div>;
+  return <div className="compare-line"><small>{detail}</small><Cards cards={cards} highlight={highlight} /></div>;
 }
 
 export function Showdown({ game, viewerId }: { game: TableState; viewerId?: string }) {
@@ -78,6 +133,7 @@ export function Showdown({ game, viewerId }: { game: TableState; viewerId?: stri
   return <section id="round-breakdown" aria-label="Chi tiết kết quả" tabIndex={0}
     className="round-scroll absolute inset-[5%] z-10 mx-auto max-w-3xl overflow-y-auto overscroll-contain rounded-xl bg-[#41090bea] p-3 text-sm text-(--ink-primary) sm:p-5 [&_small]:block [&_small]:text-(--ink-secondary)">
     <p className="m-0 text-center font-semibold text-(--brass-bright)">{game.log}</p>
+    {!!game.binhPairs?.length && <BinhComparison game={game} viewerId={viewerId} />}
     {!!game.board?.length && <div className="compare-line"><strong>Bài chung</strong><Cards cards={game.board} /></div>}
     {game.results?.map(row => {
       const seat = game.players.find(p => p.id === row.playerId)!;
@@ -93,10 +149,10 @@ export function Showdown({ game, viewerId }: { game: TableState; viewerId?: stri
     {!!game.settlements?.length && <div className="round-settlements mt-3">
       {game.settlements.map((line, i) => <div key={i}>{line}</div>)}
     </div>}
-    {!!game.chiComparisons?.length && <div className="chi-details mt-3">
-      <strong>Đối chiếu từng cặp</strong>
+    {!!game.chiComparisons?.length && <details className="chi-details mt-3">
+      <summary className="cursor-pointer font-semibold">Đối chiếu tất cả các cặp</summary>
       {game.chiComparisons.map((line, i) => <div key={i}>{line}</div>)}
-    </div>}
+    </details>}
     {rule && <p className="mb-0 text-xs text-(--ink-secondary)">{rule}</p>}
   </section>;
 }

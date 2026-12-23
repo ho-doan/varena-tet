@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { formatScore, getAvatarUrl } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
-import { validateBinhArrangement } from '../../game/engines/binh';
+import { BINH_ROWS, validateBinhArrangement } from '../../game/engines/binh';
 import { canBeatSam, classifySam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
 import { selectHand } from '../../game/table/selectors';
@@ -10,12 +10,6 @@ import { CoinIcon } from '../icons/TableIcons';
 import { usePlayerEffects } from './TableEffects';
 import { PhomCards } from './PlayerSeat';
 import type { HandControls } from './useHandControls';
-
-const rows = [
-  { key: 'top', label: 'Chi đầu (3)', start: 0, end: 3 },
-  { key: 'mid', label: 'Chi giữa (5)', start: 3, end: 8 },
-  { key: 'bot', label: 'Chi cuối (5)', start: 8, end: 13 },
-] as const;
 
 interface Props {
   frame: TableFrame;
@@ -74,7 +68,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
         ref={node => { if (node) node.inert = controls.disconnected; }}>
         {binh ? (
           <div className={`binh-board ${showAll ? 'is-showdown' : ''}`}>
-            {rows.map(row => (
+            {BINH_ROWS.map(row => (
               <div key={row.key} className={`binh-chi-row min-w-0 ${binh.isFoul ? 'is-foul' : ''}`}>
                 <div className="binh-chi-meta"><strong>{row.label}</strong>
                   <span data-binh-label={row.key}>{binh[row.key].label}</span>

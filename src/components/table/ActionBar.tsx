@@ -113,14 +113,19 @@ export function ActionBar({ frame, controls }: {
     </button>;
   }
 
+  if ((gs.gameId === 'binh' && viewer.submitted) || (gs.gameId === 'cao' && viewer.done)) {
+    return <span className="mx-auto py-2 text-sm font-semibold text-emerald-200">
+      ✓ {gs.gameId === 'binh' ? 'Bạn đã xếp xong' : 'Bạn đã lật hết bài'}
+    </span>;
+  }
   if (gs.gameId === 'binh') {
     return <>
-      <button type="button" className="btn-emerald" id="btn-binh-auto" onClick={() => dispatch({ type: 'auto' })} disabled={viewer.submitted}>
+      <button type="button" className="btn-emerald" id="btn-binh-auto" onClick={() => dispatch({ type: 'auto' })}>
         <span className="lbl-full">Tự xếp gợi ý</span>
         <span className="lbl-short">Tự xếp</span>
       </button>
-      <button type="button" className="btn-gold" id="btn-binh-submit" onClick={() => dispatch({ type: 'submit', cardIds: viewer.hand.map(card => card.id) })} disabled={viewer.submitted}>
-        {viewer.submitted ? 'Đã báo binh…' : 'Báo binh xong'}
+      <button type="button" className="btn-gold" id="btn-binh-submit" onClick={() => dispatch({ type: 'submit', cardIds: viewer.hand.map(card => card.id) })}>
+        Báo binh xong
       </button>
     </>;
   }
@@ -128,7 +133,7 @@ export function ActionBar({ frame, controls }: {
   if (gs.gameId === 'cao') {
     return <>
       <span className="action-hint-mobile-hide" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Chạm từng lá úp để nặn bài</span>
-      <button type="button" className="btn-gold" id="btn-cao-reveal" title="Lật hết" onClick={controls.revealAll} disabled={viewer.done || controls.revealing}>Lật hết</button>
+      <button type="button" className="btn-gold" id="btn-cao-reveal" title="Lật hết" onClick={controls.revealAll} disabled={controls.revealing}>Lật hết</button>
     </>;
   }
 

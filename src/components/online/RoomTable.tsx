@@ -14,7 +14,7 @@ import { isCard, type OnlineState } from '../../game/gameTypes';
 import { formatCardText } from '../../game/cards';
 import { ChatHistory, QuickChat } from './QuickChat';
 import { createPortal } from 'react-dom';
-import { RoundResult } from '../RoundResult';
+import { ResultToggle, RoundResult } from '../RoundResult';
 import { SeatMenu, type Menu } from '../table/Reactions';
 import { usePlayerEffects } from '../table/TableEffects';
 import { emitEffect } from '../../game/components/fx';
@@ -194,8 +194,10 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   return <GameTable gameId={r.gameId} frame={frame} muted={muted} watching={!!live}
     hud={hud}
     chat={chatHistory} sendChat={sendChat}
-    actions={reviewingHand ? <button type="button" className="btn-gold btn-sm" id="btn-return-room"
-      onClick={() => setWatchedDeal(null)}>Về bàn</button> : <>
+    actions={reviewingHand ? <>
+      <ResultToggle game={game} details={details} onToggle={() => setDetails(!details)} />
+      <button type="button" className="btn-gold btn-sm" id="btn-return-room" onClick={() => setWatchedDeal(null)}>Về bàn</button>
+    </> : <>
       {!hasSeat && me && <div className="room-avatar relative grid shrink-0 justify-items-center gap-0.5"><RoomAvatar player={me} onChat={() => setPanel('chat')} /></div>}
       {hasSeat && !isHost && <>
         <button type="button" className={me.ready && connected(me) ? 'btn-ghost' : 'btn-emerald'} id="btn-ready"
@@ -208,13 +210,14 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       {hasSeat && <button type="button" className="btn-ghost btn-sm" id="btn-stand-up" onClick={() => realtime.chooseSeat(null)}>Đứng lên</button>}
       {canManage ? (hasSeat || !startPair) && (
         <button type="button" className="btn-gold" id="btn-start-online" onClick={start} disabled={reviewing > 0 || ready < 2}>
-          {reviewing ? 'Đang so bài · ' + reviewing : 'Bắt đầu · ' + ready}
+          {reviewing ? `Còn ${reviewing} người xem kết quả` : 'Bắt đầu · ' + ready}
         </button>
       ) : !live && (
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: 0 }}>Chờ chủ bàn…</p>
       )}
     </>}>
-    {reviewingHand ? <RoundResult game={game} viewerId={me?.id} details={details} animate={false} /> : <>
+    {reviewingHand ? <RoundResult game={game} viewerId={me?.id} bottomSeat={game.players.find(p => p.id === me?.id)?.seat}
+      details={details} animate={false} /> : <>
     <div className="seat-grid room-felt relative z-3 w-full flex-1 @container text-[#fff0c6]" data-seats={r.maxPlayers}>
       <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[38%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
         {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>

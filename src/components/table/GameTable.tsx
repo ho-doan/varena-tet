@@ -7,7 +7,7 @@ import { formatChips } from '../../game/components/utils';
 import { mapOpponentSeats } from '../../game/table/seats';
 import type { TableFrame } from '../../game/table/TableSession';
 import { Lantern, TableIcon } from '../icons/TableIcons';
-import { RoundResult } from '../RoundResult';
+import { ResultToggle, RoundResult } from '../RoundResult';
 import { ActionBar } from './ActionBar';
 import { PlayerSeat } from './PlayerSeat';
 import { CenterArena } from './CenterArena';
@@ -144,8 +144,6 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
-          {game.phase === 'gameover' && <button type="button" className="icon-btn" id="btn-show-summary"
-            aria-label="Kết quả" title={details ? 'Xem bài trên bàn' : 'Chi tiết kết quả'} aria-pressed={details} onClick={() => setDetails(!details)}><TableIcon name="results" /></button>}
           {chat}
           <button type="button" className="icon-btn" id="btn-hud-mute" onClick={ctx.toggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
@@ -200,7 +198,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         </QuickChat>}
       {createPortal(disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
         : finished ? <>
-          {details && <button type="button" className="btn-ghost btn-sm" onClick={() => setDetails(false)}>Xem bài</button>}
+          <ResultToggle game={game} details={details} onToggle={() => setDetails(!details)} />
           <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={ctx.replay}>{room ? 'Ván tiếp' : 'Ván mới'}</button>
         </> : !locked && <ActionBar frame={frame} controls={controls} />, bar)}
       {menu?.type === 'seat' && createPortal(<SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />, document.body)}

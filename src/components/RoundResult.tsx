@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { GAME_META } from '../game/engines/meta';
+import { BINH_ROWS } from '../game/engines/binh';
 import { formatScore, getAvatarUrl } from '../game/components/utils';
-import { formatCardText } from '../game/cards';
-import { roundAwards } from '../game/showdown';
+import { formatCardText, RANK_LABEL, SUIT_SYMBOL } from '../game/cards';
+import { needsComparison, roundAwards } from '../game/showdown';
 import { isCard, type Seat, type TableCard, type TableState } from '../game/gameTypes';
 import { getCateResultCards, getOpponentDisplayCards, seatPoint } from '../game/table/seats';
 import { CardBack, CardFace } from './cards/PlayingCard';
@@ -11,6 +12,26 @@ import { useMotion } from './MotionSettings';
 import { usePlayerEffects } from './table/TableEffects';
 import { Showdown } from './Showdown';
 import '../styles/round.css';
+
+export function ResultToggle({ game, details, onToggle }: { game: TableState; details: boolean; onToggle: () => void }) {
+  return <button type="button" className="btn-ghost btn-sm" id="btn-show-summary" onClick={onToggle}
+    aria-controls={details ? 'round-breakdown' : 'round-result'}>
+    {details ? 'Xem bài' : needsComparison(game) ? 'So bài' : 'Chi tiết'}
+  </button>;
+}
+
+function BinhCards({ cards }: { cards: TableCard[] }) {
+  return <div className="binh-result">
+    {BINH_ROWS.map(({ label, start, end }) =>
+      <div key={label} role="group" aria-label={label}>
+        {cards.slice(start, end).map((card, j) => isCard(card)
+          ? <span key={card.id} data-card-id={card.id} data-red={card.s === 'H' || card.s === 'D'} aria-label={formatCardText(card)}>
+              {RANK_LABEL[card.r]}<small>{SUIT_SYMBOL[card.s]}</small>
+            </span>
+          : <span key={j} aria-label="Bài úp">?</span>)}
+      </div>)}
+  </div>;
+}
 
 function Crown() {
   return <svg viewBox="0 0 40 30" className="block w-[clamp(1rem,14cqi,1.75rem)] drop-shadow-md" role="img"
@@ -52,6 +73,7 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
     : count === 2 ? 'h-[39%] w-[86%]'
     : game.gameId === 'poker' ? 'h-[30%] w-[29%]'
     : count === 3 ? 'h-[39%] w-[44%]'
+    : game.gameId === 'binh' ? 'h-[31%] w-[44%] landscape:h-[42%] landscape:w-[31%]'
     : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
   // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
   let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
@@ -61,10 +83,10 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
     className="block size-[min(22cqi,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
   const label = game.gameId === 'tienlen' && row.handLabel.includes(' · Hạng ') ? 'Hạng ' + row.rank : row.handLabel;
   const [hand, bestFive] = game.gameId === 'poker' ? label.split(' · ') : [label];
-  return <div className={`absolute flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center [container-type:size] ${size}`}
+  return <div className={`absolute z-10 flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center [container-type:size] ${size}`}
     data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
     <div ref={ref} className={`result-badge relative grid max-w-full shrink-0 items-center rounded-xl border bg-[#300608ed] py-1 shadow-lg
-      ${winner && game.gameId === 'cate' ? 'mt-[min(8cqh,1rem)]' : ''}
+      ${(winner && game.gameId === 'cate') || game.gameId === 'binh' ? 'mt-[min(8cqh,1rem)]' : ''}
       leading-tight ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'} ${className}`}>
       {winner && <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[80%]"><Crown /></span>}
       {onChat ? <button type="button" onClick={onChat} className="result-avatar rounded-full border-0 bg-transparent p-0"
@@ -79,7 +101,9 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
         {formatScore(row.delta)}
       </strong>
     </div>
-    {!!cards.length && <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
+    {game.gameId === 'binh'
+      ? <div className="min-h-0 w-full flex-1 [container-type:size]"><BinhCards cards={cards} /></div>
+      : !!cards.length && <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
   </div>;
 }
 
@@ -137,14 +161,14 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
         return <ResultSeat key={seat.id} seat={seat} game={game} award={award} bottomSeat={bottomSeat}
           onChat={seat.id === viewerId ? onChat : undefined} />;
       })}
-      <div role="status" className={`absolute top-1/2 left-1/2 h-[19%] ${boardWidth} -translate-1/2 text-center text-xs text-amber-100 sm:text-base`}>
+      <div role="status" className={`absolute z-10 top-1/2 left-1/2 h-[19%] ${boardWidth} -translate-1/2 text-center text-xs text-amber-100 sm:text-base`}>
         {middle?.length ? <Cards cards={middle} /> : lastLead && isCard(lastLead.card) ?
           <span className="grid h-full content-center leading-tight">Lá cuối<strong>Mở {formatCardText(lastLead.card)}</strong></span>
           : <span className={game.players.length === 2 ? 'grid h-full place-items-center overflow-hidden leading-tight' : 'sr-only'}>{game.log}</span>}
       </div>
       {!reduced && animate && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
         <span key={row.playerId + '-' + i} data-coin={index} data-order={i} aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 z-20 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
+          className="pointer-events-none absolute top-1/2 left-1/2 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
     </div>
     {details && <Showdown game={game} viewerId={viewerId} />}
   </>;

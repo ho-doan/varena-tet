@@ -171,7 +171,8 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     turnStep: state.turnStep ?? null,
     stockCount: state.stock ? state.stock.length : 0,
     lastDiscard: state.lastDiscard ?? null,
-    chiComparisons: state.chiComparisons ?? [],
+    chiComparisons: showAll ? state.chiComparisons ?? [] : [],
+    ...(showAll && state.gameId === 'binh' && { binhPairs: state.binhPairs }),
     street: state.street ?? null,
     dealerIndex: state.dealerIndex ?? null,
   };

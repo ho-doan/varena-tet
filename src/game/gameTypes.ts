@@ -71,6 +71,15 @@ export function isViewer(seat: Seat): seat is Viewer {
   return seat.hand.every(isCard);
 }
 
+// Signed from the first seat's perspective. Special hands and fouls skip individual rows.
+export interface BinhPair {
+  first: string;
+  second: string;
+  units: number;
+  rows?: [number, number, number];
+  sweep?: number;
+}
+
 export interface PlayerResult {
   rank: number;
   units?: number;
@@ -116,6 +125,7 @@ export interface TableState {
   minRaise?: number;
   dealerIndex?: number | null;
   chiComparisons?: string[];
+  binhPairs?: BinhPair[];
   bombEvent?: string | null;
 }
 
