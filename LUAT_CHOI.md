@@ -250,7 +250,9 @@ A thường cao nhất. A–2–3–4–5 là sảnh đỉnh 5, 10–J–Q–K�
 
 Trong **45 giây**, xếp 13 lá sao cho **chi 1 ≥ chi 2 ≥ chi 3**. Trên bàn, đọc từ trên xuống hoặc từ trái sang phải theo thứ tự **chi 3 (3 lá), chi 2 (5 lá), chi 1 (5 lá)**. Chi 3 chỉ xét mậu thầu, đôi hoặc sám (xám). Chạm hai lá để đổi chỗ hoặc dùng **Tự xếp**. Báo binh xong thì khóa bài, chờ tất cả cùng báo.
 
-**Tự xếp** xét các cách chia đủ 13 lá, bỏ cách xếp lủng và gộp các phương án chỉ khác chất hoặc lá phụ. Nút hiển thị vị trí trong danh sách tối đa 8 phương án. Xem hết rồi bấm tiếp sẽ quay lại phương án đầu. Con số này chỉ mình bạn thấy.
+**Tự xếp** xét các cách chia đủ 13 lá, bỏ cách xếp lủng và gộp các phương án chỉ khác chất hoặc lá phụ. Máy ưu tiên loại bộ mạnh nhất cho chi 1, rồi chi 2, rồi chi 3. Nếu loại bộ của cả ba chi đều giống nhau, máy so hạng chính theo cùng thứ tự. Khi chi 3 là mậu thầu, máy dành các lá lẻ lớn nhất có thể cho chi này, chẳng hạn A–K–Q.
+
+Nút **Tự xếp** hiển thị vị trí trong danh sách tối đa 8 phương án. Xem hết rồi bấm tiếp sẽ quay lại phương án đầu. Con số này chỉ mình bạn thấy.
 
 **So từng cặp** theo thứ tự sau.
 

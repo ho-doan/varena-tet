@@ -882,6 +882,39 @@ test('Mậu Binh: only the winning row earns its multiplier, then add the sweep 
   }
 });
 
+test('Mậu Binh: auto builds chi 1 first, then chi 2, then chi 3', () => {
+  // Breaking the straight flush could make two full houses (66644 and 22233).
+  const run = cards('2S', '3S', '4S', '5S', '6S', '2D', '2H', '6C', '6H', '9H', '9S', '3D', '4C');
+  const first = validateBinhArrangement(autoArrangeBinh(run));
+  assert.deepEqual([first.bot.cat, first.mid.cat, first.top.cat], [8, 2, 1]);
+  assert.deepEqual(first.mid.kickers.slice(0, 2), [9, 6]);
+
+  const game = createGameState('binh', makePlayers(2));
+  const me = game.players[0];
+  me.hand = cards('2C', '2D', '5S', '5D', '5H', '8C', '8D', '8H', 'QS', 'QC', 'QH', 'KS', 'AD');
+  me.special = null;
+  assert.ok(applyAction(game, me.id, { type: 'auto' }).ok);
+  const { top, mid, bot, isFoul } = validateBinhArrangement(me.hand);
+  assert.ok(!isFoul);
+  assert.deepEqual([top.cat, mid.cat, bot.cat], [0, 6, 6]);
+  assert.deepEqual([mid.kickers[0], bot.kickers[0]], [8, 12]);
+});
+
+test('Mậu Binh: high-card chi 3 takes A K Q from the spare cards of both five-card rows', () => {
+  const deal = cards('3C', '6H', '9S', '2S', '2D', 'JC', 'QH', 'KD', '5C', '5H', '8S', '8D', 'AS');
+  const suggestions = binhArrangements(deal).map(validateBinhArrangement);
+  assert.equal(suggestions[0].bot.cat, 2);
+  const highCard = suggestions.filter(({ top }) => top.cat === 0);
+  // Reassigning the pairs gives a new suggestion. Shuffling spare cards does not.
+  assert.deepEqual(highCard.map(({ bot, mid }) => [...bot.kickers.slice(0, 2), mid.kickers[0]]),
+    [[8, 5, 2], [8, 2, 5], [5, 2, 8]]);
+  for (const { bot, mid, top, isFoul } of highCard) {
+    assert.ok(!isFoul);
+    assert.deepEqual([bot.cat, mid.cat], [2, 1]);
+    assert.deepEqual(top.kickers, [14, 13, 12]);
+  }
+});
+
 test('Mậu Binh: deterministic shortlist, full bonus rows, no repeats or disclosure before submit', () => {
   const gs = createGameState('binh', makePlayers(2));
   const player = gs.players[0];

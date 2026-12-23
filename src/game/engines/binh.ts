@@ -65,6 +65,8 @@ export function checkBinhSpecial(cards: Card[]) {
 // Suits and spare kickers don't make a different suggestion. Keep both ranks
 // of two pair and full houses, and the high card of straights and flushes.
 function rowSignature(ev: PokerEval) {
+  // Keep just the best distribution of loose cards for the same made hands.
+  if (ev.cat === 0) return 0;
   return (ev.cat * 15 + ev.kickers[0]) * 15 + (ev.cat === 2 || ev.cat === 6 ? ev.kickers[1] : 0);
 }
 
@@ -84,11 +86,28 @@ export function binhArrangements(hand: Card[]) {
     hands[mask] = evaluatePokerHand(group);
   }
 
-  type Choice = { top: number; mid: number; bot: number; score: number };
+  type Choice = { top: number; mid: number; bot: number };
+  // Compare categories in chi 1 → 2 → 3 order, then the ranks making each
+  // hand. Both pairs define two pair. A full house is led by its triple.
+  const mainRank = hands.map(ev => ev.cat === 0 ? 0
+    : ev.kickers[0] * 15 + (ev.cat === 2 ? ev.kickers[1] : 0));
+  function compareChoices(a: Choice, b: Choice) {
+    const topA = hands[a.top], topB = hands[b.top];
+    return hands[b.bot].cat - hands[a.bot].cat
+      || hands[b.mid].cat - hands[a.mid].cat
+      || topB.cat - topA.cat
+      || mainRank[b.bot] - mainRank[a.bot]
+      || mainRank[b.mid] - mainRank[a.mid]
+      // A high-card chi 3 gets the largest spare cards before any kickers.
+      || (topA.cat === 0 ? topB.score - topA.score : mainRank[b.top] - mainRank[a.top])
+      || hands[b.bot].score - hands[a.bot].score
+      || hands[b.mid].score - hands[a.mid].score
+      || topB.score - topA.score;
+  }
+
   const choices = new Map<number, Choice>();
   const signatures = hands.map(rowSignature);
   const base = 9 * 15 * 15; // Nine categories, up to two ranks per row.
-  const kickers = hands.map(ev => ev.kickers.reduceRight((value, rank) => rank + value / 15, 0));
   for (const top of triples) {
     const rest = all ^ top;
     // The stronger half must go in chi 1. Inspect each unordered pair once.
@@ -97,19 +116,15 @@ export function binhArrangements(hand: Card[]) {
       if (!hands[half] || !hands[other]) continue;
       const mid = hands[half].score <= hands[other].score ? half : other;
       const bot = rest ^ mid;
-      const a = hands[top], b = hands[mid], c = hands[bot];
-      if (a.score > b.score) continue;
+      if (hands[top].score > hands[mid].score) continue;
       const key = (signatures[top] * base + signatures[mid]) * base + signatures[bot];
-      const bonus = binhWinUnits('top', a) + binhWinUnits('mid', b) + binhWinUnits('bot', c);
-      // Reward extra units, then balance the rows, with an emphasis on the
-      // harder-to-build short row. Use the full comparison to break ties.
-      const score = bonus * 300 + a.cat * 220 + b.cat * 140 + c.cat * 100
-        + kickers[top] + kickers[mid] + kickers[bot];
-      if (score > (choices.get(key)?.score ?? -Infinity)) choices.set(key, { top, mid, bot, score });
+      const candidate = { top, mid, bot };
+      const previous = choices.get(key);
+      if (!previous || compareChoices(candidate, previous) < 0) choices.set(key, candidate);
     }
   }
   const shortlist: Choice[] = [];
-  for (const candidate of [...choices.values()].sort((a, b) => b.score - a.score)) {
+  for (const candidate of [...choices.values()].sort(compareChoices)) {
     // Don't propose weakening a row without improving at least one other row.
     if (shortlist.some(better => BINH_ROWS.every(({ key }) =>
       hands[better[key]].score >= hands[candidate[key]].score))) continue;

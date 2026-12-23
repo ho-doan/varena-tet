@@ -66,7 +66,7 @@ export const RULES_TEXT = [
   {
     id: 'binh',
     title: 'Mậu Binh (Xập Xám)',
-    body: 'Chạm hai lá để đổi chỗ hoặc chọn Tự xếp. Chi 1 (5 lá) ≥ chi 2 (5 lá) ≥ chi 3 (3 lá). Binh lủng thua như sập 3 chi, kể cả thưởng của đối thủ. Hai bên cùng lủng thì hòa.',
+    body: 'Chi 1 (5 lá) ≥ chi 2 (5 lá) ≥ chi 3 (3 lá). Chạm hai lá để đổi chỗ. Tự xếp ưu tiên bộ mạnh theo thứ tự trên và dành lá lẻ lớn cho mậu thầu chi 3. Binh lủng thua như sập 3 chi, kể cả thưởng của đối thủ. Hai bên cùng lủng thì hòa.',
     extra: 'Thắng chi thường ×1. Chi 1 có tứ quý ×8, thùng phá sảnh ×10. Chi 2 có cù lũ ×4, tứ quý ×16, thùng phá sảnh ×20. Chi 3 có sám ×6. Thắng cả ba chi thêm 3 chi. Tới trắng tính riêng với sảnh rồng cuốn, sảnh rồng, đồng màu, 5 đôi 1 sám hoặc lục phé bôn.',
   },
   {

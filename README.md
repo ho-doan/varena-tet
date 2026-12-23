@@ -40,7 +40,7 @@ Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhậ
 ## Gợi ý bài
 
 - Trong Tiến Lên và Sâm, chạm bóng đèn nhiều lần để xem các nước đánh khác nhau. Đổi cách sắp bài theo số hoặc chất vẫn giữ lựa chọn. Bấm **Đánh** khi đã chọn xong.
-- Trong Mậu Binh, bấm **Tự xếp** để xem lần lượt tối đa 8 cách xếp hợp lệ. Ví dụ **2/5** là cách thứ hai trong năm cách. Xem hết sẽ quay lại cách đầu. Bạn vẫn có thể đổi hai lá trước khi báo binh.
+- Trong Mậu Binh, bấm **Tự xếp** để xem lần lượt tối đa 8 cách xếp hợp lệ. Máy ưu tiên loại bộ mạnh ở chi 1 rồi chi 2 và dành lá lẻ lớn cho chi 3 nếu chi này là mậu thầu. Ví dụ **2/5** là cách thứ hai trong năm cách. Xem hết sẽ quay lại cách đầu. Bạn vẫn có thể đổi hai lá trước khi báo binh.
 
 ## Xem bài và so điểm
 
