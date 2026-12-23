@@ -75,6 +75,8 @@ Khi xếp Mậu Binh hoặc lật Bài Cào đồng thời, mọi người dùng
 - Hạng từ nhỏ đến lớn là 3, 4, …, 10, J, Q, K, A, 2. Cùng hạng so chất ♠ < ♣ < ♦ < ♥. Có thể đánh lá lẻ, đôi, sám, tứ quý, sảnh từ 3 lá, 3 hoặc 4 đôi thông. Sảnh và đôi thông phải liên tiếp, không chứa 2.
 - Thông thường phải chặn cùng loại, cùng số lá và lá cao nhất mạnh hơn. Người mở vòng không được bỏ. Khi các đối thủ đều bỏ, người vừa đánh mở vòng tiếp. Nếu họ đã hết bài, chuyển quyền mở cho ghế kế tiếp còn chơi.
 - **4 đôi thông được chặt ngoài lượt**, kể cả đã bỏ trong vòng đó, miễn bộ trên bàn vẫn còn và chặt được. Không thể tự chặt bài của mình. Ví dụ A đánh 2♥, đang đến lượt B, C có thể chặt ngay bằng 4 đôi thông.
+- **Canh 4 đôi** áp dụng cho vòng hiện tại. Ai còn chơi cũng có thể bật hoặc tắt trước khi người cuối bỏ lượt, kể cả đã bỏ lượt hoặc không có 4 đôi thông. Nếu có đối thủ đang canh và bộ cuối là một heo, đôi heo, 3 đôi thông, tứ quý hoặc 4 đôi thông, bàn giữ bộ đó thêm tối đa **5 giây**. Thông báo chung không nêu tên hay số người canh.
+- Trong 5 giây chung, người canh có bộ hợp lệ được bấm **Chặt ngay**. Ai cũng có thể canh giả rồi bấm **Không chặt**. Khi tất cả người canh đều từ chối hoặc hết giờ, người giữ cái mở vòng mới theo luật thường. Nếu có người chặt, máy xử lý bộ hợp lệ đầu tiên và tính điểm như bình thường. Canh tự tắt sau quyết định hoặc khi sang vòng mới.
 
 | Bộ đánh ra | Có thể chặt | Người bị chặt trả ngay |
 |---|---|---:|

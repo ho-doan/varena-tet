@@ -42,6 +42,12 @@ Hệ số hiện bên tên bộ khi xếp hợp lệ. Ví dụ, thắng chi 2 b�
 
 **Thời gian xếp là 45 giây.** Mọi người cùng xếp dùng chung hạn lượt. Khi chuyền máy, mỗi người có 45 giây. Đổi lá, tự xếp và báo binh sớm không gia hạn lượt cho người còn lại. Những trò khác vẫn có 15 giây. [Đồng hồ](src/game/turns.ts) · [Kiểm thử hết giờ](tests/regressions.test.ts)
 
+### Tiến Lên · Canh 4 đôi
+
+Nút **Canh 4 đôi** chỉ áp dụng cho vòng hiện tại. Người chơi có thể bật sau khi bỏ lượt, kể cả khi trên tay còn ít hơn 8 lá. [Máy chủ](src/server/arena.ts) chỉ xác nhận thao tác với người bật. Khi mọi người bỏ lượt, [luật Tiến Lên](src/game/engines/tienlen.ts) xét bộ công khai trên bàn và yêu cầu canh của đối thủ để mở 5 giây chung. Bàn vẫn hiện bộ bài cùng dòng “Đang cân nhắc chặt 4 đôi thông…”. Trong thời gian này, bài chọn trước và bot đều chờ. Hết giờ canh không đánh dấu ai vắng mặt.
+
+Ví dụ A đánh 2♥. B còn 3 lá, bỏ lượt rồi bật canh giả. C có 4 đôi thông, cũng bật canh rồi bỏ lượt. B có thể chọn **Không chặt**. C vẫn được **Chặt ngay** trong thời gian còn lại. Với mức cược 100, A mất 300, C nhận 300, B không mất điểm.
+
 ### Khi bấm gợi ý nhiều lần
 
 - **Tiến Lên và Sâm.** Mỗi lần bấm chọn một bộ khác trong cùng lượt. [Cách xếp thứ tự](src/game/engines/playHints.ts) ưu tiên nước về ngay, phòng người kế tiếp còn một lá và tính số bộ ít nhất còn lại nếu mình được liên tục mở lượt. Ví dụ khi cần đè 3♦, tay có 4♠ 4♦ 4♥ 5♠ 6♠ 7♠ 8♠ 10♣ thì gợi ý 10♣ trước để giữ sám 4 và sảnh 5–8. Không dùng bài úp của đối thủ.

@@ -5,6 +5,7 @@ import { WebSocket } from 'ws';
 import { createArena, type Peer } from '../src/server/arena.ts';
 import { GAME_LIST } from '../src/game/engines/meta.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
+import { createDeck } from '../src/game/cards.ts';
 
 interface Response {
   type: string;
@@ -25,6 +26,53 @@ async function request(client: WebSocket, command: object, type = 'room:state', 
   }
   throw new Error('Missing response for ' + JSON.stringify(command));
 }
+
+test('Tiến Lên room: a bluff is private, delays the queued lead and expires without AFK', t => {
+  const arena = createArena(true);
+  t.after(() => arena.dispose());
+  const events: string[] = [];
+  const peer = (name: string): Peer => ({
+    readyState: 1, close() {},
+    invalidate() { events.push(name); },
+    send(data) {
+      const message = JSON.parse(data);
+      if (message.type === 'error') assert.fail(message.error);
+      events.push(name);
+    },
+  });
+  const host = peer('host'), guest = peer('guest');
+  const owner = arena.connect(host);
+  arena.connect(guest);
+  arena.receive(host, { type: 'room:create', gameId: 'tienlen' });
+  const room = arena.rooms.get(owner.roomCode!)!;
+  arena.receive(guest, { type: 'room:join', code: room.code });
+  arena.receive(guest, { type: 'room:seat', position: 1 });
+  arena.receive(guest, { type: 'room:ready', ready: true, autoReady: false });
+  room.tienLenRules.allowInstantWin = false;
+  arena.receive(host, { type: 'room:start' });
+  const game = room.gameState!;
+  assert.ok(game.gameId === 'tienlen');
+  game.currentTurn = 0;
+  game.mustIncludeCardId = null;
+  const deck = createDeck();
+  game.players[0].hand = deck.filter(c => ['2H', '7C', '9D'].includes(c.id));
+  game.players[1].hand = deck.filter(c => c.id === '3S');
+  arena.receive(host, { type: 'game:action', action: { type: 'play', cardIds: ['2H'] } });
+  arena.receive(host, { type: 'game:queue', cardIds: ['7C'] });
+  events.length = 0;
+  arena.receive(guest, { type: 'game:action', action: { type: 'watch_four_pairs', enabled: true } });
+  assert.deepEqual(events, ['guest']);
+  arena.receive(guest, { type: 'game:action', action: { type: 'pass' } });
+  assert.ok(game.fourPairsWindow);
+  assert.equal(game.lastCombo?.cards[0].id, '2H');
+  game.turnEndsAt = Date.now() - 1;
+  arena.sweep(Date.now());
+  assert.ok(!game.fourPairsWindow);
+  assert.equal(game.lastCombo?.cards[0].id, '7C');
+  assert.equal(game.players[0].queuedCardIds, undefined);
+  assert.equal(game.currentTurn, 1);
+  assert.ok(room.players.every(p => !p.afk));
+});
 
 for (const { id } of GAME_LIST) for (const guestReady of [false, true]) {
   test(`${id}: a timed-out host can play again with a ${guestReady ? 'ready' : 'waiting'} guest`, t => {

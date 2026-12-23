@@ -48,6 +48,7 @@ Nút loa điều khiển toàn bộ âm thanh từ màn hình chào. Trong sản
 
 ## Gợi ý bài
 
+- Trong Tiến Lên, bật **Canh 4 đôi** trước khi người cuối bỏ lượt để có thêm 5 giây quyết định nếu bộ cuối có thể bị 4 đôi thông chặt hoặc đè. Có thể bật để đánh lừa đối thủ dù bạn không có 4 đôi thông. Bàn không hiển thị ai đang canh.
 - Trong Tiến Lên và Sâm, chạm bóng đèn nhiều lần để xem các nước đánh khác nhau. Đổi cách sắp bài theo số hoặc chất vẫn giữ lựa chọn. Bấm **Đánh** khi đã chọn xong.
 - Trong Mậu Binh, bấm **Tự xếp** để xem lần lượt tối đa 8 cách xếp hợp lệ. Máy ưu tiên loại bộ mạnh ở chi 1 rồi chi 2 và dành lá lẻ lớn cho chi 3 nếu chi này là mậu thầu. Ví dụ **2/5** là cách thứ hai trong năm cách. Xem hết sẽ quay lại cách đầu. Bạn vẫn có thể đổi hai lá trước khi báo binh.
 
