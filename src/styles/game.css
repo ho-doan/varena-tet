@@ -973,8 +973,49 @@ html:has(.table-shell[data-table-phase='playing']) {
   padding: 6px 12px;
 }
 
-.center-cards .card + .card {
-  margin-left: -18px;
+.cate-cards {
+  width: 100%;
+  gap: 6px;
+}
+
+.cate-cards > .card, .cate-reserve {
+  width: min(4.5rem, 9dvh);
+  height: auto;
+  aspect-ratio: 12 / 17;
+  flex-shrink: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.cate-reserve {
+  position: relative;
+}
+
+.cate-reserve .card {
+  width: 100%;
+  height: 100%;
+}
+
+.cate-reserve > span {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  background: var(--mahogany);
+  color: var(--brass-bright);
+  font-size: clamp(9px, 22cqi, 12px);
+  font-weight: 700;
+}
+
+@container (width < 3.25rem) {
+  .cate-cards .card-corner-tl { top: 5%; left: 8%; }
+  .cate-cards .card-rank { font-size: clamp(10px, 32cqi, 15px); }
+  .cate-cards .card-suit { font-size: clamp(9px, 26cqi, 13px); }
+  .cate-cards :is(.card-pips, .card-court, .card-ace, .card-corner-br) { display: none; }
+}
+
+@media (orientation: portrait) and (max-width: 680px) {
+  .cate-cards { flex-wrap: wrap; }
+  .cate-cards > .card, .cate-reserve { width: min(29%, 7dvh, 4.5rem); }
 }
 
 .felt-table[data-game-id='cate'] .table-watermark {
@@ -1008,9 +1049,6 @@ html:has(.table-shell[data-table-phase='playing']) {
 }
 
 @media (max-width: 700px) {
-  .felt-table .cate-cards .card + .card {
-    margin-left: -24px;
-  }
   .cate-round, .cate-hint {
     font-size: 12px;
   }
@@ -3219,10 +3257,6 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   .center-cards {
     min-height: 74px;
     padding: 2px 4px;
-  }
-
-  .center-cards .card + .card {
-    margin-left: -16px;
   }
 
   .player-phom-tray {

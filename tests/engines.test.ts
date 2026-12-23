@@ -5,7 +5,7 @@
 
 import { SUITS, RANKS, createDeck, type Card } from '../src/game/cards.ts';
 import { isPlayerAction, isViewer, type GameState, type GameStates } from '../src/game/gameTypes.ts';
-import { getOpponentDisplayCards, mapOpponentSeats, seatPoint } from '../src/game/table/seats.ts';
+import { getCateResultCards, getOpponentDisplayCards, mapOpponentSeats, seatPoint } from '../src/game/table/seats.ts';
 import { selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
@@ -1166,6 +1166,7 @@ test('Cát Tê: instant wins require six cards, with the opener breaking ties', 
   assert.equal(g.phase, 'gameover');
   assert.equal(g.results?.[0].playerId, 'p1');
   assert.deepEqual(g.players.map(p => p.delta), [-50, 250, -50, -50, -50, -50]);
+  assert.deepEqual(getCateResultCards(g.players[1], g.cateTricks), g.players[1].hand);
   assert.ok(!applyAction(g, 'p1', { type: 'discard', cardId: '8S' }).ok);
 });
 
@@ -1202,6 +1203,9 @@ test('Cát Tê: dead seats skip chưng, the sixth trick follows the chưng winne
   assert.equal(g.players[2].statusText, 'Chết tùng');
   play(1, 'QD');
   assert.equal(g.currentTurn, 0);
+  const opponent = sanitizeStateForPlayer(g, 'p0');
+  assert.deepEqual(opponent.cateTricks![4][0].card, c('QD'));
+  assert.deepEqual(opponent.players[1].hand, [{ hidden: true }]);
   assert.ok(!applyAction(g, 'p2', { type: 'discard', cardId: '5S' }).ok);
   const offSuit = structuredClone(g);
   offSuit.players[1].hand = cards('KC');
@@ -1210,6 +1214,7 @@ test('Cát Tê: dead seats skip chưng, the sixth trick follows the chưng winne
   play(0, 'AD');
   assert.equal(g.phase, 'gameover');
   assert.deepEqual(g.cateTricks[5].map(p => p.card), cards('2H', 'KH'));
+  assert.deepEqual(g.players.map(p => getCateResultCards(p, g.cateTricks)), [cards('2H'), cards('KH'), []]);
   assert.equal(g.results?.[0].playerId, 'p1');
   assert.deepEqual(g.players.map(p => p.delta), [-100, 200, -100]);
   assert.equal(g.settlements?.length, 6);
@@ -1227,6 +1232,7 @@ test('Cát Tê: taking all four early tricks ends the hand at one bet per oppone
   assert.equal(g.cateTricks.length, 4);
   assert.deepEqual(g.players.map(p => p.delta), [200, -100, -100]);
   assert.ok(g.players.every(p => p.hand.length === 2));
+  assert.deepEqual(getCateResultCards(g.players[1], g.cateTricks), [{ hidden: true }]);
 });
 
 test('All engines complete end-to-end with bots and preserve hidden-card privacy', () => {

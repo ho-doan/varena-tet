@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { GAME_META } from '../game/engines/meta';
 import { formatScore, getAvatarUrl } from '../game/components/utils';
+import { formatCardText } from '../game/cards';
 import { roundAwards } from '../game/showdown';
 import { isCard, type Seat, type TableCard, type TableState } from '../game/gameTypes';
-import { getOpponentDisplayCards, seatPoint } from '../game/table/seats';
+import { getCateResultCards, getOpponentDisplayCards, seatPoint } from '../game/table/seats';
 import { CardBack, CardFace } from './cards/PlayingCard';
 import { CoinIcon } from './icons/TableIcons';
 import { useMotion } from './MotionSettings';
@@ -12,7 +13,7 @@ import { Showdown } from './Showdown';
 import '../styles/round.css';
 
 function Crown() {
-  return <svg viewBox="0 0 40 30" className="shrink-0 w-[clamp(1.1rem,3vw,2rem)] drop-shadow-md" role="img"
+  return <svg viewBox="0 0 40 30" className="block w-[clamp(1rem,14cqi,1.75rem)] drop-shadow-md" role="img"
     aria-label="Thắng ván" data-crown="">
     <path fill="#e39616" stroke="#ffed9a" strokeWidth="1.6" strokeLinejoin="round" d="M7 22 3 7l10 6 7-10 7 10 10-6-4 15Z" />
     <path fill="#ffe27a" d="m7 22 6-9 7 9 7-9 6 9zM20 3l-3 11 3 5 3-5z" />
@@ -47,34 +48,34 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
   const { row, winner } = award;
   const { ref, className } = usePlayerEffects(seat.id);
   const count = game.players.length;
-  const compact = count > 6;
-  const size = compact ? 'h-[21%] w-[20%] landscape:max-lg:flex-row'
+  const size = count > 6 ? 'h-[21%] w-[20%]'
     : count === 2 ? 'h-[39%] w-[86%]'
     : game.gameId === 'poker' ? 'h-[30%] w-[29%]'
     : count === 3 ? 'h-[39%] w-[44%]'
     : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
   // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
-  let cards = onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
+  let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
+    : onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
   if (!cards.length && seat.seat === game.lastPlayerIndex && game.lastCombo) cards = game.lastCombo.cards;
-  if (game.gameId === 'cate') {
-    cards = [...game.cateTricks?.flat().filter(play => play.seat === seat.seat).map(play => play.card) ?? [], ...cards];
-  }
   const avatar = <img src={getAvatarUrl(seat, seat.seat)} data-chat-avatar={seat.id} alt=""
-    className="block size-[clamp(1.5rem,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
+    className="block size-[min(22cqi,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
   const label = game.gameId === 'tienlen' && row.handLabel.includes(' · Hạng ') ? 'Hạng ' + row.rank : row.handLabel;
-  return <div className={`absolute @container flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center ${size}`}
+  const [hand, bestFive] = game.gameId === 'poker' ? label.split(' · ') : [label];
+  return <div className={`absolute flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center [container-type:size] ${size}`}
     data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
-    <div ref={ref} className={`relative flex max-w-full shrink-0 items-center justify-center gap-1 rounded-xl border bg-[#300608ed] px-1.5 py-1 shadow-lg
-      text-[clamp(9px,9cqi,1rem)] leading-tight sm:gap-2 sm:px-2 @max-[8rem]:gap-0.5 @max-[8rem]:px-0.5 ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'}
-      ${compact ? 'max-md:flex-col max-md:gap-0.5 max-md:px-1 landscape:max-lg:max-w-[48%] landscape:max-lg:px-0.5 landscape:max-lg:py-0.5 landscape:max-lg:text-[.65rem]' : ''} ${className}`}>
-      {winner && <span className={compact ? 'max-lg:absolute max-lg:-top-2 max-lg:-left-2' : 'shrink-0'}><Crown /></span>}
-      {onChat ? <button type="button" onClick={onChat} className={`shrink-0 rounded-full border-0 bg-transparent p-0 ${compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}`}
-        aria-label="Chat nhanh">{avatar}</button> : <span className={compact ? 'max-lg:hidden' : 'landscape:max-lg:hidden @max-[8rem]:hidden'}>{avatar}</span>}
-      <div className="min-w-0 wrap-anywhere">
-        <strong className="block" title={row.name}>{row.name}</strong>
-        <small className={`block font-normal text-(--ink-secondary) landscape:max-lg:hidden ${compact ? 'max-md:hidden' : ''}`} title={row.handLabel}>{label}</small>
-      </div>
-      <strong data-payout={row.delta} className={`shrink-0 tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
+    <div ref={ref} className={`result-badge relative grid max-w-full shrink-0 items-center rounded-xl border bg-[#300608ed] py-1 shadow-lg
+      ${winner && game.gameId === 'cate' ? 'mt-[min(8cqh,1rem)]' : ''}
+      leading-tight ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'} ${className}`}>
+      {winner && <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[80%]"><Crown /></span>}
+      {onChat ? <button type="button" onClick={onChat} className="result-avatar rounded-full border-0 bg-transparent p-0"
+        aria-label="Chat nhanh">{avatar}</button> : <span className="result-avatar">{avatar}</span>}
+      <strong className="result-name truncate" title={row.name}>{row.name}</strong>
+      <small className="result-hand line-clamp-2 text-balance text-(--ink-secondary)" title={row.handLabel}>
+        {hand}{bestFive && <span className="@max-[6rem]:hidden @max-[15rem]:block">
+          <span className="@max-[15rem]:hidden"> · </span>{bestFive}
+        </span>}
+      </small>
+      <strong data-payout={row.delta} className={`whitespace-nowrap tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
         {formatScore(row.delta)}
       </strong>
     </div>
@@ -125,6 +126,9 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
     if (!reduced && animate && board.current) return animatePayout(board.current);
   }, [reduced, animate]);
   const middle = game.board;
+  const lastLead = game.cateTricks?.[5]?.[0];
+  // With three or six seats the diagonal neighbours extend farther into the board.
+  const boardWidth = [3, 6].includes(game.players.length) ? 'w-[30%]' : 'w-[38%]';
   return <>
     <div id="round-result" role="region" aria-label={`Kết quả ván ${GAME_META[game.gameId].name}`} hidden={details}
       ref={board} className="absolute inset-[3%] z-10">
@@ -133,8 +137,10 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
         return <ResultSeat key={seat.id} seat={seat} game={game} award={award} bottomSeat={bottomSeat}
           onChat={seat.id === viewerId ? onChat : undefined} />;
       })}
-      <div role="status" className="absolute top-1/2 left-1/2 h-[19%] w-[38%] -translate-1/2 text-center text-xs text-amber-100 sm:text-base">
-        {middle?.length ? <Cards cards={middle} /> : <span className={game.players.length === 2 ? 'grid h-full place-items-center overflow-hidden leading-tight' : 'sr-only'}>{game.log}</span>}
+      <div role="status" className={`absolute top-1/2 left-1/2 h-[19%] ${boardWidth} -translate-1/2 text-center text-xs text-amber-100 sm:text-base`}>
+        {middle?.length ? <Cards cards={middle} /> : lastLead && isCard(lastLead.card) ?
+          <span className="grid h-full content-center leading-tight">Lá cuối<strong>Mở {formatCardText(lastLead.card)}</strong></span>
+          : <span className={game.players.length === 2 ? 'grid h-full place-items-center overflow-hidden leading-tight' : 'sr-only'}>{game.log}</span>}
       </div>
       {!reduced && animate && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
         <span key={row.playerId + '-' + i} data-coin={index} data-order={i} aria-hidden="true"

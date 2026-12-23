@@ -1,3 +1,34 @@
+/* Size the result by its seat, since the same table can have two to nine players. */
+.result-badge {
+  grid-template-areas: "avatar name payout" "avatar hand hand";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: .45em;
+  padding-inline: .5em;
+  font-size: clamp(11px, 8cqi, 1rem);
+}
+.result-avatar { grid-area: avatar; }
+.result-name { grid-area: name; }
+.result-hand { grid-area: hand; font-size: max(10px, .875em); }
+.result-badge [data-payout] { grid-area: payout; }
+
+@container (width < 15rem) {
+  .result-badge {
+    grid-template-areas: "avatar name" "avatar payout" "hand hand";
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+@container (width < 8rem) {
+  .result-badge {
+    grid-template-areas: "name" "payout" "hand";
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: .25em;
+  }
+  .result-avatar { display: none; }
+}
+@container (height < 7rem) {
+  .result-hand { display: none; }
+  .result-badge { font-size: clamp(10px, 12cqh, 14px); }
+}
 .compare-hand, .chi-details div {
   background: rgba(62, 8, 11, .75);
   border: 1px solid #f4ce672b;

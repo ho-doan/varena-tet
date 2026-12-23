@@ -1,4 +1,4 @@
-import { isCard, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
+import { isCard, type CatePlay, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
 import { showPokerHand } from '../engines/poker.ts';
 
 // Starting at six o'clock, increasing seat numbers go left, up, then right.
@@ -24,6 +24,15 @@ export function mapOpponentSeats(players: Seat[], viewerIdx: number) {
     player: players[(viewerIdx + i + 1) % count],
     anchor: anchors[count]?.[i] ?? `ring-${i}`,
   }));
+}
+
+// A sweep ends on trick four. An instant win has no plays to show.
+export function getCateResultCards(seat: Seat, tricks: CatePlay[][]): TableCard[] {
+  const last = tricks.at(-1);
+  if (!last?.length) return seat.hand;
+  const play = last.find(p => p.seat === seat.seat);
+  if (!play) return [];
+  return [play.down ? { hidden: true } : play.card];
 }
 
 export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {

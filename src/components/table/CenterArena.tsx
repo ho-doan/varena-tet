@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import { isCard, type PlayerAction, type TableState, type Viewer } from '../../game/gameTypes';
 import { formatChips } from '../../game/components/utils';
 import { RANK_LABEL, formatCardText, type Card } from '../../game/cards';
@@ -62,20 +62,28 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     const tricks = game.cateTricks!;
     const round = tricks.length;
     const trick = tricks.at(-1)!;
-    const high = cateHigh(trick);
-    const phase = round === 6 ? 'Lá cuối' : round === 5 ? 'Chưng bài' : `Vòng ${round}/4`;
-    const instruction = high ? `${game.players[high.seat].name} · ${formatCardText(high.card)}`
-      : game.phase === 'gameover' ? 'Thắng trắng' : round === 1 ? 'Giành tùng' : `${game.players[game.currentTurn].name} mở vòng`;
+    // The last play closes the trick immediately. Keep it visible until the next lead.
+    const previous = !trick.length && round > 1;
+    const shown = previous ? tricks[round - 2] : trick;
+    const high = cateHigh(shown);
+    const phase = round === 5 ? 'Chưng bài' : `Vòng ${round}/4`;
+    const instruction = !previous && high ? `${game.players[high.seat].name} · ${formatCardText(high.card)}`
+      : round === 5 ? '1 ngửa, 1 úp' : round === 1 ? 'Giành tùng' : `${game.players[game.currentTurn].name} mở vòng`;
     return <>
-      <div className="cate-round max-lg:landscape:py-0! max-lg:landscape:text-xs!" id="cate-round">{phase} · {instruction}</div>
-      <div className="center-cards cate-cards max-lg:landscape:min-h-0! max-lg:landscape:p-0!
-        max-lg:landscape:[&>.card]:w-[9dvh]! max-lg:landscape:[&>.card]:h-[12.75dvh]! max-lg:landscape:[&>.card+.card]:-ml-[3dvh]!" key={round}>
-        {!trick.length && game.phase !== 'gameover' && <span className="landscape:max-lg:sr-only">{game.currentTurn === viewer?.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
-        {trick.map(({ seat, card, down }) => down || !isCard(card)
-          ? <CardBack key={seat} />
-          : <CardFace key={seat} card={card} extraClass={seat === high?.seat ? 'cate-high' : ''} delay={0} tilt={0} />)}
+      <div className="cate-round max-lg:landscape:py-0! max-lg:landscape:text-base!" id="cate-round">{phase} · {instruction}</div>
+      {previous && <small className="cate-hint">Bài vòng {round - 1}</small>}
+      <div className="center-cards cate-cards" role="group" aria-label={previous ? 'Bài vòng trước' : 'Bài đang đánh'} key={previous ? round - 1 : round}>
+        {!shown.length && <span className="landscape:max-lg:sr-only">{game.currentTurn === viewer?.seat ? 'Chọn một lá để đánh' : 'Chờ lá mở vòng'}</span>}
+        {shown.map(({ seat, card, down }) => <Fragment key={seat}>
+          {down || !isCard(card) ? <CardBack /> :
+            <CardFace card={card} extraClass={seat === high?.seat ? 'cate-high' : ''} delay={0} tilt={0} />}
+          {round === 5 && !previous && seat === high?.seat && <div className="cate-reserve" role="img"
+            aria-label={`Lá cuối của ${game.players[seat].name} đang úp`}>
+            <CardBack /><span>Lá cuối</span>
+          </div>}
+        </Fragment>)}
       </div>
-      {!!high && game.phase === 'playing' && game.currentTurn === viewer?.seat &&
+      {!!trick.length && game.currentTurn === viewer?.seat &&
         <span className="cate-hint landscape:max-lg:sr-only">Đè bằng lá lớn hơn cùng chất hoặc úp bài</span>}
     </>;
   }

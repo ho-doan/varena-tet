@@ -387,7 +387,7 @@ Ngay khi chia bài, xét lần lượt **tứ quý**, **6 lá đồng chất**, 
 
 1. Người mở vòng chọn một lá ngửa. Mỗi người tiếp theo đánh một lá cùng chất và lớn hơn lá ngửa cao nhất hiện tại, hoặc úp một lá bất kỳ. Có thể chủ động úp dù có lá đè được. Đối thủ không thấy lá úp trong ván.
 2. Trong 4 vòng đầu, mỗi vòng thắng được 1 tùng và quyền mở vòng kế tiếp. Hết vòng 4, ai chưa thắng vòng nào thì chết tùng. Nếu một người thắng cả 4 vòng, ván kết thúc ngay.
-3. Vòng 5, người thắng vòng 4 chưng một trong hai lá còn lại. Những người có tùng lần lượt đè hoặc úp như các vòng trước.
+3. Vòng 5, người thắng vòng 4 chưng ngửa một trong hai lá và giữ kín lá còn lại cho vòng 6. Những người có tùng lần lượt đè hoặc úp như các vòng trước.
 4. Vòng 6 tự lật lá cuối của các nhà còn chơi. Người thắng chưng mở trước. Chỉ xét các lá cùng chất với lá mở vòng 6, lá cao nhất thắng ván.
 
 Ví dụ A thắng chưng bằng A♦ và mở lá cuối 8♣. B giữ 10♣, C giữ K♥. B thắng vì 10♣ lớn hơn 8♣ và K♥ khác chất.

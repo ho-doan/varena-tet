@@ -61,7 +61,7 @@ export const RULES_TEXT = [
     id: 'cate',
     title: 'Cát Tê (Sắc Tê)',
     body: '2–6 người, mỗi người 6 lá. Đánh lá lớn hơn cùng chất hoặc úp một lá. A cao nhất, 2 thấp nhất. Người thắng vòng được 1 tùng và mở vòng sau. Hết vòng 4, ai chưa có tùng bị loại. Nếu chỉ một người có tùng, người đó thắng ngay.',
-    extra: 'Vòng 5 chưng bài. Người thắng chưng mở lá cuối, lá cao nhất cùng chất với lá mở thắng ván. Tứ quý, 6 lá đồng chất hoặc cả 6 lá dưới 6 được thắng trắng. Mỗi nhà thua trả 1 cược.',
+    extra: 'Vòng 5, người thắng vòng 4 chưng ngửa 1 lá và giữ kín lá còn lại. Các nhà còn tùng lần lượt đè hoặc úp. Vòng 6 tự lật lá cuối, bắt đầu từ người thắng chưng. Lá cao nhất cùng chất với lá mở thắng ván. Tứ quý, 6 lá đồng chất hoặc cả 6 lá dưới 6 được thắng trắng. Mỗi nhà thua trả 1 cược.',
   },
   {
     id: 'binh',

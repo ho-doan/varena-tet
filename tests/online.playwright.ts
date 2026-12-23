@@ -189,7 +189,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       await Promise.all(clients.map(c => c.page.locator('#btn-room-settings').click()));
     } else if (count >= 5) await host.locator('#btn-room-settings').click();
     if (count >= 5) {
-      assert.ok(await host.locator('#room-change-game option[value="tienlen"]').isDisabled());
+      assert.ok(await host.locator('#room-change-game option[value="tienlen"]').evaluate(option => option.matches(':disabled')));
     }
     if (id === 'sam') {
       const option = { name: 'Sâm Lốc · Tới trắng' };
@@ -220,6 +220,7 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       assert.equal(await host.locator('#phom-fish-card').getAttribute('data-card-id'), fish.id);
     }
     await host.screenshot({ path: `${output}/${tag}-deal.png` });
+    if (id === 'cate') await host.setViewportSize({ width: 375, height: 740 });
     if (id === 'sam') {
       assert.ok(states.every(s => s.gameState?.phase === 'declaring' && s.gameState.samInstantWin === false));
       assert.ok(states[0].gameState!.players.every(p => p.hand.length === 10));
@@ -227,6 +228,27 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     while (true) {
       const game = states[0].gameState!;
       checkViews(states, count);
+      if (id === 'cate' && game.phase === 'playing') {
+        const tricks = game.cateTricks!;
+        const current = tricks.at(-1)!;
+        const shown = current.length ? current : tricks.at(-2) ?? [];
+        const row = host.locator('.cate-cards');
+        if (shown.length) {
+          await row.locator(':scope > .card').nth(shown.length - 1).waitFor();
+          const faces = shown.flatMap(p => !p.down && 'id' in p.card ? [p.card.id] : []);
+          assert.deepEqual(await row.locator('[data-card-id]').evaluateAll(cards =>
+            cards.map(c => c.getAttribute('data-card-id'))), faces);
+          const boxes = await row.locator('.card').evaluateAll(cards => cards.map(c => c.getBoundingClientRect().toJSON()));
+          for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+            assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, 'Overlapping Cát Tê cards');
+          }
+          if (tricks.length === 5 && current.length) {
+            assert.equal(await row.locator('.cate-reserve .card-back').count(), 1);
+            await host.screenshot({ path: `${output}/${tag}-chung.png` });
+          }
+          if (!current.length && tricks.length === 2) await host.screenshot({ path: `${output}/${tag}-trick.png` });
+        }
+      }
       if (id === 'poker' && game.street === 3 && !events.includes('river')) {
         events.push('river');
         await host.locator('#poker-board [data-card-id]').nth(4).evaluate(el =>
@@ -254,6 +276,15 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
         assert.equal(Number(await seat.locator('[data-payout]').getAttribute('data-payout')), row.delta);
       }
       if (results.some(r => r.delta > 0)) assert.ok(await table.locator('[data-crown]').count());
+      const last = states[0].gameState!.cateTricks?.[5];
+      if (last) {
+        assert.equal(await table.locator('.card').count(), last.length);
+        for (const { seat, card } of last) {
+          assert.ok('id' in card);
+          const player = states[0].gameState!.players[seat];
+          assert.equal(await table.locator(`[data-result-seat="${player.id}"] [data-card-id]`).getAttribute('data-card-id'), card.id);
+        }
+      }
       assert.deepEqual(errors, []);
     }));
     await host.screenshot({ path: `${output}/${tag}-result.png` });
@@ -602,6 +633,45 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.setViewportSize(viewport);
     await checkClockwiseSeats(page, '#table-seats-layer', '.seat-box', 8);
     await page.screenshot({ path: output + '/poker-nine.png' });
+  });
+  await t.test('Poker results keep names, payouts and cards readable on narrow seats', async t => {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await enterLobby(page, url, 'demo1');
+    await localRoom(page, 'poker');
+    await launchBots(page, 5);
+    const result = page.locator('#round-result');
+    for (let turn = 0; turn < 30; turn++) {
+      await page.locator('#btn-bet-call:enabled, #round-result').waitFor();
+      if (await result.isVisible()) break;
+      await page.locator('#btn-bet-call').click();
+    }
+    assert.equal(await result.locator('[data-result-seat]').count(), 6);
+    for (const [width, height] of [[550, 980], [375, 740], [844, 390], [1024, 768]]) {
+      await page.setViewportSize({ width, height });
+      const errors = await result.evaluate(table => {
+        const errors: string[] = [];
+        const board = table.querySelector('[role=status]')!.getBoundingClientRect();
+        const lines = (node: Element) => node.clientHeight / parseFloat(getComputedStyle(node).lineHeight);
+        for (const seat of table.querySelectorAll('[data-result-seat]')) {
+          const badge = seat.querySelector('.result-badge')!;
+          const name = badge.querySelector('.result-name')!;
+          const payout = badge.querySelector('[data-payout]')!;
+          const label = badge.querySelector('.result-hand')!;
+          if (lines(name) > 1.1 || lines(label) > 2.1) errors.push('wrapped text: ' + name.textContent);
+          if (payout.scrollWidth > payout.clientWidth || badge.scrollWidth > badge.clientWidth + 1) errors.push('clipped score');
+          const bounds = seat.getBoundingClientRect();
+          if (bounds.left < board.right && bounds.right > board.left &&
+              bounds.top < board.bottom && bounds.bottom > board.top) errors.push('seat overlaps community cards');
+          const box = badge.getBoundingClientRect();
+          if (box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1) errors.push('badge outside seat');
+          if (seat.querySelector('.card')!.getBoundingClientRect().height < 1) errors.push('missing cards');
+        }
+        return errors;
+      });
+      await page.screenshot({ path: `${output}/poker-result-${width}.png` });
+      assert.deepEqual(errors, [], `poker at ${width}×${height}: ${errors.join(', ')}`);
+    }
   });
   await t.test('Spectator host deals to ready seats in position order and can kick and readmit after a hand', async t => {
     const clients = await Promise.all([0, 1, 2].map(async i => new Client(await browser.newPage({
