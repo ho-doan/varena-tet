@@ -11,7 +11,7 @@ import {
 } from '../engines.ts';
 
 export function computeIsMyTurn(gs: TableState | null, viewer: Seat | null) {
-  if (!gs || !viewer || gs.phase === 'gameover') return false;
+  if (!gs || !viewer || gs.fourPairsWindow || gs.phase === 'gameover') return false;
   if (gs.gameId === 'binh' && gs.phase === 'arranging') return !viewer.submitted;
   if (gs.gameId === 'cao' && gs.phase === 'reveal') return !viewer.done;
   const viewerIdx = gs.players.findIndex((p) => p.id === viewer.id);

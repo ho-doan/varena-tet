@@ -67,7 +67,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
   const effects = usePlayerEffects(player.id);
   const showAll = game.phase === 'gameover';
   const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
-  const isTurn = !showAll && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
+  const isTurn = !showAll && !game.fourPairsWindow && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
   const count = player.handCount ?? player.hand.length;
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
   const stamp = getSeatStamp(player);

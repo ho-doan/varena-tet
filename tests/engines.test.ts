@@ -231,6 +231,78 @@ test('Tiến Lên: only four pairs can interrupt, including after a pass', () =>
   assert.deepEqual(g.players.map(p => p.delta), [-300, 0, 300]);
 });
 
+test('Tiến Lên: a private bluff survives a pass and gives five seconds without requiring eight cards', () => {
+  const game = tienLenDeal(['2H 9S', '6H', '7D 8C']);
+  const watch = { type: 'watch_four_pairs', enabled: true } as const;
+  assert.ok(isPlayerAction(watch));
+  assert.ok(!isPlayerAction({ type: watch.type, enabled: 'true' }));
+  assert.ok(playTurn(game, 'p0', { type: 'play', cardIds: ['2H'] }, 1000).ok);
+  assert.ok(playTurn(game, 'p1', { type: 'pass' }, 2000).ok);
+  const before = sanitizeStateForPlayer(game, 'p2');
+  assert.ok(playTurn(game, 'p1', watch, 2500).ok);
+  assert.deepEqual(sanitizeStateForPlayer(game, 'p2'), before);
+  assert.equal(sanitizeStateForPlayer(game, 'p1').players[1].watchFourPairs, true);
+  assert.ok(playTurn(game, 'p2', { type: 'pass' }, 3000).ok);
+  assert.equal(game.fourPairsWindow, true);
+  assert.equal(game.turnEndsAt, 8000);
+  assert.equal(game.lastCombo?.cards[0].id, '2H');
+  const observer = sanitizeStateForPlayer(game, 'spectator');
+  assert.equal(observer.fourPairsWindow, true);
+  assert.ok(!observer.players.some(p => 'watchFourPairs' in p));
+  assert.ok(!observer.log.includes('P1'));
+  assert.equal(playTurn(game, 'p2', watch, 3100).ok, false);
+  assert.equal(playTurn(game, 'p1', { type: 'play', cardIds: ['6H'] }, 4000).ok, false);
+  assert.equal(queueCards(game, 'p0', ['9S']), false);
+  expireTurn(game, undefined, 7999);
+  assert.equal(game.fourPairsWindow, true);
+  assert.deepEqual(expireTurn(game, undefined, 8000), []);
+  assert.equal(game.turnEndsAt, 23000);
+  assert.equal(game.currentTurn, 0);
+  assert.equal(game.lastCombo, null);
+  assert.ok(!game.fourPairsWindow && game.players.every(p => !p.watchFourPairs && !p.passed && !p.delta));
+});
+
+test('Tiến Lên: multiple watchers share one deadline, and only a valid four-pair play can collect', () => {
+  for (const lead of ['2H', '2S 2H', '3S 3C 4S 4C 5S 5C', '6S 6C 6D 6H', '3S 3C 4S 4C 5S 5C 6S 6C']) {
+    const game = tienLenDeal([lead + ' QD', 'AH', '7S 7C 8S 8C 9S 9C 10S 10C KH']);
+    const watch = { type: 'watch_four_pairs', enabled: true } as const;
+    assert.ok(playTurn(game, 'p0', { type: 'play', cardIds: lead.split(' ') }, 0).ok);
+    for (const id of ['p1', 'p2']) {
+      assert.ok(playTurn(game, id, watch, 1000).ok);
+      assert.ok(playTurn(game, id, { type: 'pass' }, 2000).ok);
+    }
+    assert.ok(game.fourPairsWindow);
+    const deadline = game.turnEndsAt;
+    assert.ok(playTurn(game, 'p1', { ...watch, enabled: false }, 3500).ok);
+    assert.equal(game.turnEndsAt, deadline);
+    const ids = game.players[2].hand.slice(0, 8).map(c => c.id);
+    assert.equal(playTurn(game, 'p2', { type: 'play', cardIds: ids.slice(0, 6) }, 3800).ok, false);
+    assert.ok(playTurn(game, 'p2', { type: 'play', cardIds: ids }, 4000).ok);
+    assert.equal(game.turnEndsAt, 19000);
+    assert.ok(!game.fourPairsWindow && game.players.every(p => !p.watchFourPairs));
+    const paid = lead.split(' ').length !== 8;
+    assert.deepEqual(game.players.map(p => p.delta), paid ? [-300, 0, 300] : [0, 0, 0]);
+    assert.equal(game.settlements.length, paid ? 1 : 0);
+  }
+});
+
+test('Tiến Lên: watching is optional, expires each trick and never delays an ordinary play', () => {
+  for (const [lead, watcher] of [['2H', 'p0'], ['9S', 'p1'], ['2H', 'p1']]) {
+    const game = tienLenDeal([lead + ' 5S', '3D']);
+    assert.ok(playTurn(game, watcher, { type: 'watch_four_pairs', enabled: true }, 0).ok);
+    assert.ok(playTurn(game, 'p0', { type: 'play', cardIds: [lead] }, 1000).ok);
+    assert.ok(playTurn(game, 'p1', { type: 'pass' }, 2000).ok);
+    if (lead === '2H' && watcher === 'p1') {
+      assert.ok(game.fourPairsWindow);
+      assert.ok(playTurn(game, watcher, { type: 'watch_four_pairs', enabled: false }, 2500).ok);
+      assert.equal(game.turnEndsAt, 17500);
+    }
+    assert.ok(!game.fourPairsWindow && game.players.every(p => !p.watchFourPairs));
+    assert.equal(game.lastCombo, null);
+    assert.equal(game.currentTurn, 0);
+  }
+});
+
 test('Tiến Lên: a higher pair of twos charges exactly two bets only when enabled', () => {
   for (const doublePigChop of [false, true]) {
     const g = tienLenDeal(['2S 2C 5S', '2D 2H 7C', '9D'], { doublePigChop, pigScoring: 'suit' });

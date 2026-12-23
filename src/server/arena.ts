@@ -227,11 +227,12 @@ export function createArena(pull = false) {
   function expireRoom(room: Room) {
     const game = room.gameState;
     if (!game?.turnEndsAt || Date.now() < game.turnEndsAt) return false;
+    const wasWaiting = game.fourPairsWindow;
     const expired = expireTurn(game);
     for (const p of room.players) {
       if (!p.isBot && expired.includes(p.id)) p.afk = true;
     }
-    publishTurn(room, isGameOver(game) ? 'win' : 'pass');
+    publishTurn(room, isGameOver(game) ? 'win' : wasWaiting ? '' : 'pass');
     return true;
   }
 
@@ -255,7 +256,7 @@ export function createArena(pull = false) {
 
   function scheduleBotTurn(room: Room, due = false) {
     clearBotTimer(room);
-    if (!room.gameState || room.gameState.phase === 'gameover') return;
+    if (!room.gameState || room.gameState.phase === 'gameover' || room.gameState.fourPairsWindow) return;
 
     let botPlayer: Seat | undefined;
     if (room.gameId === 'binh' && room.gameState.phase === 'arranging') {
@@ -701,9 +702,15 @@ export function createArena(pull = false) {
         sendJson(ws, { type: 'error', error: 'Hành động không hợp lệ.' });
         return;
       }
+      const wasWaiting = room.gameState.fourPairsWindow;
       const res = playTurn(room.gameState, meta.playerId, msg.action);
       if (!res.ok) {
         sendJson(ws, { type: 'error', error: res.error || 'Nước đi không hợp lệ.' });
+        return;
+      }
+      if (msg.action.type === 'watch_four_pairs' && (!wasWaiting || room.gameState.fourPairsWindow)) {
+        // A private toggle must neither notify opponents nor postpone a bot.
+        broadcastRoomState(room, ws);
         return;
       }
       member.afk = false;

@@ -275,8 +275,9 @@ export function mountGame(events: GameEvents) {
     if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.view !== ArenaView.Table ||
         !gs.turnEndsAt || Date.now() < gs.turnEndsAt) return false;
     const seat = appState.activeLocalSeat;
+    const wasWaiting = gs.fourPairsWindow;
     const expired = expireTurn(gs, appState.mode === PlayMode.LocalPair ? seat : undefined);
-    if (!expired.length) return false;
+    if (!expired.length && !wasWaiting) return false;
     clearBotTimer();
     if (gs.phase === 'gameover') {
       appState.privacyLocked = false;
@@ -310,10 +311,15 @@ export function mountGame(events: GameEvents) {
     if ('stockCount' in gs || expireLocal()) return;
     const prevSeat = appState.activeLocalSeat;
     const previousPot = gs.pot ?? 0;
+    const wasWaiting = gs.fourPairsWindow;
     const res = playTurn(gs, viewer.id, action);
     if (!res.ok) {
       playSound('error');
       toast(res.error || 'Nước đi không hợp lệ.', true);
+      return;
+    }
+    if (action.type === 'watch_four_pairs' && (!wasWaiting || gs.fourPairsWindow)) {
+      render();
       return;
     }
     if (res.sound && !isGameOver(gs)) playActionSound(res.sound);
@@ -338,7 +344,7 @@ export function mountGame(events: GameEvents) {
   function scheduleLocalBotTurn() {
     clearBotTimer();
     const gs = appState.gameState;
-    if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.mode !== PlayMode.Bot || gs.phase === 'gameover') return;
+    if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.mode !== PlayMode.Bot || gs.phase === 'gameover' || gs.fourPairsWindow) return;
 
     let botPlayer = null;
     if (gs.gameId === 'binh' && gs.phase === 'arranging') {

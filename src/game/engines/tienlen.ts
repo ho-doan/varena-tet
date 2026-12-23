@@ -81,6 +81,11 @@ export function classifyTienLenCombo(cards: Card[]): TienLenCombo | null {
   return null;
 }
 
+function fourPairsTarget(current: TienLenCombo) {
+  return current.type === '3pairs' || current.type === 'four' || current.type === '4pairs' ||
+    ((current.type === 'single' || current.type === 'pair') && current.cards[0].r === 2);
+}
+
 export function canBeatTienLen(challenger: TienLenCombo | null, current: TienLenCombo | null) {
   if (!challenger) return false;
   if (!current) return true;
@@ -98,9 +103,7 @@ export function canBeatTienLen(challenger: TienLenCombo | null, current: TienLen
   if (challenger.type === 'four') {
     if (isSingle2 || isPair2 || current.type === '3pairs') return true;
   }
-  if (challenger.type === '4pairs') {
-    if (isSingle2 || isPair2 || current.type === '3pairs' || current.type === 'four') return true;
-  }
+  if (challenger.type === '4pairs') return fourPairsTarget(current);
 
   return false;
 }
@@ -138,6 +141,7 @@ export function checkTienLenInstantWin(hand: Card[]) {
 
 export function canInterruptTienLen(state: TableState, seat: number, combo: TienLenCombo | null) {
   return state.gameId === 'tienlen' && state.phase === 'playing' && !!state.lastCombo &&
+    (!state.fourPairsWindow || state.players[seat]?.watchFourPairs) &&
     state.lastPlayerIndex !== seat && !state.players[seat]?.finishedRank &&
     combo?.type === '4pairs' && canBeatTienLen(combo, state.lastCombo);
 }
@@ -351,14 +355,50 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
   return state;
 }
 
+export const FOUR_PAIRS_SECONDS = 5;
+
+function clearWatch(state: Match) {
+  delete state.fourPairsWindow;
+  for (const p of state.players) delete p.watchFourPairs;
+}
+
+export function finishTienLenTrick(state: Match) {
+  let leader = state.lastPlayerIndex!;
+  if (state.players[leader].finishedRank !== null) {
+    leader = nextIndex(state.players.length, leader, i => state.players[i].finishedRank === null);
+  }
+  clearWatch(state);
+  for (const p of state.players) {
+    p.passed = false;
+    if (p.statusText === 'Bỏ lượt') p.statusText = '';
+  }
+  state.lastCombo = null;
+  state.lastPlayerIndex = null;
+  state.skippedBlocker = undefined;
+  state.trickHistory = [];
+  state.currentTurn = leader;
+  state.log = `Vòng mới — ${state.players[leader].name} ra bài.`;
+}
+
 export function applyTienLenAction(state: GameStates['tienlen'], playerId: string, action: PlayerAction): ActionResult {
   const idx = findPlayerIndex(state, playerId);
   if (idx === -1) return { ok: false, error: 'Không tìm thấy người chơi.' };
   if (state.phase === 'declaring' || state.phase === 'catching') return reviewPigs(state, idx, action);
   if (state.phase !== 'playing') return { ok: false, error: 'Ván đấu đã kết thúc.' };
-  if (idx !== state.currentTurn && action.type !== 'play') return { ok: false, error: 'Chưa đến lượt của bạn.' };
   const player = state.players[idx];
   if (player.finishedRank !== null) return { ok: false, error: 'Bạn đã về.' };
+  if (action.type === 'watch_four_pairs') {
+    if (state.fourPairsWindow && (action.enabled || !player.watchFourPairs)) {
+      return { ok: false, error: 'Đã hết thời gian bật theo dõi.' };
+    }
+    if (action.enabled) player.watchFourPairs = true;
+    else delete player.watchFourPairs;
+    if (state.fourPairsWindow && !state.players.some(p => p.watchFourPairs)) finishTienLenTrick(state);
+    return { ok: true, sound: '' };
+  }
+  if ((idx !== state.currentTurn || state.fourPairsWindow) && action.type !== 'play') {
+    return { ok: false, error: 'Chưa đến lượt của bạn.' };
+  }
 
   if (action.type === 'pass') {
     if (!state.lastCombo || state.lastPlayerIndex === null) return { ok: false, error: 'Bạn đang giữ cái, phải đánh ít nhất 1 lá.' };
@@ -379,17 +419,16 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     // If the last player went out, even a single remaining challenger may still respond.
     if (nextIdx === state.lastPlayerIndex || nextIdx === idx) {
-      let leader = state.lastPlayerIndex;
-      if (state.players[leader].finishedRank !== null) {
-        leader = nextIndex(state.players.length, leader, (i) => state.players[i].finishedRank === null);
+      // Only public cards and explicit opt-ins can open the window. A bluff
+      // must look exactly like a real interrupt until someone plays.
+      if (fourPairsTarget(state.lastCombo) && state.players.some(p =>
+        p.watchFourPairs && p.seat !== state.lastPlayerIndex && !p.finishedRank)) {
+        delete state.players[state.lastPlayerIndex].watchFourPairs;
+        state.fourPairsWindow = true;
+        state.log = 'Đang cân nhắc chặt 4 đôi thông…';
+      } else {
+        finishTienLenTrick(state);
       }
-      state.players.forEach((p) => { p.passed = false; if (p.statusText === 'Bỏ lượt') p.statusText = ''; });
-      state.lastCombo = null;
-      state.lastPlayerIndex = null;
-      state.skippedBlocker = undefined;
-      state.trickHistory = [];
-      state.currentTurn = leader;
-      state.log = `Vòng mới — ${state.players[leader].name} ra bài.`;
     } else {
       state.currentTurn = nextIdx;
     }
@@ -407,7 +446,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     if (blocksLastPig(player.hand, removed, state.tienLenRules)) {
       return { ok: false, error: 'Bàn này cấm để heo cuối.' };
     }
-    if (idx !== state.currentTurn && !canInterruptTienLen(state, idx, combo)) {
+    if ((idx !== state.currentTurn || state.fourPairsWindow) && !canInterruptTienLen(state, idx, combo)) {
       return { ok: false, error: 'Ngoài lượt chỉ được chặt bằng 4 đôi thông.' };
     }
 
@@ -419,6 +458,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       return { ok: false, error: 'Bài đánh ra không chặn được bài trên bàn.' };
     }
 
+    if (state.fourPairsWindow) clearWatch(state);
     state.bombEvent = null;
     player.passed = false;
     const doublePigChop = state.tienLenRules.doublePigChop && combo.type === 'pair' && combo.cards[0].r === 2 &&
@@ -454,6 +494,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     state.playedCards.push(...combo.cards);
 
     if (player.hand.length === 0) {
+      delete player.watchFourPairs;
       player.finishedRank = state.finishOrder.length + 1;
       state.finishOrder.push(player.id);
       player.statusText = player.finishedRank === 1 ? 'Về nhất!' : `Về thứ ${player.finishedRank}`;
@@ -468,6 +509,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
           state.liableSeat = skippedBlocker ?? beatenSeat;
         }
         for (const p of untouched) {
+          delete p.watchFourPairs;
           p.finishedRank = state.players.length - untouched.length + 1;
           p.statusText = 'Cóng';
         }
@@ -487,12 +529,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     const nextIdx = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null && !state.players[i].passed);
     if (nextIdx === idx) {
-      const leader = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null);
-      state.players.forEach((p) => { p.passed = false; if (p.statusText === 'Bỏ lượt') p.statusText = ''; });
-      state.lastCombo = null;
-      state.lastPlayerIndex = null;
-      state.trickHistory = [];
-      state.currentTurn = leader;
+      finishTienLenTrick(state);
     } else {
       state.currentTurn = nextIdx;
     }
@@ -532,6 +569,7 @@ function settleKhap(state: Match) {
 }
 
 function startSettlement(state: Match): ActionResult {
+  clearWatch(state);
   if (state.liableSeat !== undefined) {
     finalizeTienLen(state);
     return { ok: true, sound: 'win', finished: true };

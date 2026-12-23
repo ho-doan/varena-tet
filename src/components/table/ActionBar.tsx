@@ -2,17 +2,41 @@ import { formatChips } from '../../game/components/utils';
 import { selectBet, selectPhomActions, selectXiDachActions } from '../../game/table/selectors';
 import type { TableFrame } from '../../game/table/TableSession';
 import type { HandControls } from './useHandControls';
-import { canInterruptTienLen, classifyTienLenCombo, findFourPairsInterrupt } from '../../game/engines/tienlen';
+import { canInterruptTienLen, classifyTienLenCombo, findFourPairsInterrupt, FOUR_PAIRS_SECONDS } from '../../game/engines/tienlen';
 import { pigUnits } from '../../game/engines/tienlenRules';
 import { talaSends } from '../../game/engines/phom';
 import { formatCardText } from '../../game/cards';
 import { canPlayCate } from '../../game/engines/cate';
 import { TableIcon } from '../icons/TableIcons';
 
-export function ActionBar({ frame, controls }: {
-  frame: TableFrame;
-  controls: HandControls;
-}) {
+interface ActionProps { frame: TableFrame; controls: HandControls }
+
+export function ActionBar({ frame, controls }: ActionProps) {
+  const { game, viewer, ctx } = frame;
+  if (game.gameId !== 'tienlen' || game.phase !== 'playing') {
+    return <ActionButtons frame={frame} controls={controls} />;
+  }
+  const watching = !!viewer.watchFourPairs;
+  const toggle = () => ctx.dispatchPlayerAction({ type: 'watch_four_pairs', enabled: !watching });
+  if (game.fourPairsWindow) {
+    if (!watching) return <span>Chờ quyết định chặt…</span>;
+    const combo = findFourPairsInterrupt(game, viewer);
+    return <>
+      {combo && <button type="button" id="btn-tl-chop" className="btn-gold" onClick={() =>
+        ctx.dispatchPlayerAction({ type: 'play', cardIds: combo.cards.map(c => c.id) })}>Chặt ngay · 4 đôi thông</button>}
+      <button type="button" id="btn-tl-decline" className="btn-ghost" onClick={toggle}>Không chặt</button>
+    </>;
+  }
+  return <>
+    <ActionButtons frame={frame} controls={controls} />
+    {!viewer.finishedRank && <button type="button" id="btn-tl-watch" aria-pressed={watching}
+      title={`Giữ bài trên bàn thêm ${FOUR_PAIRS_SECONDS} giây cuối vòng. Có thể bật dù không có 4 đôi thông.`}
+      className={`${watching ? 'btn-emerald' : 'btn-ghost'} max-sm:leading-tight! max-sm:flex-[1.3]!`}
+      onClick={toggle}>{watching ? '✓ Đang canh' : 'Canh 4 đôi'}</button>}
+  </>;
+}
+
+function ActionButtons({ frame, controls }: ActionProps) {
   const { game: gs, viewer, isMyTurn, ctx } = frame;
   const { dispatchPlayerAction: dispatch } = ctx;
   const { selected, bySuit, raiseAmount, setRaiseAmount } = controls;

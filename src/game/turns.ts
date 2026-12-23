@@ -1,6 +1,7 @@
 import { applyAction, autoArrangeBinh, canCoverPhomEaten, evaluateXiDachHand, validateBinhArrangement } from './engines.ts';
 import { activeEaten } from './engines/phom.ts';
 import { blocksLastPig } from './engines/tienlenRules.ts';
+import { finishTienLenTrick, FOUR_PAIRS_SECONDS } from './engines/tienlen.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
 export function turnSeconds(gameId: TableState['gameId']) {
@@ -8,12 +9,19 @@ export function turnSeconds(gameId: TableState['gameId']) {
 }
 
 export function startTurn(game: TableState, now = Date.now()) {
+  if (game.fourPairsWindow) {
+    // The short window may finish earlier than the original turn. Keep its
+    // identifier distinct even if the last player passed with 5s remaining.
+    const deadline = now + FOUR_PAIRS_SECONDS * 1000;
+    game.turnEndsAt = deadline === game.turnEndsAt ? deadline + 1 : deadline;
+    return;
+  }
   // The deadline doubles as the turn identifier, even for consecutive instant plays.
   game.turnEndsAt = game.phase === 'gameover' ? undefined : Math.max(now + turnSeconds(game.gameId) * 1000, (game.turnEndsAt ?? 0) + 1);
 }
 
 export function canQueueCards(game: TableState, player: Seat) {
-  if (game.phase !== 'playing' || player.finishedRank || !player.hand.length || player.seat === game.currentTurn) return false;
+  if (game.phase !== 'playing' || game.fourPairsWindow || player.finishedRank || !player.hand.length || player.seat === game.currentTurn) return false;
   switch (game.gameId) {
     case 'tienlen': case 'sam': return true;
     case 'cate': return (game.cateTricks?.length ?? 0) <= 4 || !!player.tung;
@@ -32,9 +40,13 @@ export function queueCards(game: GameState, playerId: string, ids: string[]) {
 }
 
 function step(game: GameState, id: string, action: PlayerAction, now: number) {
-  const { currentTurn, phase, street, turnStep } = game;
+  const { currentTurn, phase, street, turnStep, fourPairsWindow } = game;
   const result = applyAction(game, id, action);
   if (!result.ok) return result;
+  if (action.type === 'watch_four_pairs') {
+    if (fourPairsWindow && !game.fourPairsWindow) startTurn(game, now);
+    return result;
+  }
   const actor = game.players.find(p => p.id === id)!;
   actor.queuedCardIds = undefined;
   if (game.phase === 'gameover') {
@@ -48,10 +60,15 @@ function step(game: GameState, id: string, action: PlayerAction, now: number) {
 }
 
 export function playTurn(game: GameState, id: string, action: PlayerAction, now = Date.now()): ActionResult {
-  let result = step(game, id, action, now);
-  if (!result.ok) return result;
+  const wasWaiting = game.fourPairsWindow;
+  const result = step(game, id, action, now);
+  if (!result.ok || (action.type === 'watch_four_pairs' && !wasWaiting)) return result;
+  return consumeQueue(game, result, now);
+}
+
+function consumeQueue(game: GameState, result: ActionResult, now: number) {
   // Consume each private selection once. Always use the live engine to revalidate it.
-  while (game.phase === 'playing') {
+  while (game.phase === 'playing' && !game.fourPairsWindow) {
     const p = game.players[game.currentTurn];
     const ids = p.queuedCardIds;
     if (!ids?.length) break;
@@ -108,6 +125,12 @@ function fallback(game: GameState, seat: number): PlayerAction {
 export function expireTurn(game: GameState, localSeat?: number, now = Date.now()) {
   const deadline = game.turnEndsAt;
   if (!deadline || now < deadline || game.phase === 'gameover') return [];
+  if (game.gameId === 'tienlen' && game.fourPairsWindow) {
+    finishTienLenTrick(game);
+    startTurn(game, now);
+    consumeQueue(game, { ok: true, sound: '' }, now);
+    return []; // A shared decision timeout never marks a seat as AFK.
+  }
   const simultaneous = game.gameId === 'binh' || game.gameId === 'cao';
   const waiting = simultaneous ? game.players.filter(p => !p.done && !p.submitted &&
     (localSeat === undefined || p.seat === localSeat)) : [game.players[game.currentTurn]];
@@ -118,6 +141,6 @@ export function expireTurn(game: GameState, localSeat?: number, now = Date.now()
     } while (!simultaneous && game.turnEndsAt === deadline && game.currentTurn === p.seat);
   }
   if (game.turnEndsAt === deadline) startTurn(game, now);
-  if (!simultaneous && game.turnEndsAt) game.log = `${waiting[0].name} hết giờ. ${game.log}`;
+  if (!simultaneous && game.turnEndsAt && !game.fourPairsWindow) game.log = `${waiting[0].name} hết giờ. ${game.log}`;
   return waiting.map(p => p.id);
 }

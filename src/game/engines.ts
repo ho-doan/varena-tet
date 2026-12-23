@@ -138,6 +138,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     ...(state.gameId === 'poker' && { board: state.board.map(card => ({ ...card })), minRaise: state.minRaise }),
     ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
+      fourPairsWindow: state.fourPairsWindow,
       tienLenRules: state.tienLenRules,
       pigTargets: state.pigTargets.slice(),
     }),
@@ -207,6 +208,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       seat: p.seat,
       hand: visibleHand,
       ...(isSelf && p.queuedCardIds && { queuedCardIds: p.queuedCardIds.slice() }),
+      ...(isSelf && p.watchFourPairs && { watchFourPairs: true }),
       handCount: p.hand.length,
       passed: p.passed ?? false,
       folded: p.folded ?? false,

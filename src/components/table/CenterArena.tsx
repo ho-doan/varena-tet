@@ -55,7 +55,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     return <div className="trick-stack @container relative grid w-full items-start justify-items-center">
       {previous && <PlayedCards cards={previous.combo.cards} previous />}
       <PlayedCards cards={cards} key={cards.map(c => c.id).join(',')} />
-      {playedBy && !game.bombEvent && game.samCaller == null &&
+      {playedBy && !game.fourPairsWindow && !game.bombEvent && game.samCaller == null &&
         <span className="trick-player" title={playedBy}>{playedBy}</span>}
     </div>;
   }
@@ -162,7 +162,7 @@ export function CenterArena(props: Props) {
       {game.gameId === 'sam' && game.phase === 'playing' && game.samCaller != null &&
         <p className="center-banner center-bomb">{game.players[game.samCaller].name} đã báo Sâm</p>}
       {game.bombEvent && <p className="center-banner center-bomb" id="center-bomb-banner">{game.bombEvent}</p>}
-      {log && log !== game.bombEvent && <p role="status" className={`center-banner wrap-anywhere ${game.gameId === 'poker' ? 'max-lg:sr-only!' : hasVisiblePlay || game.gameId === 'cate'
+      {log && log !== game.bombEvent && <p role="status" className={`center-banner wrap-anywhere ${game.fourPairsWindow ? 'center-bomb' : game.gameId === 'poker' ? 'max-lg:sr-only!' : hasVisiblePlay || game.gameId === 'cate'
         ? 'landscape:max-lg:sr-only!' : ''}`} id="center-log-banner">{log}</p>}
     </div>
   );

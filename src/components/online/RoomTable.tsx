@@ -122,7 +122,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     const discards = playing?.discards?.map(formatCardText);
     const eaten = playing?.eaten?.map(formatCardText);
     const melds = playing?.melds?.map(meld => meld.map(formatCardText).join(' '));
-    const active = playing && live && playing.seat === live.currentTurn && !['cao', 'binh'].includes(live.gameId);
+    const active = playing && live && !live.fourPairsWindow && playing.seat === live.currentTurn && !['cao', 'binh'].includes(live.gameId);
     const isReady = p.ready && connected(p);
     const atTable = p.position !== null;
     return <div className={`room-member ${atTable ? seatClass : 'flex items-center gap-2 rounded-lg bg-black/20 p-3'}`}
@@ -170,7 +170,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       <span className="hud-title">{meta.name}</span>
       {live && <span className="hud-meta">{r.code} · {formatChips(r.betAmount)} lộc</span>}
     </div>
-    {live?.turnEndsAt && <TurnClock gameId={live.gameId} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
+    {live?.turnEndsAt && <TurnClock gameId={live.gameId} fourPairsWindow={live.fourPairsWindow} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
       {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
         aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand && details} onClick={() => {

@@ -33,6 +33,7 @@ export interface Seat extends Player {
   /** Signed table total before this deal. Betting chips belong to this deal only. */
   openingScore?: number;
   queuedCardIds?: string[];
+  watchFourPairs?: boolean;
   hand: TableCard[];
   seat: number;
   handCount?: number;
@@ -95,6 +96,7 @@ export interface PlayerResult {
 // Common fields consumed by the table for both local and server-projected games.
 export interface TableState {
   turnEndsAt?: number;
+  fourPairsWindow?: boolean;
   gameId: GameId;
   players: Seat[];
   phase: 'playing' | 'betting' | 'arranging' | 'reveal' | 'declaring' | 'catching' | 'gameover';
@@ -131,6 +133,7 @@ export interface TableState {
 }
 
 export type PlayerAction =
+  | { type: 'watch_four_pairs'; enabled: boolean }
   | { type: 'declare_sam' | 'skip_sam' }
   | { type: 'declare_pigs' | 'skip_pigs' }
   | { type: 'catch_pigs'; targetId: string }
@@ -151,6 +154,7 @@ function isCardIds(value: unknown): value is string[] {
 export function isPlayerAction(value: unknown): value is PlayerAction {
   if (!value || typeof value !== 'object' || !('type' in value)) return false;
   switch (value.type) {
+    case 'watch_four_pairs': return 'enabled' in value && typeof value.enabled === 'boolean';
     case 'catch_pigs': return 'targetId' in value && typeof value.targetId === 'string';
     case 'declare_pigs': case 'skip_pigs': return true;
     case 'declare_sam': case 'skip_sam': return true;
