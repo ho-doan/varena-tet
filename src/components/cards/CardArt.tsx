@@ -72,7 +72,11 @@ function CourtArt({ rank, suit }: { rank: Rank; suit: Suit }) {
   </div>;
 }
 
-export function FaceArt({ card, badge }: { card: Card; badge?: string }) {
+export function FaceArt({ card, badge, compact }: { card: Card; badge?: string; compact?: boolean }) {
+  if (compact) return <span className="card-corner card-corner-tl">
+    <span className="card-rank">{RANK_LABEL[card.r]}</span>
+    <span className="card-suit"><SuitIcon suit={card.s} /></span>
+  </span>;
   const suit = SUIT_SYMBOL[card.s];
   const corner = <>
     <span className="card-rank">{RANK_LABEL[card.r]}</span>

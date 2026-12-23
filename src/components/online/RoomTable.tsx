@@ -170,7 +170,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       <span className="hud-title">{meta.name}</span>
       {live && <span className="hud-meta">{r.code} · {formatChips(r.betAmount)} lộc</span>}
     </div>
-    {live?.turnEndsAt && <TurnClock deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
+    {live?.turnEndsAt && <TurnClock gameId={live.gameId} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
       {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
         aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand && details} onClick={() => {

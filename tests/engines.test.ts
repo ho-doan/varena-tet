@@ -812,27 +812,31 @@ test('Mậu Binh: special hands compare properly & higher special beats lower sp
   assertZeroSum(gs, 'Mậu Binh special vs special');
 });
 
-test('Mậu Binh: chi bonuses (Tứ quý chi giữa = 8 chi, TPS chi cuối = 5 chi)', () => {
-  const gs = createGameState('binh', makePlayers(2), { betAmount: 100 });
-  gs.players[0].special = null;
-  gs.players[1].special = null;
-  gs.players[0].hand = cards(
-    '2C', '9H', 'AH',
-    '8S', '8C', '8D', '8H', 'KC',
-    '3D', '4D', '5D', '6D', '7D',
-  );
-  gs.players[1].hand = cards(
-    '3C', '5H', 'KH',
-    '2S', '2D', '4H', '9C', 'AC',
-    '7S', '7C', '10S', '10D', 'QS',
-  );
-  applyAction(gs, 'p0', { type: 'submit' });
-  applyAction(gs, 'p1', { type: 'submit' });
-  // P0 wins top (+1), mid tứ quý (+8), bot TPS (+5), sập hầm (+3) = +17 chi!
-  assert.ok(gs.results);
-  assert.equal(gs.results[0].units, 17);
-  assert.deepEqual(gs.binhPairs, [{ first: 'p0', second: 'p1', rows: [1, 8, 5], sweep: 3, units: 17 }]);
-  assertZeroSum(gs, 'Mậu Binh chi bonuses');
+test('Mậu Binh: only the winning row earns its multiplier, then add the sweep once', () => {
+  const ordinary = '3C 5H KH 2S 2D 4H 9C AC 7S 7C 10S 10D QS';
+  const cases = [
+    // Hands and signed comparisons follow display order, chi 3, 2, 1.
+    { a: '2C 9H AH 8S 8C 8D 8H KC 3D 4D 5D 6D 7D', b: ordinary, rows: [1, 16, 10], sweep: 3 },
+    { a: ordinary, b: '6C 6D 6H 8C 8D 8H 4C 4D JS JC JD JH AD', rows: [-6, -4, -8], sweep: -3 },
+    // The smaller straight flush loses. The equal royal flushes cancel.
+    { a: '2H 4H 8C 3D 4D 5D 6D 7D 10C JC QC KC AC',
+      b: '2S 4S 8D 2C 3C 4C 5C 6C 10H JH QH KH AH', rows: [0, 20, 0], sweep: 0 },
+    // A three of a kind in chi 2 and a full house in chi 1 pay ordinary units.
+    { a: '2C 4S 5S 8C 8D 8H 9S 4D JS JC JD 6C 6H', b: ordinary, rows: [-1, 1, 1], sweep: 0 },
+  ];
+  for (const { a, b, rows, sweep } of cases) {
+    const gs = createGameState('binh', makePlayers(2), { betAmount: 100 });
+    assert.equal(new Set((a + ' ' + b).split(' ')).size, 26);
+    gs.players.forEach((player, i) => {
+      player.special = null;
+      player.hand = cards(...(i ? b : a).split(' '));
+      assert.ok(applyAction(gs, player.id, { type: 'submit' }).ok);
+    });
+    const units = rows.reduce((sum, n) => sum + n, sweep);
+    assert.deepEqual(gs.binhPairs, [{ first: 'p0', second: 'p1', rows, sweep, units }]);
+    assert.equal(gs.players[0].delta, units * 100);
+    assertZeroSum(gs, 'Mậu Binh chi bonuses');
+  }
 });
 
 test('Mậu Binh: autoArrangeBinh avoids foul across 30 random hands', () => {

@@ -49,7 +49,7 @@ Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn đ�
 
 ### Đồng hồ và chọn trước
 
-Mỗi lượt có **15 giây**, kể cả các thao tác liên tiếp trong lượt. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
+Mậu Binh có **45 giây** để xếp bài. Các trò khác có **15 giây** mỗi lượt. Thao tác liên tiếp trong cùng lượt không đặt lại đồng hồ. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
 
 Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt. Người khác không thấy lựa chọn này. Có thể đổi hoặc **Hủy chọn** khi đang chờ. Đến lượt, game tự đánh nếu còn hợp lệ. Nếu không, lựa chọn bị xóa và người chơi có đủ 15 giây để đi bài. Phỏm và Tá Lả không cho chọn trước.
 
@@ -63,7 +63,7 @@ Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt.
 | Mậu Binh | Báo binh theo cách xếp hiện tại, tự xếp lại nếu lủng. |
 | Bài Cào | Lật hết bài còn úp. |
 
-Mậu Binh và Bài Cào dùng chung đồng hồ cho các ghế chơi đồng thời. Nếu chơi hai người cùng máy, mỗi người có 15 giây riêng. Xem [mã xử lý lượt](src/game/turns.ts).
+Khi xếp Mậu Binh hoặc lật Bài Cào đồng thời, mọi người dùng chung hạn lượt. Khi chuyền máy, mỗi người có 45 giây riêng với Mậu Binh và 15 giây riêng với Bài Cào. Xem [mã xử lý lượt](src/game/turns.ts).
 
 <a id="tienlen"></a>
 ## 1. Tiến Lên miền Nam
@@ -248,7 +248,7 @@ A thường cao nhất. A–2–3–4–5 là sảnh đỉnh 5, 10–J–Q–K�
 <a id="binh"></a>
 ## 4. Mậu Binh (Xập Xám)
 
-Mỗi người xếp đủ 13 lá thành chi đầu 3 lá, chi giữa 5 lá và chi cuối 5 lá. Chi đầu chỉ xét mậu thầu, đôi hoặc sám. Phải có **chi cuối ≥ chi giữa ≥ chi đầu**. Có thể đổi hai vị trí hoặc dùng tự xếp. Báo binh xong thì khóa bài, chờ tất cả cùng báo.
+Trong **45 giây**, xếp 13 lá sao cho **chi 1 ≥ chi 2 ≥ chi 3**. Trên bàn, đọc từ trên xuống hoặc từ trái sang phải theo thứ tự **chi 3 (3 lá), chi 2 (5 lá), chi 1 (5 lá)**. Chi 3 chỉ xét mậu thầu, đôi hoặc sám (xám). Chạm hai lá để đổi chỗ hoặc dùng **Tự xếp**. Báo binh xong thì khóa bài, chờ tất cả cùng báo.
 
 **So từng cặp** theo thứ tự sau.
 
@@ -266,11 +266,11 @@ Mỗi người xếp đủ 13 lá thành chi đầu 3 lá, chi giữa 5 lá và 
 
 | Chi thắng | Thường | Sám | Cù lũ | Tứ quý | Thùng phá sảnh |
 |---|---:|---:|---:|---:|---:|
-| Đầu | 1 | 3 | — | — | — |
-| Giữa | 1 | 1 | 2 | 8 | 10 |
-| Cuối | 1 | 1 | 1 | 4 | 5 |
+| Chi 3 (3 lá) | 1 | 6 | — | — | — |
+| Chi 2 (5 lá) | 1 | 1 | 4 | 16 | 20 |
+| Chi 1 (5 lá) | 1 | 1 | 1 | 8 | 10 |
 
-Mức trong bảng thay cho 1 chi thường. Ví dụ thắng cả 3 chi với đầu thường, giữa cù lũ, cuối tứ quý thì được 1 + 2 + 4 + 3 = 10 chi.
+Mức thưởng thay cho 1 chi thường và chỉ tính cho bên thắng chi đó. Ví dụ, ở chi 1, thùng phá sảnh thắng tứ quý được 10 chi. Nếu thắng cả ba chi bằng sám ở chi 3, cù lũ ở chi 2 và tứ quý ở chi 1 thì được **6 + 4 + 8 + 3 = 21 chi**. Ở mức 100 lộc mỗi chi, bên thắng nhận 2.100 lộc từ đối thủ đó.
 
 **Cần chốt** · [Mã Mậu Binh](src/game/engines/binh.ts)
 

@@ -50,7 +50,7 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
     return <div className="seat-binh-grid">
       {[cards.slice(0, 3), cards.slice(3, 8), cards.slice(8)].map((row, i) => (
         <div className="seat-binh-row" key={i}>
-          <span className="seat-binh-lbl">{['Đ', 'G', 'C'][i]}</span>
+          <span className="seat-binh-lbl">{3 - i}</span>
           <div className="seat-binh-cards">
             {row.map(card => <CardFace key={card.id} card={card} size="sm" />)}
           </div>

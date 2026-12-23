@@ -123,7 +123,7 @@ test('Every engine enforces its advertised seat limits before dealing', () => {
   }
 });
 
-test('A passive table finishes in every game, with one fixed 15-second deadline per turn', t => {
+test('A passive table finishes in every game, with 45 seconds for Binh and 15 seconds for other turns', t => {
   let seed = 95;
   t.mock.method(Math, 'random', () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   for (const meta of GAME_LIST) {
@@ -131,14 +131,15 @@ test('A passive table finishes in every game, with one fixed 15-second deadline 
       samInstantWin: false, tienLenRules: { allowInstantWin: false, declarePigs: true, catchPigs: true },
     });
     startTurn(game, 100);
-    assert.equal(game.turnEndsAt, 15100, meta.id);
+    const duration = meta.id === 'binh' ? 45000 : 15000;
+    assert.equal(game.turnEndsAt, 100 + duration, meta.id);
     let steps = 0;
     while (game.phase !== 'gameover') {
       assert.ok(++steps <= 350, meta.id);
       const deadline: number = game.turnEndsAt!;
       assert.deepEqual(expireTurn(game, undefined, deadline - 1), []);
       assert.ok(expireTurn(game, undefined, deadline).length > 0, meta.id);
-      if (game.turnEndsAt) assert.equal(game.turnEndsAt, deadline + 15000, meta.id);
+      if (game.turnEndsAt) assert.equal(game.turnEndsAt, deadline + duration, meta.id);
     }
     assert.equal(game.turnEndsAt, undefined);
     assert.equal(game.results?.length, meta.maxPlayers);
@@ -157,11 +158,22 @@ test('Only unfinished seats expire in simultaneous games. Partial actions do not
   const binh = createGameState('binh', players(2));
   startTurn(binh, 0);
   assert.ok(playTurn(binh, '0', { type: 'swap', i: 0, j: 1 }, 14000).ok);
-  assert.deepEqual(expireTurn(binh, 0, 15000), ['0']);
+  assert.deepEqual(expireTurn(binh, 0, 15000), []);
+  assert.ok(playTurn(binh, '0', { type: 'auto' }, 43000).ok);
+  assert.equal(binh.turnEndsAt, 45000);
+  assert.deepEqual(expireTurn(binh, 0, 44999), []);
+  assert.deepEqual(expireTurn(binh, 0, 45000), ['0']);
   assert.equal(binh.players[1].submitted, false);
-  assert.equal(binh.turnEndsAt, 30000);
-  assert.deepEqual(expireTurn(binh, 1, 30000), ['1']);
+  assert.equal(binh.turnEndsAt, 90000);
+  assert.deepEqual(expireTurn(binh, 1, 90000), ['1']);
   assert.equal(binh.phase, 'gameover');
+
+  const shared = createGameState('binh', players(3));
+  startTurn(shared, 0);
+  assert.ok(playTurn(shared, '1', { type: 'submit' }, 16000).ok);
+  assert.equal(sanitizeStateForPlayer(shared, '2').turnEndsAt, 45000);
+  assert.deepEqual(expireTurn(shared, undefined, 45000), ['0', '2']);
+  assert.equal(shared.phase, 'gameover');
 });
 
 test('Phỏm and Tá Lả never queue. Expiry draws once, protects eaten melds and only discards legal cards', t => {

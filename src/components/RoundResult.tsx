@@ -73,7 +73,9 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
     : count === 2 ? 'h-[39%] w-[86%]'
     : game.gameId === 'poker' ? 'h-[30%] w-[29%]'
     : count === 3 ? 'h-[39%] w-[44%]'
-    : game.gameId === 'binh' ? 'h-[31%] w-[44%] landscape:h-[42%] landscape:w-[31%]'
+    : game.gameId === 'binh' ? (seat.seat - bottomSeat) % 2 === 0
+      ? 'h-[31%] w-[44%] landscape:h-[47%] landscape:w-[52%]'
+      : 'h-[31%] w-[44%] landscape:h-[90%] landscape:w-[22%]'
     : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
   // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
   let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
@@ -168,7 +170,7 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
       </div>
       {!reduced && animate && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
         <span key={row.playerId + '-' + i} data-coin={index} data-order={i} aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
+          className="pointer-events-none absolute top-1/2 left-1/2 z-1 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
     </div>
     {details && <Showdown game={game} viewerId={viewerId} />}
   </>;

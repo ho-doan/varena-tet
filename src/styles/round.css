@@ -41,7 +41,7 @@
   letter-spacing: -.04em;
 }
 .binh-result span[data-red=true] { color: #b21727; }
-.binh-result small { font-size: .9em; }
+.binh-result small { font-size: 1.05em; }
 
 @container (width < 15rem) {
   .result-badge {

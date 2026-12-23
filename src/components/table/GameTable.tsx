@@ -17,22 +17,23 @@ import { QuickChat } from '../online/QuickChat';
 import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 import { ConnectionStatus } from '../../game/network';
-import { TURN_MS } from '../../game/turns';
+import { turnSeconds } from '../../game/turns';
 
-export function TurnClock({ deadline, mine }: { deadline: number; mine: boolean }) {
+export function TurnClock({ gameId, deadline, mine }: { gameId: GameId; deadline: number; mine: boolean }) {
+  const duration = turnSeconds(gameId);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(timer);
   }, [deadline]);
-  const seconds = Math.max(0, Math.ceil(Math.min(TURN_MS, deadline - now) / 1000));
+  const seconds = Math.max(0, Math.min(duration, Math.ceil((deadline - now) / 1000)));
   return <span role="timer" id="turn-clock" className={`turn-clock${mine ? ' mine' : ''}${seconds <= 5 ? ' urgent' : ''}`}
     aria-label={`Lượt còn ${seconds} giây`}>
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" opacity=".22" />
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" pathLength="15"
-        strokeDasharray={`${seconds} 15`} transform="rotate(-90 12 12)" />
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" pathLength={duration}
+        strokeDasharray={`${seconds} ${duration}`} transform="rotate(-90 12 12)" />
     </svg>{seconds}s
   </span>;
 }
@@ -69,7 +70,9 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
     : `[--min-w:770px] [--min-h:600px] phone-table:[--min-w:360px] low-table:[--min-w:560px]
        ${gameId === 'tienlen' || gameId === 'sam'
          ? 'phone-table:[--min-h:368px] low-table:[--min-h:266px]'
-         : 'phone-table:[--min-h:560px] low-table:[--min-h:380px]'}`;
+         : gameId === 'binh' && phase === 'playing'
+           ? 'phone-table:[--min-h:480px] low-table:[--min-h:238px]'
+           : 'phone-table:[--min-h:560px] low-table:[--min-h:380px]'}`;
   return <div className="table-shell flex h-full min-h-0 flex-col gap-2" data-table-phase={phase}>
     <div className="table-hud shrink-0 max-sm:px-[2%]! max-sm:[&_.hud-left]:min-w-0
       max-sm:[&_.hud-title]:text-[clamp(11px,4vw,14px)]! max-sm:[&_.hud-title]:whitespace-normal! max-sm:[&_.hud-title]:leading-tight
@@ -141,7 +144,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
           <span className="hud-title">{name}</span>
           <span className="hud-meta" id="hud-meta-text">{mode} · {formatChips(game.betAmount)} lộc</span>
         </div>
-        {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock
+        {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock gameId={game.gameId}
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
           {chat}

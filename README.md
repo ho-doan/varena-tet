@@ -37,13 +37,20 @@ Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhậ
 - Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Vào bàn, chạm avatar của mình để mở **Chat nhanh**. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** cạnh **Kết quả** để xem lại 25 tin gần nhất.
 - Mỗi người vào bàn với 0 lộc. Điểm được cộng hoặc trừ sau mỗi ván và có thể âm. Khi rời phòng rồi vào lại, bạn bắt đầu từ 0.
 
+## Xem bài và so điểm
+
+- Tiến Lên và Sâm Lốc giữ bộ vừa đánh ở phía trước, bộ trước tối hơn và lộ góc hạng, chất. Khi bắt đầu vòng mới, bàn dọn cả hai bộ.
+- Sau khi lật xong Bài Cào hoặc báo binh, giữa bàn hiện số người đã xong. Khi chỉ còn một người, bàn hiện tên người đang chờ.
+- Cuối ván, chọn **So bài** hoặc **Chi tiết** cạnh nút chơi tiếp. Chọn **Xem bài** để trở lại bàn. Trong phòng online, **Ván tiếp** xác nhận đã xem xong. Chủ bàn thấy số người vẫn đang xem kết quả.
+- Với Mậu Binh, bạn có **45 giây** để xếp bài. Bàn hiển thị chi 3, chi 2, chi 1 (3/5/5 lá) theo hàng dọc hoặc cạnh nhau khi xoay ngang. Hệ số bên cạnh tên bộ cho biết [số chi khi thắng](LUAT_CHOI.md#binh). Chọn hai người trong **So bài** để xem số chi của người bên trái khi so với người bên phải. Chọn tên bên kia để đổi góc nhìn. Người cùng số chi xếp đồng hạng. Mục **Đối chiếu tất cả các cặp** ở cuối bảng cho biết từng khoản thắng thua.
+
 ## Kết nối bàn chung
 
 Chạy `npm start` để khởi động máy chủ Node.js ở cổng 3000. Máy chủ phục vụ bản build trong `dist/` và WebSocket ở `/ws`. Khi phát triển bằng `npm run dev`, Astro chuyển tiếp `/ws` và `/api` đến máy chủ này.
 
 Khi host frontend tĩnh, chạy máy chủ WebSocket ở một host riêng và đặt `PUBLIC_WS_URL` trong `.env` trước khi build. Người chơi cũng có thể nhập URL `wss://…/ws` bằng cách chạm trạng thái kết nối cạnh **Tên của bạn**. URL đã lưu trên trình duyệt được ưu tiên. Đấu Bot và chơi hai người cùng máy chạy trực tiếp trong trình duyệt.
 
-Chủ bàn tự ngồi khi tạo bàn và luôn sẵn sàng khi ngồi. Người vào sau đứng xem, có thể chạm ghế trống để ngồi rồi chọn **Sẵn sàng** hoặc **Tự động sẵn sàng**. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Hết ván online, bấm **Ván tiếp** để chuẩn bị ngay tại chỗ. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [đồng hồ 15 giây](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
+Chủ bàn tự ngồi khi tạo bàn và luôn sẵn sàng khi ngồi. Người vào sau đứng xem, có thể chạm ghế trống để ngồi rồi chọn **Sẵn sàng** hoặc **Tự động sẵn sàng**. Chủ bàn bấm **Bắt đầu** khi có ít nhất hai ghế sẵn sàng. Hết ván online, bấm **Ván tiếp** để chuẩn bị ngay tại chỗ. Có thể vào xem giữa ván hoặc khi bàn đầy. Xem [quy tắc chia bài](LUAT_CHOI.md#ghế-và-chia-bài-online) và [thời gian mỗi lượt](LUAT_CHOI.md#đồng-hồ-và-chọn-trước).
 
 Khi mất mạng, giữ nguyên tab để tự nối lại. Máy chủ giữ thời hạn lượt và kiểm tra mã khôi phục riêng của từng thành viên. Khi cập nhật phiên bản, khởi động lại máy chủ WebSocket cùng với giao diện để cả hai dùng chung giao thức.
 

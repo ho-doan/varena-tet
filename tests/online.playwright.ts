@@ -208,6 +208,12 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     let states = await update(clients, () => host.locator('#btn-start-online').click());
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     await Promise.all(clients.map(c => c.page.locator(`#felt-table[data-game-id="${id}"][data-player-count="${count}"]`).waitFor()));
+    if (id === 'binh') {
+      const deadline = states[0].gameState!.turnEndsAt!;
+      assert.ok(deadline - Date.now() > 40000);
+      assert.ok(states.every(s => s.gameState!.turnEndsAt === deadline));
+      assert.ok(parseInt(await host.locator('#turn-clock').innerText()) > 40);
+    }
     if (isPhom) {
       assert.ok(states.every(s => s.gameState?.phomProgressive));
       if (id === 'tala' && count > 2) {
@@ -297,12 +303,14 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
             lengths: rows.map(row => row.children.length),
             stacked: rows[0].getBoundingClientRect().bottom <= rows[1].getBoundingClientRect().top,
             clipped: rows.some(row => row.scrollWidth > row.clientWidth + 1),
+            cardWidth: rows[0].children[0].getBoundingClientRect().width,
           };
         }));
         assert.equal(seats.length, count);
         for (const seat of seats) {
           assert.deepEqual(seat.lengths, [3, 5, 5]);
           if (width < height && count === 4) assert.ok(seat.stacked);
+          if (width === 812 && count === 4) assert.ok(seat.cardWidth >= 24);
           assert.ok(!seat.clipped);
         }
       }
@@ -645,6 +653,41 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
       assert.equal(visible, 13, `Cards reachable at ${width}×${height}`);
     }
   });
+  await t.test('Binh keeps 13 readable touch targets on rotation and 45 seconds per local player', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.clock.install();
+    await enterLobby(page, url);
+    await localRoom(page, 'binh');
+    await closeSettings(page);
+    await page.locator('#start-pair').click();
+    await page.locator('#btn-unlock-veil').tap();
+    const clock = page.locator('#turn-clock');
+    assert.ok(parseInt(await clock.innerText()) > 40);
+    await page.clock.fastForward(16000);
+    const first = page.locator('[data-binh-idx="0"]');
+    const last = page.locator('[data-binh-idx="12"]');
+    const cardId = await first.getAttribute('data-card-id');
+    await first.tap();
+    for (const [width, height] of [[812, 375], [844, 320], [568, 320], [320, 568], [375, 812]]) {
+      await page.setViewportSize({ width, height });
+      const readable = await page.locator('[data-binh-idx]').evaluateAll(cards => cards.filter(card => {
+        const box = card.getBoundingClientRect();
+        const suit = card.querySelector('.card-suit svg')!.getBoundingClientRect();
+        const rank = card.querySelector('.card-rank')!.getBoundingClientRect();
+        return box.width >= 32 && rank.height >= 17 && suit.height >= 20 &&
+          suit.top >= rank.bottom - 1 && suit.bottom <= box.bottom &&
+          card.contains(document.elementFromPoint(suit.x + suit.width / 2, suit.y + suit.height / 2));
+      }).length);
+      assert.equal(readable, 13, `Binh cards at ${width}×${height}`);
+    }
+    await last.tap();
+    assert.equal(await last.getAttribute('data-card-id'), cardId);
+    assert.ok(parseInt(await clock.innerText()) <= 29);
+    await page.clock.fastForward(30000);
+    await page.locator('#btn-unlock-veil').waitFor();
+    assert.ok(parseInt(await clock.innerText()) > 40);
+  });
   await t.test('Poker seats eight opponents and fits the board and controls on mobile', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });
     t.after(() => page.close());
@@ -853,15 +896,25 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.equal(result.gameState!.lastCombo?.cards[0].id, id);
     assert.ok(result.gameState!.players.every(p => p.hand.length === 9));
     await leader.page.locator('.trick-previous .card').waitFor();
+    await leader.page.locator('.trick-current .card').evaluate(el =>
+      Promise.all(el.getAnimations().map(a => a.finished)));
     const before = await leader.page.locator('.trick-previous .card').boundingBox();
     const after = await leader.page.locator('.trick-current .card').boundingBox();
     assert.ok(before && after && before.y < after.y && before.y + before.height > after.y);
     await leader.page.setViewportSize({ width: 812, height: 375 });
-    await leader.page.locator('.trick-current .card').evaluate(el =>
-      Promise.all(el.getAnimations().map(a => a.finished)));
     const suit = await leader.page.locator('.trick-previous .card-corner-tl .card-suit').boundingBox();
     const front = await leader.page.locator('.trick-current .card').boundingBox();
     assert.ok(suit && front && suit.y + suit.height <= front.y);
+    for (const [width, height] of [[812, 375], [844, 320], [375, 812]]) {
+      await leader.page.setViewportSize({ width, height });
+      const visible = await leader.page.locator('.trick-current .card').evaluate(card => {
+        const rank = card.querySelector('.card-rank')!.getBoundingClientRect();
+        const suit = card.querySelector('.card-suit svg')!.getBoundingClientRect();
+        return rank.height >= 15 && suit.height >= 17 && [rank, suit].every(rect =>
+          card.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)));
+      });
+      assert.ok(visible, `Last play at ${width}×${height}`);
+    }
   });
   await t.test('Sâm Lốc settings persist, two players can declare, sort, use hints and catch', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, reducedMotion: 'no-preference' });

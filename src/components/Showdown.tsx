@@ -15,7 +15,7 @@ const rules = {
   lieng: 'Sáp > Liêng > Ảnh > điểm. Nếu ngang nhau, so lá cao rồi so chất ♦ > ♥ > ♣ > ♠.',
   to: order + ' Nếu vẫn bằng, so chất lá cao nhất ♥ > ♦ > ♣ > ♠.',
   poker: 'Chọn 5 lá mạnh nhất từ bài riêng và bài chung. ' + order + ' Không xét chất.',
-  binh: 'So từng chi tương ứng. Chi cuối phải mạnh ít nhất bằng chi giữa, chi giữa ít nhất bằng chi đầu. ' + order,
+  binh: 'So từng chi tương ứng. Chi 1 ≥ chi 2 ≥ chi 3. ' + order,
   xidach: 'Mỗi nhà so với cái. Xì Bàng > Xì Dách > Ngũ Linh > bài thường > quắc. Cùng Ngũ Linh thì ít điểm hơn thắng. Bài đặc biệt thắng được nhân đôi.',
   phom: 'Ù đứng đầu, móm xếp sau người có phỏm. Cộng điểm bài rác, ít hơn xếp trước. Bằng điểm thì ưu tiên thứ tự chia bài.',
 };
@@ -88,7 +88,7 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   if (game.gameId === 'binh' && seat.chiEval) {
     const { top, mid, isFoul } = seat.chiEval;
     const special = label.split(' (')[0];
-    const foul = mid.score < top.score ? 'Chi giữa yếu hơn chi đầu' : 'Chi cuối yếu hơn chi giữa';
+    const foul = mid.score < top.score ? 'Chi 2 yếu hơn chi 3' : 'Chi 1 yếu hơn chi 2';
     return <>
       {label.includes(' (') ? <b>{special}</b> : isFoul && <b>Binh lủng · {foul}</b>}
       {BINH_ROWS.map(({ name, key, start, end }) => <div className="compare-line" key={key}>

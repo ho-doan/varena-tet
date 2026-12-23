@@ -3,11 +3,13 @@ import { activeEaten } from './engines/phom.ts';
 import { blocksLastPig } from './engines/tienlenRules.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
-export const TURN_MS = 15_000;
+export function turnSeconds(gameId: TableState['gameId']) {
+  return gameId === 'binh' ? 45 : 15;
+}
 
 export function startTurn(game: TableState, now = Date.now()) {
   // The deadline doubles as the turn identifier, even for consecutive instant plays.
-  game.turnEndsAt = game.phase === 'gameover' ? undefined : Math.max(now + TURN_MS, (game.turnEndsAt ?? 0) + 1);
+  game.turnEndsAt = game.phase === 'gameover' ? undefined : Math.max(now + turnSeconds(game.gameId) * 1000, (game.turnEndsAt ?? 0) + 1);
 }
 
 export function canQueueCards(game: TableState, player: Seat) {

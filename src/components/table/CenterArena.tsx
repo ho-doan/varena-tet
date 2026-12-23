@@ -17,20 +17,18 @@ interface Props {
 }
 
 function PlayedCards({ cards, previous = false }: { cards: Card[]; previous?: boolean }) {
-  // Long runs need enough of each face to read both digits of a ten.
   const gaps = cards.length - 1;
-  const long = cards.length >= 6;
   const sizing = {
-    '--face': `min(4.5rem, max(32px, 9dvh), (100cqi - 1rem) / ${1 + (long ? .47 : .4) * gaps})`,
-    '--step': `min(.64 * var(--face), (100cqi - 1rem - var(--face)) / ${Math.max(1, gaps)})`,
+    '--face': `min(var(--trick-size), (100cqi - 8px) / ${1 + .66 * gaps})`,
+    '--step': gaps ? `min(.8 * var(--face), (100cqi - 8px - var(--face)) / ${gaps})` : 'var(--face)',
   } as CSSProperties;
   return <div className={`relative isolate grid auto-cols-(--step) grid-flow-col pr-[calc(var(--face)-var(--step))] ${
-    previous ? 'trick-previous mr-3 brightness-75' : 'trick-current'} ${long ? 'trick-long' : ''}`}
+    previous ? 'trick-previous brightness-75' : 'trick-current'}`}
     role="group" aria-label={previous ? 'Bộ trước' : 'Bộ vừa đánh'}
     style={sizing} data-len={cards.length}>
     {!previous && <span className="trick-ripple" aria-hidden="true" />}
-    {cards.map((card, i) => <CardFace key={card.id} card={card} zIndex={i + 1} extraClass="w-(--face)! h-[calc(1.4167*var(--face))]!"
-      delay={previous ? undefined : i * 32} tilt={previous || long ? 0 : (i - (cards.length - 1) / 2) * 1.5} />)}
+    {cards.map((card, i) => <CardFace key={card.id} card={card} compact zIndex={i + 1}
+      delay={previous ? undefined : i * 32} tilt={0} />)}
   </div>;
 }
 

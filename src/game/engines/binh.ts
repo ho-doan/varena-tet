@@ -21,10 +21,23 @@ import {
 } from './shared.ts';
 
 export const BINH_ROWS = [
-  { key: 'top', name: 'Đầu', label: 'Chi đầu (3)', start: 0, end: 3 },
-  { key: 'mid', name: 'Giữa', label: 'Chi giữa (5)', start: 3, end: 8 },
-  { key: 'bot', name: 'Cuối', label: 'Chi cuối (5)', start: 8, end: 13 },
+  { key: 'top', name: 'Chi 3', label: 'Chi 3 (3 lá)', start: 0, end: 3 },
+  { key: 'mid', name: 'Chi 2', label: 'Chi 2 (5 lá)', start: 3, end: 8 },
+  { key: 'bot', name: 'Chi 1', label: 'Chi 1 (5 lá)', start: 8, end: 13 },
 ] as const;
+
+type BinhRow = typeof BINH_ROWS[number]['key'];
+
+// Categories from evaluatePokerHand. Each value replaces the ordinary one unit.
+const rewards: Record<BinhRow, Partial<Record<number, number>>> = {
+  top: { 3: 6 },
+  mid: { 6: 4, 7: 16, 8: 20 },
+  bot: { 7: 8, 8: 10 },
+};
+
+export function binhWinUnits(row: BinhRow, hand: PokerEval) {
+  return rewards[row][hand.cat] ?? 1;
+}
 
 export function validateBinhArrangement(cards: Card[]) {
   const top = evaluatePokerHand(cards.slice(0, 3));
@@ -34,7 +47,7 @@ export function validateBinhArrangement(cards: Card[]) {
   return { top, mid, bot, isFoul };
 }
 
-function checkBinhSpecial(cards: Card[]) {
+export function checkBinhSpecial(cards: Card[]) {
   const counts = cardCountsByRank(cards);
   const suits = cards.map((c) => c.s);
   const allSameSuit = suits.every((s) => s === suits[0]);
@@ -113,7 +126,7 @@ export function createBinhState(players: Player[], options: GameOptions): GameSt
     betAmount,
     players: pStates,
     currentTurn: 0,
-    log: 'Xếp 13 lá thành 3 chi: Chi cuối ≥ Chi giữa ≥ Chi đầu.',
+    log: 'Xếp 13 lá sao cho chi 1 ≥ chi 2 ≥ chi 3.',
     results: null,
     chiComparisons: [],
   };
@@ -217,19 +230,15 @@ function finalizeBinh(state: GameStates['binh']) {
 
       const lines: string[] = [];
       const signed = (n: number) => n > 0 ? '+' + n : String(n);
-      const compareChi = (name: string, ea: PokerEval, eb: PokerEval, bonusA = 1, bonusB = 1) => {
+      const compareChi = ({ name, key }: typeof BINH_ROWS[number]) => {
+        const ea = A.chiEval![key];
+        const eb = B.chiEval![key];
         const cmp = comparePokerEval(ea, eb);
-        const units = cmp > 0 ? bonusA : cmp < 0 ? -bonusB : 0;
+        const units = cmp > 0 ? binhWinUnits(key, ea) : cmp < 0 ? -binhWinUnits(key, eb) : 0;
         lines.push(`${name} · ${ea.label} ${cmp > 0 ? '>' : cmp < 0 ? '<' : '='} ${eb.label} · ${signed(units)} chi`);
         return units;
       };
-      const midBonus = (ev: PokerEval) => (ev.cat === 8 ? 10 : ev.cat === 7 ? 8 : ev.cat === 6 ? 2 : 1);
-      const botBonus = (ev: PokerEval) => (ev.cat === 8 ? 5 : ev.cat === 7 ? 4 : 1);
-      const rows: BinhPair['rows'] = [
-        compareChi('Đầu', A.chiEval.top, B.chiEval.top, A.chiEval.top.cat === 3 ? 3 : 1, B.chiEval.top.cat === 3 ? 3 : 1),
-        compareChi('Giữa', A.chiEval.mid, B.chiEval.mid, midBonus(A.chiEval.mid), midBonus(B.chiEval.mid)),
-        compareChi('Cuối', A.chiEval.bot, B.chiEval.bot, botBonus(A.chiEval.bot), botBonus(B.chiEval.bot)),
-      ];
+      const rows: BinhPair['rows'] = [compareChi(BINH_ROWS[0]), compareChi(BINH_ROWS[1]), compareChi(BINH_ROWS[2])];
       const sweep = rows.every(n => n > 0) ? 3 : rows.every(n => n < 0) ? -3 : 0;
       if (sweep) lines.push(`Sập cả 3 chi · ${signed(sweep)} chi`);
       const diff = rows.reduce((total, n) => total + n, sweep);

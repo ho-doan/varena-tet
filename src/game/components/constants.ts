@@ -66,8 +66,8 @@ export const RULES_TEXT = [
   {
     id: 'binh',
     title: 'Mậu Binh (Xập Xám)',
-    body: 'Mỗi người xếp 13 lá thành 3 chi: Chi đầu (3 lá), Chi giữa (5 lá) và Chi cuối (5 lá) sao cho Chi cuối ≥ Chi giữa ≥ Chi đầu. Xếp sai sẽ bị Binh lủng.',
-    extra: 'Nhấn 2 lá bất kỳ để đổi vị trí cho nhau hoặc nhấn Tự xếp để máy gợi ý bộ mạnh hợp lệ. Tới trắng: Sảnh rồng, Đồng màu 13 lá, Lục phé bôn.',
+    body: 'Chạm hai lá để đổi chỗ hoặc chọn Tự xếp. Chi 1 (5 lá) ≥ chi 2 (5 lá) ≥ chi 3 (3 lá). Xếp sai bị binh lủng.',
+    extra: 'Thắng chi thường ×1. Chi 1 có tứ quý ×8, thùng phá sảnh ×10. Chi 2 có cù lũ ×4, tứ quý ×16, thùng phá sảnh ×20. Chi 3 có sám ×6. Thắng cả ba chi thêm 3 chi. Tới trắng tính riêng với sảnh rồng cuốn, sảnh rồng, đồng màu, 5 đôi 1 sám hoặc lục phé bôn.',
   },
   {
     id: 'lieng',

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { formatScore, getAvatarUrl } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
-import { BINH_ROWS, validateBinhArrangement } from '../../game/engines/binh';
+import { BINH_ROWS, binhWinUnits, checkBinhSpecial, validateBinhArrangement } from '../../game/engines/binh';
 import { canBeatSam, classifySam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
 import { selectHand } from '../../game/table/selectors';
@@ -31,6 +31,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
     : samSelection.length === viewer.hand.length && samSelection.every(c => c.r === 2) && (game.samCaller ?? viewer.seat) === viewer.seat
       ? 'Thúi heo cuối!' : samCombo.label;
   const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
+  const special = binh && checkBinhSpecial(viewer.hand);
   const poker = game.gameId === 'poker';
   const phom = game.gameId === 'phom' || game.gameId === 'tala';
   const canSelect = controls.queueable || (game.phase === 'playing' && isMyTurn &&
@@ -56,7 +57,8 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
           <strong className="text-[clamp(10px,3vw,1em)] leading-tight wrap-anywhere">{game.gameId === 'poker' && viewer.seat === game.dealerIndex && 'Ⓓ '}{viewer.name}{viewer.isDealer && ' (Cái)'}</strong>
           <span className="seat-chips tabular-nums"><CoinIcon />{formatScore(tableScore(viewer, game))}</span>
         </button>
-        {binh && (binh.isFoul
+        {special ? <span className="font-semibold text-(--brass-bright)">{special.name} · {special.bonus} chi</span>
+          : binh && (binh.isFoul
           ? <span className="binh-foul-note">Binh lủng!</span>
           : <span style={{ color: 'var(--emerald-win)', fontWeight: 600 }}>Hợp lệ</span>)}
         {(samLabel || handSummary) && <span className={poker ? 'player-hand-label max-lg:sr-only' : 'player-hand-label'}>{samLabel || handSummary}</span>}
@@ -67,26 +69,28 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
       <div className={`@container flex flex-col items-center ${stageWidth}`} id="player-cards-stage"
         ref={node => { if (node) node.inert = controls.disconnected; }}>
         {binh ? (
-          <div className={`binh-board ${showAll ? 'is-showdown' : ''}`}>
-            {BINH_ROWS.map(row => (
-              <div key={row.key} className={`binh-chi-row min-w-0 ${binh.isFoul ? 'is-foul' : ''}`}>
-                <div className="binh-chi-meta"><strong>{row.label}</strong>
-                  <span data-binh-label={row.key}>{binh[row.key].label}</span>
+          <div className="binh-board">
+            {BINH_ROWS.map(row => {
+              const hand = binh[row.key];
+              const units = binhWinUnits(row.key, hand);
+              return <div key={row.key} className={`binh-chi-row min-w-0 ${!special && binh.isFoul ? 'is-foul' : ''}`}>
+                <div className="binh-chi-meta">
+                  <strong>{row.name}</strong>
+                  <span data-binh-label={row.key}>{hand.label}</span>
+                  {!special && !binh.isFoul && units > 1 && <b aria-label={`Thắng chi này được ${units} chi`}>×{units}</b>}
                 </div>
-                <div className="binh-chi-cards @container min-w-0 gap-[2%]!
-                  [&>.card]:h-auto! [&>.card]:w-[min(18.4cqi,clamp(32px,7.5dvh,54px))]! [&>.card]:aspect-[12/17]">
+                <div className="binh-chi-cards min-w-0">
                   {viewer.hand.slice(row.start, row.end).map((card, i) => (
-                    <CardFace key={card.id} card={card} binhIndex={row.start + i} selected={controls.swapIndex === row.start + i}
+                    <CardFace key={card.id} card={card} compact binhIndex={row.start + i} selected={controls.swapIndex === row.start + i}
                       onClick={viewer.submitted || showAll ? undefined : () => controls.swap(row.start + i)} />
                   ))}
                 </div>
-              </div>
-            ))}
+              </div>;
+            })}
           </div>
         ) : (
           <div style={sizing} className={`player-hand isolate grid grid-flow-col grid-cols-(--face) auto-cols-(--step) justify-items-end
-            [&>*]:w-(--face)! [&>*]:h-auto! [&>*]:aspect-[12/17] [&_.card-rank]:text-[clamp(10px,calc(var(--face)*.23),18px)]!
-            [&_.card-suit]:text-[clamp(9px,calc(var(--face)*.2),14px)]! [&_.pip]:text-[calc(var(--face)*.2)]!
+            [&>*]:w-(--face)! [&>*]:h-auto! [&>*]:aspect-[12/17] [&_.pip]:text-[calc(var(--face)*.2)]!
             ${poker ? 'py-1' : 'pt-[clamp(16px,4dvh,2.25rem)] pb-[min(1dvh,.75rem)]'}`}>
             {displayHand.map((card, i) => {
               if (game.gameId === 'cao') return (
