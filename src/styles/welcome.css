@@ -17,6 +17,20 @@
   pointer-events: none;
 }
 .welcome-scene { z-index: -1; overflow: hidden; }
+.welcome-sound {
+  position: absolute;
+  top: max(min(17vw, 23vh), env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 1;
+}
+.welcome-sound .icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #043d37ed;
+  border-color: #ffdd8266;
+  color: #ffe7a1;
+}
 .welcome-scene::before {
   content: '';
   background:

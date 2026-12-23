@@ -37,6 +37,15 @@ Lần đầu, chạm bao lì xì, nhập `TET2026`, chọn **Đăng ký**, nhậ
 - Nút hình sách mở **Luật chơi**, nút đồng hồ mở **Lịch sử**. Vào bàn, chạm avatar của mình để mở **Chat nhanh**. Tin mới hiện 5 giây trên avatar người gửi. Bấm **Lịch sử chat** cạnh **Kết quả** để xem lại 25 tin gần nhất.
 - Mỗi người vào bàn với 0 lộc. Điểm được cộng hoặc trừ sau mỗi ván và có thể âm. Khi rời phòng rồi vào lại, bạn bắt đầu từ 0.
 
+## Âm thanh bàn bài
+
+Màn hình chào và sảnh phát **Nhịp xuân**, bản nhạc không lời viết riêng cho trò chơi với tiếng đàn gảy, sáo và trống mô phỏng. Nếu trình duyệt chặn tự phát, nhạc bắt đầu khi bạn chạm màn hình hoặc nhấn phím. Khi vào ván, nhạc chuyển dần sang **Bossa Antigua** trong 1,5 giây và nhỏ lại khi có lời thoại. Khi rời ván, nhạc xuân trở lại.
+
+Nút loa điều khiển toàn bộ âm thanh từ màn hình chào. Trong sảnh, mở **Cài đặt hiệu ứng** để bật hoặc tắt riêng **Nhạc nền** và **Lời thoại khi đánh bài**. Tiến Lên, Sâm Lốc, Cát Tê, Phỏm và Tá Lả có lời thoại theo nước đi.
+
+- Nhạc nền dùng [Bossa Antigua của Kevin MacLeod](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Đoạn nhạc được cắt để lặp, hạ một bán âm, giảm nhẹ tốc độ và chuyển sang MP3 mono.
+- Chín câu thoại dùng giọng nữ miền Nam **Thùy Duyên** (`hcm-thuyduyen`) từ [bản dùng thử Viettel AI](https://viettelai.vn/chuyen-giong-noi). Các câu đã được tách, cân âm lượng và lưu trong `public/audio/thuy-duyen/`. Khi chơi, trình duyệt phát MP3 trực tiếp, không gửi nội dung ván bài đến dịch vụ giọng nói.
+
 ## Gợi ý bài
 
 - Trong Tiến Lên và Sâm, chạm bóng đèn nhiều lần để xem các nước đánh khác nhau. Đổi cách sắp bài theo số hoặc chất vẫn giữ lựa chọn. Bấm **Đánh** khi đã chọn xong.

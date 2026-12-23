@@ -4,7 +4,22 @@ import { Rules } from './Rules';
 import { History } from './History';
 import { FestivalDialog } from './FestivalDialog';
 
-export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute(): void }) {
+interface SoundProps { muted: boolean; onToggleMute(): void }
+
+export function SoundButton({ muted, onToggleMute }: SoundProps) {
+  return <button type="button" className="icon-btn" id="btn-mute" title="Âm thanh"
+    aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} onClick={onToggleMute}>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      {muted
+        ? <path d="M23 9l-6 6m0-6 6 6" />
+        : <path d="M15.54 8.46a5 5 0 0 1 0 7.07 M19.07 4.93a10 10 0 0 1 0 14.14" />}
+    </svg>
+  </button>;
+}
+
+export function Header({ muted, onToggleMute }: SoundProps) {
   const { openSettings } = useMotion();
   const [dialog, setDialog] = useState<'Luật chơi' | 'Lịch sử' | null>(null);
 
@@ -34,18 +49,7 @@ export function Header({ muted, onToggleMute }: { muted: boolean; onToggleMute()
             <path d="M10 4l2.2 6.8L19 13l-6.8 2.2L10 22l-2.2-6.8L1 13l6.8-2.2zM19 2v6m-3-3h6" />
           </svg>
         </button>
-        <button
-          type="button" className="icon-btn" id="btn-mute" title="Âm thanh"
-          aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} onClick={onToggleMute}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-            {muted
-              ? <path d="M23 9l-6 6m0-6 6 6" />
-              : <path d="M15.54 8.46a5 5 0 0 1 0 7.07 M19.07 4.93a10 10 0 0 1 0 14.14" />}
-          </svg>
-        </button>
+        <SoundButton muted={muted} onToggleMute={onToggleMute} />
       </div>
     </header>
     {dialog && <FestivalDialog wide title={dialog} onClose={() => setDialog(null)}>

@@ -3,9 +3,15 @@
  * Gentle, tactile sounds with mute persistence in localStorage.
  */
 
+import { TableAudio } from './tableAudio.ts';
+
 const STORAGE_KEY = 'songbai52_muted';
 
 export class CardAudio {
+  readonly table = new TableAudio();
+  private active = false;
+  private listeners?: AbortController;
+  private atTable = false;
   private ctx: AudioContext | null = null;
   muted: boolean;
 
@@ -17,21 +23,53 @@ export class CardAudio {
     }
   }
 
-  ensureCtx() {
-    if (this.muted) return null;
+  // The envelope, login and lobby share one continuous track. A tap can
+  // resume the context when autoplay is blocked, including on iOS.
+  attach() {
+    this.active = true;
+    this.listeners = new AbortController();
+    const { signal } = this.listeners;
+    for (const event of ['click', 'keydown', 'touchend']) {
+      document.addEventListener(event, () => this.ensureCtx(), { signal, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => this.syncMusic(), { signal });
+    this.syncMusic();
+    return () => this.detach();
+  }
+
+  detach() {
+    this.listeners?.abort();
+    this.active = false;
+    this.atTable = false;
+    this.table.sync(null, false);
+  }
+
+  private ensureCtx() {
+    if (!this.active || this.muted || document.hidden) return null;
     if (!this.ctx && typeof window !== 'undefined') {
       const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && (this.ctx.state === 'suspended' || String(this.ctx.state) === 'interrupted')) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
+  setAtTable(active: boolean) {
+    if (active === this.atTable) return;
+    this.atTable = active;
+    this.syncMusic();
+  }
+
+  private syncMusic() {
+    this.table.sync(this.ensureCtx(), this.atTable);
+  }
+
   setMuted(muted: boolean) {
     this.muted = Boolean(muted);
+    this.syncMusic();
     try {
       localStorage.setItem(STORAGE_KEY, this.muted ? '1' : '0');
     } catch {

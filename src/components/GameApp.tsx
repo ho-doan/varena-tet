@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { mountGame } from '../game/app';
+import { audio } from '../game/audio';
 import { Effects } from './Effects';
 import type { TableFrame, OnlineSession } from '../game/table/TableSession';
 import { RoomTable } from './online/RoomTable';
@@ -15,6 +16,7 @@ type GameController = ReturnType<typeof mountGame>;
 export function GameApp() {
   const account = useArenaSelector(state => state.account);
   const [splash, setSplash] = useState(true);
+  useEffect(() => audio.attach(), []);
   useEffect(() => {
     const timer = window.setTimeout(() => setSplash(false), 750);
     return () => window.clearTimeout(timer);
@@ -33,7 +35,10 @@ function ActiveTab({ account }: { account: string }) {
     const key = 'arena_tab_v1:' + account;
     const id = crypto.randomUUID();
     function checkOwner() {
-      if (localStorage.getItem(key) !== id) setActive(false);
+      if (localStorage.getItem(key) !== id) {
+        audio.detach();
+        setActive(false);
+      }
     }
     function changed(event: StorageEvent) {
       if (event.key === key || event.key === null) checkOwner();

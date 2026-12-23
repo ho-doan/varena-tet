@@ -2540,12 +2540,10 @@ body:has(.app-main.is-table-mode) .tet-petals-layer {
   text-wrap: balance;
 }
 
-.motion-dialog .modal-actions {
-  flex-wrap: wrap;
-}
-
-.motion-dialog .modal-actions button {
-  padding-inline: 14px;
+@media (max-height: 470px) {
+  .motion-dialog { padding-block: 12px; }
+  .motion-dialog h2 { font-size: 21px; }
+  .motion-dialog #motion-description { display: none; }
 }
 
 .modal-actions {

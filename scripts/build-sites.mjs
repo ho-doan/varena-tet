@@ -8,12 +8,12 @@ import sharp from 'sharp';
 const files = {};
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg',
 };
 for (const name of await readdir('dist', { recursive: true })) {
   const path = name.replaceAll('\\', '/');
   const type = types[extname(path)];
-  if (!type || !/^(index\.html|(_astro|images)\/)/.test(path)) continue;
+  if (!type || !/^(index\.html|(_astro|images|audio)\/)/.test(path)) continue;
   let bytes = await readFile('dist/' + path);
   if (path === 'index.html') {
     bytes = Buffer.from(bytes.toString().replace('<head>', '<head><meta name="arena-api" content="/api/arena">'));

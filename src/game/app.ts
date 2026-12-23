@@ -1,6 +1,7 @@
 /** Browser controller for the existing game tables and realtime rooms. */
 
 import { audio } from './audio.ts';
+import { voiceCue } from './tableAudio.ts';
 import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, dealAtTable } from './engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
@@ -37,6 +38,14 @@ export function mountGame(events: GameEvents) {
   };
 
   const listeners = new AbortController();
+
+  function playActionSound(sound: string) {
+    playSound(sound);
+    const game = appState.gameState;
+    const cue = game && voiceCue(game, sound);
+    if (cue) audio.table.speak(cue);
+  }
+
   const realtime = new RealtimeClient({
     onStatus: (status, url) => {
       if (listeners.signal.aborted) return;
@@ -92,7 +101,7 @@ export function mountGame(events: GameEvents) {
       playReactionVisual(msg.reactionId, msg.fromId, msg.targetId);
     },
     onSfx: (sound) => {
-      if (sound !== 'win' && sound !== 'lose') playSound(sound);
+      if (sound !== 'win' && sound !== 'lose') playActionSound(sound);
     },
     onError: (err) => {
       playSound('error');
@@ -307,7 +316,7 @@ export function mountGame(events: GameEvents) {
       toast(res.error || 'Nước đi không hợp lệ.', true);
       return;
     }
-    if (res.sound && !isGameOver(gs)) playSound(res.sound);
+    if (res.sound && !isGameOver(gs)) playActionSound(res.sound);
 
     if (gs.phase === 'gameover') recordIfNeeded(gs, false);
     else maybeHandOffLocal2(prevSeat);
@@ -348,7 +357,7 @@ export function mountGame(events: GameEvents) {
       const action = chooseBotAction(gs, botPlayer.id);
       if (!action) return;
       const res = playTurn(gs, botPlayer.id, action);
-      if (res.ok && res.sound && !isGameOver(gs)) playSound(res.sound);
+      if (res.ok && res.sound && !isGameOver(gs)) playActionSound(res.sound);
 
       if (isGameOver(gs)) {
         recordIfNeeded(gs, false);
@@ -387,6 +396,7 @@ export function mountGame(events: GameEvents) {
     }
     const game = appState.gameState;
     const viewer = inTable ? getViewerPlayer() : null;
+    audio.setAtTable(!!viewer);
     clearTimeout(turnTimer);
     if (inTable && game?.turnEndsAt && !appState.isOnlineGame) {
       turnTimer = setTimeout(() => {
@@ -460,6 +470,7 @@ export function mountGame(events: GameEvents) {
 
   function dispose() {
     listeners.abort();
+    audio.setAtTable(false);
     clearTimeout(turnTimer);
     clearBotTimer();
     realtime.disconnect();

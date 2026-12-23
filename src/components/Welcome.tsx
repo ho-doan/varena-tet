@@ -3,6 +3,8 @@ import { AVATAR_FILES } from '../game/components/constants';
 import { accountId, authenticate } from '../state/accounts';
 import { accountState, arenaActions, arenaStore } from '../state/arenaStore';
 import { loadProfile } from '../state/playerStorage';
+import { audio } from '../game/audio';
+import { SoundButton } from './Header';
 
 const inviteKey = import.meta.env.PUBLIC_INVITE_KEY?.trim() || 'TET2026';
 const characters = ['An Nhiên', 'Minh Quân', 'Bảo Ngọc', 'Hoàng Long', 'Thảo Vy'];
@@ -98,6 +100,7 @@ function Envelope({ onUnlock }: { onUnlock(): void }) {
 
 export function Welcome({ splash }: { splash: boolean }) {
   const [unlocked, setUnlocked] = useState(false);
+  const [muted, setMuted] = useState(audio.muted);
   const stage = splash ? 'splash' : unlocked ? 'account' : 'invite';
   return <main className="welcome max-[320px]:px-[4%]! [@media(max-height:450px)]:py-[5dvh]!" data-stage={stage}>
     <div className="welcome-scene" aria-hidden="true">
@@ -105,6 +108,9 @@ export function Welcome({ splash }: { splash: boolean }) {
       <div className="welcome-sky mirrored" />
       <div className="welcome-hills" />
     </div>
+    {!splash && <div className="welcome-sound">
+      <SoundButton muted={muted} onToggleMute={() => setMuted(audio.toggleMute())} />
+    </div>}
     <div className="welcome-title">
       <h1 className="max-[320px]:text-[15vw]!">Tết Tụ Tập</h1>
       <p className="whitespace-nowrap">Xuân an lành</p>
