@@ -375,6 +375,40 @@ test('Mậu Binh gives equal leaders the same rank without changing payouts', ()
   assert.match(game.log, /đồng dẫn đầu/);
 });
 
+test('Mậu Binh: one foul pays each opponent a full sweep including their winning bonuses', () => {
+  const game = createGameState('binh', players(3), { betAmount: 100 });
+  const deals = [
+    hand('3C 5H 13H 2S 2D 4H 9C 14C 7S 7C 10S 10D 12S'),
+    // Three aces would win chi 3, but the weaker chi 2 invalidates all rows.
+    hand('14S 14D 14H 2C 3S 4S 5C 9D 3D 4D 5D 7D 9H'),
+    hand('6C 6D 6H 8C 8D 8H 13C 13D 11S 11C 11D 11H 12D'),
+  ];
+  for (const [i, p] of game.players.entries()) {
+    p.hand = deals[i];
+    p.special = null;
+    assert.equal(validateBinhArrangement(p.hand).isFoul, i === 1);
+    assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
+  }
+  const view = sanitizeStateForPlayer(game, '1');
+  assert.deepEqual(view.binhPairs, [
+    { first: '0', second: '1', rows: [1, 1, 1], sweep: 3, units: 6 },
+    { first: '0', second: '2', rows: [-6, -4, -8], sweep: -3, units: -21 },
+    { first: '1', second: '2', rows: [-6, -4, -8], sweep: -3, units: -21 },
+  ]);
+  assert.match(view.chiComparisons![2], /Player 1 binh lủng/);
+  assert.deepEqual(view.players.map(p => p.delta), [-1500, -2700, 4200]);
+});
+
+test('Mậu Binh: a special hand still settles before a foul, without a second sweep', () => {
+  const game = createGameState('binh', players(2));
+  game.players[0].special = { name: 'Sảnh rồng', bonus: 12 };
+  game.players[1].special = null;
+  game.players[1].hand = hand('14H 14C 14S 2C 3D 5C 7H 9D 2D 4C 6H 8D 10S');
+  for (const p of game.players) assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
+  assert.equal(game.binhPairs?.[0].units, 12);
+  assert.equal(game.binhPairs?.[0].sweep, undefined);
+});
+
 test('Mậu Binh: two fouls cannot win chips from each other by comparing invalid rows', () => {
   const game = createGameState('binh', players(2));
   const deals = [

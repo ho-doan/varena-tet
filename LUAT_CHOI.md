@@ -255,7 +255,7 @@ Trong **45 giây**, xếp 13 lá sao cho **chi 1 ≥ chi 2 ≥ chi 3**. Trên b�
 **So từng cặp** theo thứ tự sau.
 
 1. Xét bộ đặc biệt trước cả binh lủng. Lấy điều kiện đầu tiên thỏa trong bảng. Một bên có bộ đặc biệt thì ăn đúng số chi tương ứng. Nếu cả hai cùng có thì lấy chênh lệch thưởng, bằng thưởng thì hòa.
-2. Nếu không có bộ đặc biệt, một bên lủng thua bên hợp lệ 6 chi. Cả hai lủng hòa 0.
+2. Nếu không có bộ đặc biệt, **binh lủng thua như sập cả 3 chi** trước từng đối thủ hợp lệ. Tính đủ ba chi theo bộ của đối thủ, kể cả thưởng, rồi cộng 3 chi sập một lần. Ví dụ đối thủ có cù lũ ở chi 2 và hai chi thường thì người lủng mất 1 + 4 + 1 + 3 = **9 chi**. Cả hai cùng lủng thì hòa 0 chi.
 3. Hai bài hợp lệ so từng chi tương ứng, hòa không tính. Thắng cả 3 chi trước cùng một người được cộng thêm 3 chi. Tổng số chi qua mọi đối thủ nhân B ra số chip.
 
 | Bộ đặc biệt theo thứ tự xét | Điều kiện | Chi |

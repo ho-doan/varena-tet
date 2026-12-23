@@ -72,7 +72,7 @@ export function isViewer(seat: Seat): seat is Viewer {
   return seat.hand.every(isCard);
 }
 
-// Signed from the first seat's perspective. Special hands and fouls skip individual rows.
+// Signed from the first seat's perspective. Special hands and double fouls skip individual rows.
 export interface BinhPair {
   first: string;
   second: string;

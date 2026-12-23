@@ -5,7 +5,7 @@ import { formatScore } from '../game/components/utils';
 import { needsComparison, scoreDetail } from '../game/showdown';
 import { bestHoldem, showPokerHand } from '../game/engines/poker';
 import { evaluateCaoHand } from '../game/engines/cao';
-import { BINH_ROWS } from '../game/engines/binh';
+import { BINH_ROWS, checkBinhSpecial } from '../game/engines/binh';
 import { evaluateLiengHand } from '../game/engines/lieng';
 import { evaluatePokerHand, type PokerEval } from '../game/engines/shared';
 
@@ -40,6 +40,7 @@ function BinhComparison({ game, viewerId }: { game: TableState; viewerId?: strin
     (p.first === right.id && p.second === left.id)) ?? -1;
   const pair = binhPairs?.[index];
   if (!pair) return null;
+  const foul = pair.rows && [left, right].find(seat => seat.chiEval?.isFoul);
   const sign = pair.first === left.id ? 1 : -1;
   const points = (n: number) => <strong className={n > 0 ? 'text-emerald-300' : n < 0 ? 'text-red-300' : 'text-amber-100'}>
     {formatScore(n)} chi
@@ -61,6 +62,7 @@ function BinhComparison({ game, viewerId }: { game: TableState; viewerId?: strin
       <span>với</span>
       {picker(right, left, setRight, setLeft)}
     </div>
+    {foul && <p className="text-red-300">{foul.name} binh lủng, thua cả 3 chi</p>}
     {pair.rows ? BINH_ROWS.map(({ name, key, start, end }, i) => {
       const hand = (seat: Seat) => <div>
         <small>{seat.chiEval?.[key].label}</small>
@@ -87,10 +89,10 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   const label = game.results?.find(r => r.playerId === seat.id)?.handLabel ?? '';
   if (game.gameId === 'binh' && seat.chiEval) {
     const { top, mid, isFoul } = seat.chiEval;
-    const special = label.split(' (')[0];
+    const special = checkBinhSpecial(cards);
     const foul = mid.score < top.score ? 'Chi 2 yếu hơn chi 3' : 'Chi 1 yếu hơn chi 2';
     return <>
-      {label.includes(' (') ? <b>{special}</b> : isFoul && <b>Binh lủng · {foul}</b>}
+      {special ? <b>{special.name}</b> : isFoul && <b>Binh lủng · {foul}</b>}
       {BINH_ROWS.map(({ name, key, start, end }) => <div className="compare-line" key={key}>
         <small>{name} · {handName(seat.chiEval![key])}</small>
         <Cards cards={cards.slice(start, end)} />

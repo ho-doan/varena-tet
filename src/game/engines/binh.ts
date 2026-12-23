@@ -258,23 +258,19 @@ function finalizeBinh(state: GameStates['binh']) {
         settle(0, `${A.name} và ${B.name} cùng binh lủng, hòa 0 chi`);
         continue;
       }
-      if (A.chiEval.isFoul && !B.chiEval.isFoul) {
-        settle(-6, `${A.name} binh lủng, thua ${B.name} 6 chi`);
-        continue;
-      }
-      if (B.chiEval.isFoul && !A.chiEval.isFoul) {
-        settle(6, `${B.name} binh lủng, thua ${A.name} 6 chi`);
-        continue;
-      }
-
+      // A foul forfeits every row. Use the same bonuses and sweep as a normal win.
+      const foul = A.chiEval.isFoul ? A : B.chiEval.isFoul ? B : null;
       const lines: string[] = [];
+      if (foul) lines.push(`${foul.name} binh lủng, thua cả 3 chi`);
       const signed = (n: number) => n > 0 ? '+' + n : String(n);
       const compareChi = ({ name, key }: typeof BINH_ROWS[number]) => {
         const ea = A.chiEval![key];
         const eb = B.chiEval![key];
-        const cmp = comparePokerEval(ea, eb);
+        const cmp = foul === A ? -1 : foul === B ? 1 : comparePokerEval(ea, eb);
         const units = cmp > 0 ? binhWinUnits(key, ea) : cmp < 0 ? -binhWinUnits(key, eb) : 0;
-        lines.push(`${name} · ${ea.label} ${cmp > 0 ? '>' : cmp < 0 ? '<' : '='} ${eb.label} · ${signed(units)} chi`);
+        const detail = foul ? (cmp > 0 ? ea.label : eb.label)
+          : `${ea.label} ${cmp > 0 ? '>' : cmp < 0 ? '<' : '='} ${eb.label}`;
+        lines.push(`${name} · ${detail} · ${signed(units)} chi`);
         return units;
       };
       const rows: BinhPair['rows'] = [compareChi(BINH_ROWS[0]), compareChi(BINH_ROWS[1]), compareChi(BINH_ROWS[2])];

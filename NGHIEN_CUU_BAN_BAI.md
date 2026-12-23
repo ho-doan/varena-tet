@@ -38,6 +38,8 @@ Có hai thang thưởng khác nhau cho cùng sáu trường hợp. [Bảng thư�
 
 Hệ số hiện bên tên bộ khi xếp hợp lệ. Ví dụ, thắng chi 2 bằng cù lũ ăn 4 chi. Cù lũ ở chi 1 chỉ ăn 1 chi. Nếu thua thì trả theo bộ thắng của đối phương, hòa tính 0. Thắng cả ba chi được cộng thêm 3 chi một lần cho cặp đó. Các biến thể như ba thùng, ba sảnh, nhân đôi tiền sập hoặc thưởng sập làng chưa áp dụng. Tới trắng và lủng vẫn theo [luật của bàn](LUAT_CHOI.md#binh). [Các ca kiểm thử tính chi](tests/engines.test.ts)
 
+**Binh lủng tính như sập cả 3 chi.** Màn **So bài** nêu tên người lủng, hiện số chi theo từng bộ của bên hợp lệ và tách riêng khoản sập 3 chi. Một người lủng gặp đối thủ có ba chi thường sẽ mất 6 chi. Nếu đối thủ có sám ở chi 3, cù lũ ở chi 2 và tứ quý ở chi 1 thì mất 6 + 4 + 8 + 3 = 21 chi. Hai bên lủng hòa nhau. Tới trắng vẫn xét trước.
+
 **Thời gian xếp là 45 giây.** Mọi người cùng xếp dùng chung hạn lượt. Khi chuyền máy, mỗi người có 45 giây. Đổi lá, tự xếp và báo binh sớm không gia hạn lượt cho người còn lại. Những trò khác vẫn có 15 giây. [Đồng hồ](src/game/turns.ts) · [Kiểm thử hết giờ](tests/regressions.test.ts)
 
 ### Khi bấm gợi ý nhiều lần
