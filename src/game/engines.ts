@@ -40,7 +40,8 @@ import {
   applyCaoAction,
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
-import { createPokerState, applyPokerAction, showPokerHand } from './engines/poker.ts';
+import { createPokerState, applyPokerAction } from './engines/poker.ts';
+import { revealAtShowdown } from './engines/betting.ts';
 import { createCateState, applyCateAction } from './engines/cate.ts';
 import { createSamState, applySamAction } from './engines/sam.ts';
 import {
@@ -181,7 +182,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
     let visibleHand: TableCard[];
-    if (isSelf || (state.gameId === 'tienlen' && p.declaredPigs) || (showAll && (state.gameId !== 'poker' || showPokerHand(state, p)))) {
+    if (isSelf || (state.gameId === 'tienlen' && p.declaredPigs) || revealAtShowdown(state, p)) {
       visibleHand = p.hand.map((c) => ({ ...c }));
     } else if (state.gameId === 'to') {
       // In Xì Tố, card 0 is hidden hole card; cards 1+ are face-up

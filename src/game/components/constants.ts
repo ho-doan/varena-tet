@@ -37,7 +37,7 @@ export const RULES_TEXT = [
     id: 'tienlen',
     title: 'Tiến Lên Miền Nam',
     body: 'Mỗi người 13 lá. Ván đầu, người có lá thấp nhất đi trước và phải đánh 3♠ nếu có, trừ khi bật Tới 3 bích. Ván sau người thắng mở bài. Nếu họ rời bàn, ưu tiên ghế kế tiếp theo chiều kim đồng hồ. Sảnh từ 3 lá và đôi thông không chứa 2. Khi bật Cấm về heo, phải đánh hết heo trước bộ cuối.',
-    extra: '3 đôi thông chặt 1 heo. Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và không cần đúng lượt. Bật Canh 4 đôi để có thêm 5 giây khi mọi người bỏ lượt và bộ cuối có thể bị chặt hoặc đè bằng 4 đôi thông. Bạn có thể canh giả dù không có bộ này. Cóng trả 3 cược. Nếu có hai nhà cóng khi người chặn về nhất, người đánh bị chặn đền 5 cược. Nếu có người chặn được nhưng bỏ lượt ở giữa, người đó đền thay.',
+    extra: '3 đôi thông chặt 1 heo. Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và không cần đúng lượt. Bật Canh 4 đôi để có thêm 5 giây khi có thể chặt cuối vòng hoặc cuối ván. Chặt nước cuối không đổi hạng. Bạn có thể canh giả dù không có bộ này. Thúi heo trả cho người áp chót nếu chơi theo hạng, nếu dừng ở hạng nhất thì trả người nhất. Cóng trả 3 cược. Nếu có hai nhà cóng khi người chặn về nhất, người đánh bị chặn đền 5 cược. Nếu có người chặn được nhưng bỏ lượt ở giữa, người đó đền thay.',
   },
   {
     id: 'sam',
@@ -49,19 +49,19 @@ export const RULES_TEXT = [
     id: 'phom',
     title: 'Phỏm',
     body: 'Người đi đầu cầm 10 lá, mỗi người còn lại 9 lá. Bốc hoặc ăn rồi đánh 1 lá. Khi có 3 lá trên bàn, đánh cây thứ 4 để hạ. Bị ăn chốt không tái lượt. Mặc định mỗi cây ăn được 1 cược. Khi bật Ăn tăng dần, ba cây ăn lần lượt tính ×1, ×2, ×3 và người bị ăn cây thứ ba đền thêm 4 cược. Các nhà khác chỉ được miễn tiền ù. Mọi lá đã ăn hoặc bị ăn vẫn tính tiền.',
-    extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Đánh lá cùng hạng cá và bị ăn phải trả đúng 3 cược thay cho tiền ăn thường. Cuối ván, ai giữ nhiều cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
+    extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Mỗi phỏm chỉ chứa một lá ăn hoặc không có lá ăn. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Bằng điểm hoặc cùng móm thì ai hạ trước thắng. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Đánh lá cùng hạng cá và bị ăn phải trả đúng 3 cược thay cho tiền ăn thường. Cuối ván, ai giữ nhiều cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
   },
   {
     id: 'tala',
     title: 'Tá Lả',
-    body: 'Tá Lả có tùy chọn Ăn tăng dần và không chơi cá. Khi đánh cây thứ tư, bạn tự động hạ phỏm. Chọn Gửi để ghép từng lá rác hợp lệ vào phỏm người khác đã hạ hoặc chọn Xong. Gửi hết rác thì ù.',
+    body: 'Tá Lả có tùy chọn Ăn tăng dần và không chơi cá. Mỗi phỏm có tối đa một lá ăn. Bằng điểm hoặc cùng móm thì ai hạ trước thắng, tính theo lần hạ đầu tiên. Khi đánh cây thứ tư, bạn tự động hạ phỏm. Chọn Gửi để ghép từng lá rác hợp lệ vào phỏm người khác đã hạ hoặc chọn Xong. Gửi hết rác thì ù.',
     extra: 'Nếu B ăn chốt của A, tìm người đầu tiên đã đánh đủ 4 cây sau B theo chiều kim đồng hồ. Người đó chuyển cây vừa đánh sang A và được tái lượt. Nếu chưa ai khác đủ 4 cây, A tái lượt.',
   },
   {
     id: 'cate',
     title: 'Cát Tê (Sắc Tê)',
     body: '2–6 người, mỗi người 6 lá. Đánh lá lớn hơn cùng chất hoặc úp một lá. A cao nhất, 2 thấp nhất. Người thắng vòng được 1 tùng và mở vòng sau. Hết vòng 4, ai chưa có tùng bị loại. Nếu chỉ một người có tùng, người đó thắng ngay.',
-    extra: 'Vòng 5, người thắng vòng 4 chưng ngửa 1 lá và giữ kín lá còn lại. Các nhà còn tùng lần lượt đè hoặc úp. Vòng 6 tự lật lá cuối, bắt đầu từ người thắng chưng. Lá cao nhất cùng chất với lá mở thắng ván. Tứ quý, 6 lá đồng chất hoặc cả 6 lá dưới 6 được thắng trắng. Mỗi nhà thua trả 1 cược.',
+    extra: 'Vòng 5, người thắng vòng 4 chưng ngửa 1 lá và giữ kín lá còn lại. Các nhà còn tùng lần lượt đè hoặc úp. Vòng 6 tự lật lá cuối, bắt đầu từ người thắng chưng. Lá cao nhất cùng chất với lá mở thắng ván. Tứ quý, 6 lá đồng chất hoặc cả 6 lá dưới 6 được thắng trắng. Nếu trùng tứ quý thì so hạng tứ quý. Mỗi nhà thua trả 1 cược.',
   },
   {
     id: 'binh',
@@ -73,7 +73,7 @@ export const RULES_TEXT = [
     id: 'lieng',
     title: 'Liêng',
     body: 'Mỗi người góp sàn và nhận 3 lá. Sáp > Liêng > Ảnh > Điểm. J–J–J là Sáp, J–Q–K là Liêng, J–J–K là Ảnh. Bài thường cộng điểm lấy hàng đơn vị.',
-    extra: 'Chọn Úp bỏ, Xem/Theo, Tố thêm hoặc Tất tay. Khi có người tất tay, mỗi người chỉ tranh các pot mình đã góp đủ và chưa úp bỏ.',
+    extra: 'Chọn Úp bỏ, Xem/Theo, Tố thêm 1–8 cược sau khi theo hoặc Tất tay. Úp bỏ hoặc thắng do cả bàn bỏ thì giữ kín bài. Khi có người tất tay, mỗi người chỉ tranh các pot mình đã góp đủ và chưa úp bỏ.',
   },
   {
     id: 'cao',
@@ -84,7 +84,7 @@ export const RULES_TEXT = [
   {
     id: 'to',
     title: 'Xì Tố (5 lá)',
-    body: 'Chia 2 lá (1 úp, 1 ngửa) rồi lần lượt chia lá thứ 3, 4, 5 ngửa. Sau mỗi lần chia là một vòng tố; người có bộ lá ngửa cao nhất hành động trước.',
+    body: 'Chia 2 lá (1 úp, 1 ngửa) rồi lần lượt chia lá thứ 3, 4, 5 ngửa. Sau mỗi lần chia là một vòng tố. Tố thêm 1–8 cược sau khi theo hoặc chọn Tất tay. Úp bỏ hoặc thắng do cả bàn bỏ thì giữ kín lá úp. Người có bộ lá ngửa cao nhất hành động trước.',
     extra: 'Thứ tự bộ 5 lá: Thùng phá sảnh > Tứ quý > Cù lũ > Thùng > Sảnh > Sám cô > Thú > Đôi > Mậu thầu.',
   },
   {

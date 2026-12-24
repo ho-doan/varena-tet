@@ -208,7 +208,7 @@ function ActionButtons({ frame, controls }: ActionProps) {
       <div className="raise-group">
         <input type="range" className="min-w-0" id="raise-slider" aria-label="Mức tố" onChange={e => setRaiseAmount(e.currentTarget.valueAsNumber)} min={minRaise} max={maxRaise} step={gs.gameId === 'poker' ? 1 : gs.betAmount} value={raiseVal} disabled={!isMyTurn || !canRaise} />
         <span className="tabular-nums" id="raise-readout" style={{ fontSize: 13, color: 'var(--brass-bright)', minWidth: 62 }}>
-          {gs.gameId === 'poker' ? canRaise ? '+' + formatChips(raiseVal) : '—' : formatChips(raiseVal)}
+          {canRaise ? '+' + formatChips(raiseVal) : '—'}
         </span>
       </div>
       <button type="button" className="btn-gold" id="btn-bet-raise" onClick={() => dispatch({ type: 'raise', amount: raiseVal })} disabled={!isMyTurn || !canRaise}>Tố</button>

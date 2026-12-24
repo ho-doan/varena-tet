@@ -64,6 +64,59 @@ function assertZeroSum(state: GameState, msg = 'Chip deltas must sum to 0') {
   assert.equal(sum, 0, `${msg} (got ${sum})`);
 }
 
+test('Liêng and Xì Tố cap raises after calling, in whole bets, on both sides', () => {
+  for (const id of ['lieng', 'to'] as const) {
+    const g = createGameState(id, makePlayers(3), { betAmount: 100 });
+    const p = g.players[g.currentTurn];
+    const initial = structuredClone(g);
+    assert.equal(selectBet(g, p, 950).raiseVal, 800);
+    assert.ok(applyAction(structuredClone(g), p.id, { type: 'raise', amount: 800 }).ok);
+    assert.ok(applyAction(structuredClone(g), p.id, { type: 'allin' }).ok);
+    for (const amount of [0, 50, 150, 900, 950]) {
+      assert.equal(applyAction(g, p.id, { type: 'raise', amount }).ok, false);
+      assert.deepEqual(g, initial);
+    }
+    assert.ok(applyAction(g, p.id, { type: 'raise', amount: 300 }).ok);
+    const q = g.players[g.currentTurn];
+    q.chips = 399;
+    assert.equal(selectBet(g, q, 400).canRaise, false);
+    q.chips = 400;
+    const options = selectBet(g, q, 400);
+    assert.equal(options.callCost, 300);
+    assert.equal(options.maxRaise, 100);
+    assert.equal(options.raiseVal, 100);
+    assert.equal(applyAction(g, q.id, { type: 'raise', amount: 400 }).ok, false);
+    const before = g.currentBet;
+    assert.ok(applyAction(g, q.id, { type: 'raise', amount: 100 }).ok);
+    assert.equal(g.currentBet - before, 100);
+    assert.equal(q.allIn, true);
+    assert.match(g.log, /tố thêm 100/);
+  }
+});
+
+test('Liêng and Xì Tố protect private cards when opponents fold locally and online', () => {
+  for (const id of ['lieng', 'to'] as const) {
+    const g = createGameState(id, makePlayers(3));
+    const folded = g.players[g.currentTurn];
+    assert.ok(applyAction(g, folded.id, { type: 'fold' }).ok);
+    const walk = structuredClone(g);
+    assert.ok(applyAction(walk, walk.players[walk.currentTurn].id, { type: 'fold' }).ok);
+    for (let i = 0; i < 10 && !g.results; i++)
+      assert.ok(applyAction(g, g.players[g.currentTurn].id, { type: 'call' }).ok);
+    for (const game of [walk, g]) {
+      assert.equal(game.phase, 'gameover');
+      const spectator = sanitizeStateForPlayer(game, 'observer');
+      for (const p of game.players) {
+        const show = game === g && !p.folded;
+        const expected = p.hand.map((card, i) => show || (id === 'to' && i > 0) ? card : { hidden: true });
+        assert.deepEqual(spectator.players[p.seat].hand, expected);
+        assert.deepEqual(getOpponentDisplayCards(p, game, true), expected);
+        assert.deepEqual(sanitizeStateForPlayer(game, p.id).players[p.seat].hand, p.hand);
+      }
+    }
+  }
+});
+
 /* ============================================================================
  * 1. TIẾN LÊN MIỀN NAM
  * ========================================================================== */
@@ -144,6 +197,60 @@ test('Tiến Lên: four-pair window stays open when a second finisher beats the 
   assert.ok(g.fourPairsWindow);
   assert.ok(playTurn(g, 'p1', { type: 'play', cardIds: g.players[1].hand.slice(0, 8).map(c => c.id) }).ok);
   assert.equal(g.players[3].delta, -300);
+  assertZeroSum(g);
+});
+
+test('Tiến Lên: watch the final pig before settling, without reopening the hand', () => {
+  for (const payout of ['rank', 'winner', 'cards'] as const) {
+    const g = tienLenDeal(['2H', '3S 3C 4S 4C 5S 5C 6S 6C 7H'], { payout });
+    assert.ok(playTurn(g, 'p1', { type: 'watch_four_pairs', enabled: true }, 0).ok);
+    assert.ok(playTurn(g, 'p0', { type: 'play', cardIds: ['2H'] }, 1000).ok);
+    assert.equal(g.fourPairsWindow, true);
+    assert.equal(g.turnEndsAt, 6000);
+    assert.deepEqual(g.players.map(p => p.delta), [0, 0]);
+    assert.equal(g.results, null);
+    const expired = structuredClone(g);
+    assert.deepEqual(expireTurn(expired, undefined, 6000), []);
+    assert.equal(expired.phase, 'gameover');
+    assert.equal(expired.turnEndsAt, undefined);
+    assert.equal(expired.players[1].delta, payout === 'cards' ? -1200 : -400);
+    const declined = structuredClone(g);
+    assert.ok(playTurn(declined, 'p1', { type: 'watch_four_pairs', enabled: false }, 2000).ok);
+    assert.deepEqual(declined.results, expired.results);
+    assert.ok(playTurn(g, 'p1', { type: 'play', cardIds: g.players[1].hand.slice(0, 8).map(c => c.id) }, 3000).ok);
+    assert.equal(g.phase, 'gameover');
+    assert.deepEqual(g.finishOrder, ['p0', 'p1']);
+    assert.deepEqual(g.players.map(p => p.delta), [-200, 200]);
+    assert.ok(!g.settlements.some(s => s.includes('Thối')));
+    assert.equal(g.turnEndsAt, undefined);
+  }
+});
+
+test('Tiến Lên: final bluff expires into a fresh pig review, or a chop empties the last hand', () => {
+  const g = tienLenDeal(['3C', '2H', '2D'], { catchPigs: true });
+  assert.ok(playTurn(g, 'p0', { type: 'play', cardIds: ['3C'] }, 0).ok);
+  assert.ok(playTurn(g, 'p2', { type: 'watch_four_pairs', enabled: true }, 1000).ok);
+  assert.ok(playTurn(g, 'p1', { type: 'play', cardIds: ['2H'] }, 2000).ok);
+  assert.ok(g.fourPairsWindow);
+  expireTurn(g, undefined, 7000);
+  assert.equal(g.phase, 'catching');
+  assert.equal(g.currentTurn, 1);
+  assert.equal(g.turnEndsAt, 12000);
+  const h = tienLenDeal(['2H', '3S 3C 4S 4C 5S 5C 6S 6C', '7H'], { payout: 'winner' });
+  assert.ok(playTurn(h, 'p1', { type: 'watch_four_pairs', enabled: true }).ok);
+  assert.ok(playTurn(h, 'p0', { type: 'play', cardIds: ['2H'] }).ok);
+  assert.ok(playTurn(h, 'p1', { type: 'play', cardIds: h.players[1].hand.map(c => c.id) }).ok);
+  assert.equal(h.phase, 'gameover');
+  assert.deepEqual(h.finishOrder, ['p0', 'p1', 'p2']);
+  assert.deepEqual(h.results?.map(r => r.rank), [1, 2, 2]);
+  assertZeroSum(h);
+});
+
+test('Tiến Lên: automatic pigs pay the penultimate seat separately from leftover bombs', () => {
+  const g = tienLenDeal(['3S', '4C', '5H', '2H 8H 8C 8D 8S']);
+  for (const [i, card] of ['3S', '4C', '5H'].entries())
+    assert.ok(playTurn(g, 'p' + i, { type: 'play', cardIds: [card] }).ok);
+  assert.deepEqual(g.players.map(p => p.delta), [400, 100, 100, -600]);
   assertZeroSum(g);
 });
 
@@ -955,10 +1062,74 @@ test('Phỏm: eating card respects already eaten cards (no conflicting shared me
   // Hand has 5H, 6H, 7S, 7D. Player already ate 7H (can only form 1 meld using 7H!).
   // Now 7C is discarded: can eat 7C because [7S,7D,7C] is valid and wait—where does 7H go? [5H,6H,7H]!
   assert.equal(canEatForPhom(cards('5H', '6H', '7H', '7S', '7D'), c('7C'), cards('7H')), true);
-  // Hand has 5H, 6H, 7H (already ate 7H), plus 9D. Discarding 8H makes [5H,6H,7H,8H] (valid 4-card meld).
-  assert.equal(canEatForPhom(cards('5H', '6H', '7H', '9D'), c('8H'), cards('7H')), true);
+  // Extending the same run would put two eaten cards into one meld.
+  assert.equal(canEatForPhom(cards('5H', '6H', '7H', '9D'), c('8H'), cards('7H')), false);
   // Hand has 4H, 5H, 6H (ate 5H), plus 9S. Discarding 5C cannot coexist with keeping 5H in a separate meld!
   assert.equal(canEatForPhom(cards('4H', '5H', '6H', '9S'), c('5C'), cards('5H')), false);
+});
+
+test('Phỏm and Tá Lả require separate melds when eating, discarding and scoring', () => {
+  const eaten = cards('5H', '6H');
+  const legal = cards('3H', '4H', '5H', '6H', '6C', '6D', '7H');
+  const best = findBestPhomPartition(legal, eaten);
+  assert.equal(best.melds.length, 2);
+  assert.deepEqual(best.deadwoodCards, cards('7H'));
+  for (const id of ['phom', 'tala'] as const) {
+    const g = createGameState(id, makePlayers(2));
+    const [a, b] = g.players;
+    g.currentTurn = 1;
+    g.turnStep = 'draw_or_eat';
+    a.discards = cards('6H');
+    g.lastDiscard = { card: c('6H'), fromIndex: 0 };
+    b.hand = cards('3H', '4H', '5H', '2S', '5D', '8C', '9S', '10D', 'QC');
+    b.eaten = cards('5H');
+    assert.equal(applyAction(g, b.id, { type: 'eat' }).ok, false);
+    assert.equal(b.delta, 0);
+    b.hand = cards('3H', '4H', '5H', '6C', '6D', '7H', '9S', '10D', 'QC');
+    assert.ok(applyAction(g, b.id, { type: 'eat' }).ok);
+    assert.equal(applyAction(g, b.id, { type: 'discard', cardId: '6C' }).ok, false);
+    assert.ok(applyAction(g, b.id, { type: 'discard', cardId: '7H' }).ok);
+  }
+});
+
+test('Phỏm and Tá Lả break equal scores by actual lay order after an eat', () => {
+  for (const id of ['phom', 'tala'] as const) {
+    const g = createGameState(id, makePlayers(2), { betAmount: 100 });
+    const [a, b] = g.players;
+    a.hand = cards('5H', '8S', '8D', '8C', '10S', '10D', '10C', '3D', '6C', 'QS');
+    b.hand = cards('3H', '4H', '9S', '9D', '9C', '3S', '6D', 'QC', '2H');
+    const draws = cards('2S', '2C', '2D', '7S', '7C', '7D', '7H');
+    const dealt = new Set([...a.hand, ...b.hand, ...draws].map(card => card.id));
+    g.stock = [...createDeck().filter(card => !dealt.has(card.id)), ...draws.slice().reverse()];
+    assert.ok(applyAction(g, a.id, { type: 'discard', cardId: '5H' }).ok);
+    assert.ok(applyAction(g, b.id, { type: 'eat' }).ok);
+    assert.ok(applyAction(g, b.id, { type: 'discard', cardId: '2H' }).ok);
+    for (const [i, card] of draws.entries()) {
+      const p = g.players[i % 2];
+      assert.ok(applyAction(g, p.id, { type: 'draw' }).ok);
+      assert.ok(applyAction(g, p.id, { type: 'discard', cardId: card.id }).ok);
+    }
+    assert.deepEqual(g.players.map(p => p.deadwood), [21, 21]);
+    assert.equal(g.results?.[0].playerId, b.id);
+    assert.deepEqual(g.players.map(p => p.delta), [-200, 200]);
+  }
+});
+
+test('Phỏm and Tá Lả: two móm hands are ordered by first lay, including after replay', () => {
+  for (const id of ['phom', 'tala'] as const) {
+    const g = createGameState(id, makePlayers(2));
+    const [a, b] = g.players;
+    g.layOrder = [1];
+    if (id === 'tala') g.layOrder.push(0);
+    b.discardCount = 4;
+    b.hand = cards('KS', 'QH', 'JC', '10D', '9S', '8H', '7C', '6D', '5S');
+    a.discardCount = 3;
+    a.hand = cards('2S', '2H', '3C', '3D', '4S', '4H', '5C', '5D', '6S', '7D');
+    assert.ok(applyAction(g, a.id, { type: 'discard', cardId: '7D' }).ok);
+    assert.ok(a.isMom && b.isMom && a.deadwood < b.deadwood);
+    assert.deepEqual(g.layOrder, [1, 0]);
+    assert.equal(g.results?.[0].playerId, b.id);
+  }
 });
 
 test('Phỏm: partition detects Ù and Móm accurately', () => {
@@ -1476,7 +1647,22 @@ function cateTable() {
   return g;
 }
 
-test('Cát Tê: instant wins require six cards, with the opener breaking ties', t => {
+test('Cát Tê: four kings beat four sixes even if the opener holds an ace kicker', t => {
+  const deal = cards('6S', '6C', '6D', '6H', 'AS', 'AH', 'KS', 'KC', 'KD', 'KH', '2S', '3H');
+  const deck = createDeck();
+  const target = [...deal, ...deck.filter(c => !deal.some(d => d.id === c.id))];
+  let i = deck.length - 1;
+  t.mock.method(Math, 'random', () => {
+    const j = deck.findIndex(c => c.id === target[i].id);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+    return (j + 0.5) / (i-- + 1);
+  });
+  const g = createGameState('cate', makePlayers(2), { cateOpenerId: 'p0', betAmount: 100 });
+  assert.equal(g.results?.[0].playerId, 'p1');
+  assert.deepEqual(g.players.map(p => p.delta), [-100, 100]);
+});
+
+test('Cát Tê: instant wins require six cards, with the opener breaking flush ties', t => {
   assert.equal(cateInstantWin(cards('AS', 'AC', 'AD', 'AH', '2S', '3D')), 'Tứ quý');
   assert.equal(cateInstantWin(cards('AS', '2S', '4S', '7S', 'JS', 'KS')), '6 lá đồng chất');
   assert.equal(cateInstantWin(cards('2S', '3H', '4C', '2D', '5S', '5C')), '6 lá dưới 6');
@@ -1620,6 +1806,8 @@ test('Phom table actions respect earlier melds and the current turn', () => {
   assert.deepEqual(selectPhomActions(gs, viewer, 0), { canDraw: true, canEat: false, canDiscard: false });
   assert.equal(applyAction(gs, viewer.id, { type: 'eat' }).ok, false);
   gs.lastDiscard = { card: c('7H'), fromIndex: 1 };
+  assert.equal(selectPhomActions(gs, viewer, 0).canEat, false);
+  viewer.hand.push(...cards('8H', '9H'));
   assert.equal(selectPhomActions(gs, viewer, 0).canEat, true);
   gs.currentTurn = 1;
   assert.equal(selectPhomActions(gs, viewer, 0).canEat, false);
@@ -1659,6 +1847,8 @@ test('Table never renders the local opponent hole card before showdown', () => {
   const visible = getOpponentDisplayCards(other.player, game, false);
   assert.deepEqual(visible[0], { hidden: true });
   assert.deepEqual(visible[1], other.player.hand[1]);
+  assert.deepEqual(getOpponentDisplayCards(other.player, game, true), visible);
+  game.phase = 'gameover';
   assert.deepEqual(getOpponentDisplayCards(other.player, game, true), other.player.hand);
 });
 

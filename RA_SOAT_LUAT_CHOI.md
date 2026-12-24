@@ -41,13 +41,15 @@ node --experimental-strip-types --test-name-pattern="Every supported table" test
 
 [Sảnh Rồng](https://sanhrong.info/game-phom/luat-choi) giải thích tái và gửi trong phiên bản Phỏm của họ. Bàn này dành hai cơ chế đó cho [Tá Lả](LUAT_CHOI.md#tala). Khi bị ăn chốt, người đầu tiên đủ bốn lá sau người ăn chuyển một lá để bù và được tái. Nếu không có ghế nào như vậy, người bị ăn chốt được tái. Phỏm đã hạ vẫn nằm trên bàn. Trong cả hai trò, bàn xếp các bộ không trùng lá và giữ đủ những lá đã ăn trong bộ hợp lệ.
 
-**Khác biệt chưa đổi.** Sảnh Rồng phân hạng hòa điểm theo thứ tự hạ. Bàn hiện tại ưu tiên thứ tự ghế khi cùng trạng thái móm và điểm rác. Đổi quy tắc này có thể đổi thứ hạng sau khi chuyển bài.
+**Đã sửa cho cả Phỏm và Tá Lả.** Mỗi lá ăn phải nằm trong một phỏm riêng theo [VinaGames](https://vinagames.com/phom.php). Có 3♥–4♥ rồi ăn 5♥ thì không thể chỉ nối thêm 6♥ bằng cách ăn. Nếu có thể tách thành hai phỏm hợp lệ vẫn được ăn. Theo [GameVH](https://www.gamevh.net/cms/static/guide_0.jsp), khi bằng điểm hoặc cùng móm thì người hạ trước thắng. Thử hai người cùng 21 điểm sau khi chuyển lá, ghế thứ hai hạ trước và thắng.
 
 ### Tiến Lên miền Nam
 
 [GameVH](https://gamevh.net/cms/static/guide_1.jsp) xếp 4 đôi thông trên tứ quý và 3 đôi thông. [Pagat](https://www.pagat.com/climbing/thirteen.html) mô tả một biến thể cho phép dùng hàng chặt heo dù đã bỏ lượt. Bàn này chỉ cho 4 đôi thông chặt ngoài lượt và có thêm quyền canh 5 giây. Mức phạt, khạp và cách khai hoặc bắt heo theo [luật của bàn](LUAT_CHOI.md#tienlen).
 
 **Lỗi đã tái hiện và sửa trong [xử lý cuối vòng](src/game/engines/tienlen.ts).** Ở bàn theo hạng, A đánh hết bằng 2♠, B bật canh rồi bỏ, C bỏ, D đánh hết bằng 2♥. B và C vẫn còn bài. Trước khi sửa, trò chơi mở vòng mới ngay vì không còn ai được chặn theo lượt. B đánh 33–44–55–66 bị tính là mở vòng và D không mất tiền. Nay bàn giữ 2♥ cho B quyết định. Chặt đúng thì D trả B 3 cược. Không chặt thì B mở vòng mới.
+
+**Khi ván sắp kết thúc**, người đã canh vẫn có 5 giây để chặt. A về bằng 2♥, B còn bốn đôi thông và một lá lẻ. Bàn hai người cược 100, B chặt thì nhận 300 và trả 100 vì về bét. B bỏ qua thì mất 100 và thêm 300 vì thúi hàng. Tiền thúi heo tự động theo cùng người nhận với tự khai. Tiền thúi hàng vẫn trả cho người nhất.
 
 ### Sâm Lốc
 
@@ -59,7 +61,7 @@ node --experimental-strip-types --test-name-pattern="Every supported table" test
 
 [GameVH](https://gamevh.net/cms/static/guide_catte.jsp) và [mã Cát Tê](src/game/engines/cate.ts) cùng loại người chưa có tùng sau vòng 4, xử thắng ngay khi chỉ một người có tùng và so lá cuối sau vòng chưng. Cả hai ưu tiên tứ quý, kế đến 6 lá đồng chất rồi 6 lá đều dưới 6.
 
-**Khác biệt có thể đổi người thắng.** Nếu A mở ván có tứ quý 6 và B có tứ quý K, [luật bàn](LUAT_CHOI.md#cate) cho A thắng theo thứ tự ghế. [GameVH](https://gamevh.net/cms/static/guide_catte.jsp) cho B thắng theo hạng tứ quý, cũng so lá cao nhất khi trùng loại bộ 6 lá. Bàn hiện thu 1 cược mỗi nhà thua, còn GameVH có mức riêng cho thắng trắng, gục tùng và thối Át. Cần thống nhất trước khi đổi cách phá hòa hoặc mức phạt.
+**Đã sửa so tứ quý.** Nếu A mở ván có tứ quý 6 và B có tứ quý K, B thắng kể cả khi A có lá phụ là Át. Với hai bộ 6 lá cùng loại, [luật bàn](LUAT_CHOI.md#cate) vẫn ưu tiên thứ tự đánh, còn [GameVH](https://gamevh.net/cms/static/guide_catte.jsp) so lá cao nhất. Bàn hiện thu 1 cược mỗi nhà thua.
 
 ### Mậu Binh
 
@@ -68,6 +70,8 @@ node --experimental-strip-types --test-name-pattern="Every supported table" test
 **Biến thể.** [Pagat](https://www.pagat.com/partition/pusoy.html) có bảng đặc biệt tính cả ba sảnh hoặc ba thùng. Với 3♠–4♠–5♠, 6♥ đến 10♥ và 10♣ đến A♣, mã hiện tính ba chi thường, hai thùng phá sảnh khi thắng lần lượt được 20 và 10 chi ở chi 2 và chi 1. Không tự thêm thưởng ba thùng hoặc ba sảnh vì sẽ đổi cả điều kiện thắng lẫn tiền.
 
 ### Liêng
+
+Liêng và Xì Tố dùng chung [cách giới hạn mức tố và lật bài](src/game/engines/betting.ts). Khi cần theo 300 và chỉ còn 400 ở bàn 100, người chơi có thể tố thêm 100. Trần tố thêm là 8 cược, nút Tất tay riêng. Người đã bỏ và người thắng do cả bàn bỏ đều giữ kín lá riêng.
 
 - [Bộ chấm Liêng](src/game/engines/lieng.ts) xếp sáp trên liêng, rồi đến ảnh và điểm. J–Q–K là liêng, J–J–K là ảnh. A–2–3 thấp nhất, Q–K–A cao nhất. Các ví dụ này khớp với [hướng dẫn Liêng của BGVN](https://boardgamevui.com/lieng/huong-dan/).
 - **Biến thể.** [Bàn hiện tại](src/game/cards.ts) xếp chất ♦ > ♥ > ♣ > ♠. [BGVN](https://boardgamevui.com/lieng/huong-dan/) xếp ♠ trên ♣, còn [Liêng – Cào Tố](https://play.google.com/store/apps/details?hl=vi&id=com.bailieng) xếp ♥ trên ♦. Không có căn cứ đổi chất chỉ dựa trên một phiên bản.

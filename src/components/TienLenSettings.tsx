@@ -45,7 +45,7 @@ export function TienLenSettings({ rules, onSave, onClose }: Props) {
         </select>
       </label>
       <small className="col-span-full">{!current.declarePigs && !current.catchPigs
-        ? 'Game tự tính thúi heo khi tắt cả tự khai và bắt.'
+        ? 'Tự tính thúi heo cho người áp chót ở bàn theo hạng, cho người nhất ở bàn nhất ăn tất hoặc tính lá.'
         : 'Kiểm tra trước khi lật bài. Heo chưa khai và không bị bắt sẽ không bị phạt.'}</small>
     </fieldset>
     <div className="mt-2 flex flex-wrap justify-end gap-2">

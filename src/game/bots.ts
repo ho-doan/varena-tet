@@ -5,6 +5,7 @@
 
 import type { GameState, GameStates, PlayerAction } from './gameTypes.ts';
 import { bestHoldem, pokerOptions } from './engines/poker.ts';
+import { fixedBetOptions } from './engines/betting.ts';
 import {
   findValidTienLenPlays,
   canEatForPhom,
@@ -54,9 +55,14 @@ export function chooseBotAction(state: GameState, botId: string): PlayerAction |
       return card ? { type: 'play', cardIds: [card.id] } : { type: 'discard', cardId: hand[0].id };
     }
     case 'binh': return botBinh(state.players[index]);
-    case 'lieng': return botLieng(state, state.players[index]);
+    case 'lieng':
+    case 'to': {
+      const move = state.gameId === 'to' ? botTo(state, state.players[index]) : botLieng(state, state.players[index]);
+      if (move.type !== 'raise') return move;
+      const { canRaise, raiseVal } = fixedBetOptions(state, state.players[index], move.amount);
+      return canRaise ? { type: 'raise', amount: raiseVal } : { type: 'call' };
+    }
     case 'cao': return { type: 'reveal_all' };
-    case 'to': return botTo(state, state.players[index]);
     case 'poker': {
       const p = state.players[index];
       const { minRaise, maxRaise, call } = pokerOptions(state, p);

@@ -78,7 +78,7 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
       ? 'h-[31%] w-[44%] landscape:h-[47%] landscape:w-[52%]'
       : 'h-[31%] w-[44%] landscape:h-[90%] landscape:w-[22%]'
     : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
-  // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
+  // Local games keep private cards in memory even after a fold.
   let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
     : onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
   if (seat.finishCards) cards = seat.finishCards;

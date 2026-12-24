@@ -151,15 +151,13 @@ export function findFourPairsInterrupt(state: TableState, player: { seat: number
   return findValidTienLenPlays(player.hand, state.lastCombo, null, state.tienLenRules).find(combo => canInterruptTienLen(state, player.seat, combo));
 }
 
-function calcTienLenThoiPenalty(hand: Card[], rules: TienLenRules) {
+function leftoverBombs(hand: Card[]) {
   if (!hand || hand.length === 0) return { mult: 0, labels: [] };
   const labels = [];
-  const autoPigs = !rules.declarePigs && !rules.catchPigs;
-  let mult = autoPigs ? pigUnits(hand, rules) : 0;
+  let mult = 0;
   const counts = new Map<Rank, number>();
   for (const c of hand) {
     counts.set(c.r, (counts.get(c.r) || 0) + 1);
-    if (autoPigs && c.r === 2) labels.push(formatCardText(c));
   }
   for (const [r, cnt] of counts.entries()) {
     if (r !== 2 && cnt === 4) {
@@ -357,7 +355,24 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
 
 export const FOUR_PAIRS_SECONDS = 5;
 
-function closeOrWaitForChop(state: Match) {
+function readyToSettle(state: Match) {
+  return state.finishOrder.length > 0 && (state.tienLenRules.payout !== 'rank' ||
+    state.players.filter(p => p.finishedRank === null).length <= 1);
+}
+
+function settleRemaining(state: Match) {
+  for (const p of state.players) {
+    p.queuedCardIds = undefined;
+    if (p.finishedRank !== null) continue;
+    p.finishedRank = state.tienLenRules.payout === 'rank' ? state.finishOrder.length + 1 : 2;
+    state.finishOrder.push(p.id);
+    p.statusText = p.hand.length ? 'Còn bài' : 'Hết bài';
+  }
+  for (const seat of state.congSeats ?? []) state.finishOrder.push(state.players[seat].id);
+  return startSettlement(state);
+}
+
+function closeOrWaitForChop(state: Match): ActionResult | undefined {
   // Only public cards and explicit opt-ins can open the window.
   if (state.lastCombo && fourPairsTarget(state.lastCombo) && state.players.some(p =>
     p.watchFourPairs && p.seat !== state.lastPlayerIndex && !p.finishedRank)) {
@@ -365,7 +380,7 @@ function closeOrWaitForChop(state: Match) {
     state.fourPairsWindow = true;
     state.log = 'Đang cân nhắc chặt 4 đôi thông…';
   } else {
-    finishTienLenTrick(state);
+    return finishTienLenTrick(state);
   }
 }
 
@@ -374,7 +389,8 @@ function clearWatch(state: Match) {
   for (const p of state.players) delete p.watchFourPairs;
 }
 
-export function finishTienLenTrick(state: Match) {
+export function finishTienLenTrick(state: Match): ActionResult | undefined {
+  if (readyToSettle(state)) return settleRemaining(state);
   let leader = state.lastPlayerIndex!;
   if (state.players[leader].finishedRank !== null) {
     leader = nextIndex(state.players.length, leader, i => state.players[i].finishedRank === null);
@@ -405,7 +421,9 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     }
     if (action.enabled) player.watchFourPairs = true;
     else delete player.watchFourPairs;
-    if (state.fourPairsWindow && !state.players.some(p => p.watchFourPairs)) finishTienLenTrick(state);
+    if (state.fourPairsWindow && !state.players.some(p => p.watchFourPairs)) {
+      return finishTienLenTrick(state) ?? { ok: true, sound: '' };
+    }
     return { ok: true, sound: '' };
   }
   if ((idx !== state.currentTurn || state.fourPairsWindow) && action.type !== 'play') {
@@ -461,6 +479,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
       return { ok: false, error: 'Bài đánh ra không chặn được bài trên bàn.' };
     }
 
+    const finalChop = state.fourPairsWindow && readyToSettle(state);
     if (state.fourPairsWindow) clearWatch(state);
     state.bombEvent = null;
     player.passed = false;
@@ -496,6 +515,12 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     if (state.trickHistory.length > 4) state.trickHistory.shift();
     state.playedCards.push(...combo.cards);
 
+    // A closing chop changes penalties and remaining cards, never the original finish.
+    if (finalChop) {
+      if (!remaining.length) player.finishCards = combo.cards;
+      return settleRemaining(state);
+    }
+
     if (player.hand.length === 0) {
       player.finishCards = combo.cards;
       delete player.watchFourPairs;
@@ -518,17 +543,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
           p.statusText = 'Cóng';
         }
       }
-      const stillPlaying = state.players.filter(p => p.finishedRank === null);
-      const endAtFirst = state.tienLenRules.payout !== 'rank';
-      if (endAtFirst || stillPlaying.length <= 1) {
-        for (const other of stillPlaying) {
-          other.finishedRank = endAtFirst ? 2 : state.finishOrder.length + 1;
-          state.finishOrder.push(other.id);
-          other.statusText = 'Còn bài';
-        }
-        for (const seat of state.congSeats ?? []) state.finishOrder.push(state.players[seat].id);
-        return startSettlement(state);
-      }
+      if (readyToSettle(state)) return closeOrWaitForChop(state) ?? { ok: true, sound: 'play' };
     }
 
     const nextIdx = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null && !state.players[i].passed);
@@ -684,11 +699,18 @@ function finalizeTienLen(state: Match) {
     if (rules.countKhap) notes.push(`${khapUnits(p.khap)} khạp`);
     if (p.declaredPigs) notes.push('Tự khai heo');
     if (p.pigCall) notes.push(p.pigCall);
-    const thoi = calcTienLenThoiPenalty(p.hand, rules);
-    if (i && !cong && state.liableSeat === undefined && thoi.mult) {
-      const label = `Thối ${thoi.labels.join(', ')}`;
-      transfer(state, p, winner, thoi.mult * bet, label);
-      notes.push(label);
+    if (i && !cong && state.liableSeat === undefined) {
+      if (!rules.declarePigs && !rules.catchPigs && p.hand.some(c => c.r === 2)) {
+        const label = 'Thối ' + p.hand.filter(c => c.r === 2).map(c => formatCardText(c)).join(', ');
+        transfer(state, p, pigRecipient(state) ?? winner, pigUnits(p.hand, rules) * bet, label);
+        notes.push(label);
+      }
+      const thoi = leftoverBombs(p.hand);
+      if (thoi.mult) {
+        const label = `Thối ${thoi.labels.join(', ')}`;
+        transfer(state, p, winner, thoi.mult * bet, label);
+        notes.push(label);
+      }
     }
     return notes.join(' · ');
   });

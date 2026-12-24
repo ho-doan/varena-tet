@@ -61,9 +61,13 @@ export function createCateState(players: Player[], options: GameOptions): CateSt
     results: null,
   };
   const order = [...state.players.slice(first), ...state.players.slice(0, first)];
-  const candidates = order.map(p => ({ seat: p.seat, win: cateInstantWin(p.hand) }));
+  const candidates = order.map(p => {
+    const win = cateInstantWin(p.hand);
+    const quad = win === 'Tứ quý' ? [...cardCountsByRank(p.hand)].find(([, count]) => count === 4)?.[0] : undefined;
+    return { seat: p.seat, win, rank: quad ?? 0 };
+  });
   for (const special of specials) {
-    const winner = candidates.find(p => p.win === special);
+    const winner = candidates.filter(p => p.win === special).sort((a, b) => b.rank - a.rank)[0];
     if (winner) {
       finishCate(state, winner.seat, `Thắng trắng · ${special}`);
       break;

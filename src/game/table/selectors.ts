@@ -2,6 +2,7 @@ import { sortCardsBySuit, sortCardsTienLen } from '../cards.ts';
 import type { Seat, TableState, Viewer } from '../gameTypes.ts';
 import { activeEaten, findBestPhomPartition } from '../engines/phom.ts';
 import { bestHoldem, pokerOptions } from '../engines/poker.ts';
+import { fixedBetOptions } from '../engines/betting.ts';
 import {
   canEatForPhom,
   evaluateCaoHand,
@@ -49,12 +50,7 @@ export function selectBet(gs: TableState, viewer: Viewer, raiseAmount: number) {
       raiseVal: Math.max(minRaise, Math.min(maxRaise, raiseAmount)), canRaise: maxRaise >= minRaise, canAllIn,
     };
   }
-  const callCost = gs.gameId === 'to'
-    ? Math.max(0, (gs.currentBet ?? 0) - (viewer.roundBet || 0))
-    : Math.max(0, (gs.currentBet ?? 0) - (viewer.bet || 0));
-  const maxRaise = Math.max(gs.betAmount, Math.min(viewer.chips, gs.betAmount * 8));
-  const raiseVal = Math.max(gs.betAmount, Math.min(maxRaise, raiseAmount || gs.betAmount));
-  return { callCost, maxRaise, raiseVal, minRaise: gs.betAmount, canRaise: viewer.chips > callCost, canAllIn: viewer.chips > 0 };
+  return fixedBetOptions(gs, viewer, raiseAmount);
 }
 
 export function selectXiDachActions(viewer: Viewer, isMyTurn: boolean) {

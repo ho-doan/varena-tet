@@ -8,10 +8,6 @@ type PlayerSeat = Hand['players'][number];
 
 export const POKER_STREETS = ['Pre-flop', 'Flop', 'Turn', 'River'];
 
-export function showPokerHand(game: TableState, p: Seat) {
-  return game.phase === 'gameover' && !p.folded && game.players.some(q => !q.folded && q.id !== p.id);
-}
-
 export function bestHoldem(cards: Card[]) {
   let best: (ReturnType<typeof evaluatePokerHand> & { cards: Card[] }) | undefined;
   // Remove cards in index order, visiting each possible five exactly once.

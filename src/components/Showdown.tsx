@@ -3,7 +3,8 @@ import { formatCardText, RANK_LABEL, type Card, type Rank } from '../game/cards'
 import { isCard, type Seat, type TableState } from '../game/gameTypes';
 import { formatScore } from '../game/components/utils';
 import { needsComparison, scoreDetail } from '../game/showdown';
-import { bestHoldem, showPokerHand } from '../game/engines/poker';
+import { bestHoldem } from '../game/engines/poker';
+import { revealAtShowdown } from '../game/engines/betting';
 import { evaluateCaoHand } from '../game/engines/cao';
 import { BINH_ROWS, checkBinhSpecial } from '../game/engines/binh';
 import { evaluateLiengHand } from '../game/engines/lieng';
@@ -85,7 +86,7 @@ function BinhComparison({ game, viewerId }: { game: TableState; viewerId?: strin
 function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   const cards = seat.hand.filter(isCard);
   if (seat.folded) return <small>Đã úp bỏ</small>;
-  if (cards.length !== seat.hand.length || (game.gameId === 'poker' && !showPokerHand(game, seat))) return <small>Bài úp</small>;
+  if (cards.length !== seat.hand.length || !revealAtShowdown(game, seat)) return <small>Bài úp</small>;
   const label = game.results?.find(r => r.playerId === seat.id)?.handLabel ?? '';
   if (game.gameId === 'binh' && seat.chiEval) {
     const { top, mid, isFoul } = seat.chiEval;

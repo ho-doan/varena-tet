@@ -342,7 +342,11 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
         assert.equal(await net.textContent(), units(-pair.units));
       }
     }
-    if (isPhom) await host.locator('.round-settlements').getByText(/^Cá /).waitFor();
+    if (isPhom) {
+      const fish = host.locator('.round-settlements').getByText(/^Cá /);
+      if (id === 'phom') await fish.waitFor();
+      else assert.equal(await fish.count(), 0);
+    }
     await host.getByRole('button', { name: 'Xem bài', exact: true }).click();
     await host.locator('#round-result').waitFor();
     await Promise.all(clients.map(c => c.page.locator('#btn-bar-redeal').click()));
@@ -1243,7 +1247,8 @@ function checkViews(states: Snapshot[], count: number) {
         assert.doesNotMatch(player.statusText, /điểm|Xì Bàng|Xì Dách|Ngũ Linh|Quắc/);
       }
       for (const [k, card] of player.hand.entries()) {
-        const showAtEnd = game.gameId !== 'poker' || (!player.folded && game.players.filter(p => !p.folded).length > 1);
+        const showAtEnd = !['poker', 'to', 'lieng'].includes(game.gameId) ||
+          (!player.folded && game.players.filter(p => !p.folded).length > 1);
         const visible = i === j || (game.phase === 'gameover' && showAtEnd) ||
           (game.gameId === 'to' && k > 0) || (game.gameId === 'cao' && !!player.revealed?.[k]);
         assert.equal('hidden' in card, !visible);

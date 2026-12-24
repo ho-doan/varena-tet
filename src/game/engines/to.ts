@@ -9,6 +9,7 @@ import {
   stdCardValue,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
+import { fixedBetOptions } from './betting.ts';
 import {
   findPlayerIndex,
   nextIndex,
@@ -99,7 +100,8 @@ export function applyToAction(state: GameStates['to'], playerId: string, action:
     player.statusText = need === 0 ? 'Xem' : `Theo (${need})`;
     state.log = `${player.name} ${need === 0 ? 'xem bài' : `theo ${need}`}.`;
   } else if (action.type === 'raise') {
-    const raiseBy = Math.max(state.betAmount, Math.floor(Number(action.amount) || state.betAmount));
+    const { canRaise, raiseVal: raiseBy } = fixedBetOptions(state, player, action.amount);
+    if (!canRaise || raiseBy !== action.amount) return { ok: false, error: 'Tố thêm từ 1 đến 8 cược tròn trong số chip còn lại sau khi theo.' };
     const target = state.currentBet + raiseBy;
     const need = Math.min(target - player.roundBet, Math.max(0, player.chips));
     player.chips -= need;
@@ -115,8 +117,8 @@ export function applyToAction(state: GameStates['to'], playerId: string, action:
     }
     if (player.chips === 0) player.allIn = true;
     player.acted = true;
-    player.statusText = `Tố (${raiseBy})`;
-    state.log = `${player.name} tố thêm ${raiseBy}.`;
+    player.statusText = `${player.allIn ? 'Tất tay' : 'Tố'} (+${raiseBy})`;
+    state.log = `${player.name} tố thêm ${raiseBy}${player.allIn ? ' (tất tay)' : ''}.`;
   } else if (action.type === 'allin') {
     const need = Math.max(0, player.chips);
     player.chips = 0;

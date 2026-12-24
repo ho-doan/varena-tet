@@ -59,7 +59,7 @@ export function canEatForPhom(hand: Card[], card: Card | null, eatenCards: Card[
 export function canCoverPhomEaten(cards: Card[], requiredCards: Card[]) {
   if (!requiredCards || !requiredCards.length) return true;
   const requiredIds = new Set(requiredCards.map((c) => c.id));
-  const melds = collectCandidateMelds(cards);
+  const melds = collectCandidateMelds(cards, requiredCards);
   const relevant = melds.filter((m) => m.some((c) => requiredIds.has(c.id)));
   const cardIdxMap = new Map(cards.map((c, i) => [c.id, i]));
   const reqIndices = requiredCards.map((c) => cardIdxMap.get(c.id)).filter((x) => x !== undefined);
@@ -87,7 +87,7 @@ export function canCoverPhomEaten(cards: Card[], requiredCards: Card[]) {
   return search(0, 0, 0);
 }
 
-function collectCandidateMelds(cards: Card[]) {
+function collectCandidateMelds(cards: Card[], eaten: Card[]) {
   const melds = [];
   const byRank = groupByRank(cards);
   for (const grp of byRank.values()) {
@@ -120,7 +120,10 @@ function collectCandidateMelds(cards: Card[]) {
   }
   const unique: Card[][] = [];
   const seen = new Set<string>();
+  const protectedIds = new Set(eaten.map(c => c.id));
   for (const m of melds) {
+    // A run may be split or rearranged, but each eat needs its own meld.
+    if (protectedIds.size > 1 && m.filter(c => protectedIds.has(c.id)).length > 1) continue;
     const k = m.map((c) => c.id).sort().join(',');
     if (!seen.has(k)) { seen.add(k); unique.push(m); }
   }
@@ -139,7 +142,7 @@ export function findBestPhomPartition(hand: Card[], eaten: Card[] = []) {
 
   // At most 10 cards. For each subset keep the most melds covering exactly that subset.
   const partitions = new Map<number, Card[][]>([[0, []]]);
-  for (const meld of collectCandidateMelds(cards)) {
+  for (const meld of collectCandidateMelds(cards, eaten)) {
     const mask = maskOf(meld);
     for (const [used, chosen] of partitions) {
       if (used & mask) continue;
@@ -415,6 +418,8 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     }
 
     if (player.discardCount === 4) {
+      const order = state.layOrder ??= [];
+      if (!order.includes(idx)) order.push(idx);
       player.melds.push(...evalRes.melds);
       player.hand = evalRes.deadwoodCards;
       player.statusText = player.melds.length ? 'Đã hạ' : 'Móm';
@@ -527,10 +532,11 @@ function finalizePhom(state: PhomState, uWinnerIdx: number | null, denPlayerIdx:
     return;
   }
 
+  const order = new Map(state.layOrder?.map((seat, i) => [seat, i]));
   scored.sort((a, b) => {
     if (a.p.isMom !== b.p.isMom) return a.p.isMom ? 1 : -1;
-    if (a.p.deadwood !== b.p.deadwood) return a.p.deadwood - b.p.deadwood;
-    return a.idx - b.idx;
+    if (!a.p.isMom && a.p.deadwood !== b.p.deadwood) return a.p.deadwood - b.p.deadwood;
+    return (order.get(a.idx) ?? scored.length) - (order.get(b.idx) ?? scored.length);
   });
 
   const n = scored.length;

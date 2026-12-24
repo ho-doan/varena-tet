@@ -11,6 +11,7 @@ import {
   RANK_LABEL,
 } from '../cards.ts';
 import { GAME_META } from './meta.ts';
+import { fixedBetOptions } from './betting.ts';
 import { findPlayerIndex, nextIndex, distributeSidePots } from './shared.ts';
 
 export function evaluateLiengHand(cards: Card[]) {
@@ -102,7 +103,8 @@ export function applyLiengAction(state: GameStates['lieng'], playerId: string, a
     player.statusText = need === 0 ? 'Xem bài' : `Theo (${player.bet})`;
     state.log = `${player.name} ${need === 0 ? 'xem bài' : `theo ${need}`}.`;
   } else if (action.type === 'raise') {
-    const raiseBy = Math.max(state.betAmount, Math.floor(Number(action.amount) || state.betAmount));
+    const { canRaise, raiseVal: raiseBy } = fixedBetOptions(state, player, action.amount);
+    if (!canRaise || raiseBy !== action.amount) return { ok: false, error: 'Tố thêm từ 1 đến 8 cược tròn trong số chip còn lại sau khi theo.' };
     const target = state.currentBet + raiseBy;
     const need = Math.min(target - player.bet, Math.max(0, player.chips));
     player.chips -= need;
@@ -117,8 +119,8 @@ export function applyLiengAction(state: GameStates['lieng'], playerId: string, a
     }
     if (player.chips === 0) player.allIn = true;
     player.acted = true;
-    player.statusText = player.allIn ? 'Tất tay!' : `Tố (${player.bet})`;
-    state.log = `${player.name} ${player.allIn ? 'tất tay' : `tố lên ${player.bet}`}.`;
+    player.statusText = `${player.allIn ? 'Tất tay' : 'Tố'} (+${raiseBy})`;
+    state.log = `${player.name} tố thêm ${raiseBy}${player.allIn ? ' (tất tay)' : ''}.`;
   } else if (action.type === 'allin') {
     const need = Math.max(0, player.chips);
     player.chips = 0;

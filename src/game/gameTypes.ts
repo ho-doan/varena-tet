@@ -219,6 +219,7 @@ type PhomMatch<G extends 'phom' | 'tala'> = Match<G, {
   isMom: boolean;
   isU: boolean;
 }> & {
+  layOrder?: number[];
   stock: Card[];
   turnStep: NonNullable<TableState['turnStep']>;
   lastDiscard: { card: Card; fromIndex: number } | null;

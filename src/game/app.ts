@@ -255,7 +255,10 @@ export function mountGame(events: GameEvents) {
     if (!gs || gs.phase === 'gameover') return;
 
     let nextSeat = gs.currentTurn;
-    if (gs.gameId === 'binh' && gs.phase === 'arranging') {
+    if (gs.gameId === 'tienlen' && gs.fourPairsWindow) {
+      const watching = gs.players.findIndex(p => p.watchFourPairs && !p.finishedRank);
+      if (watching !== -1) nextSeat = watching;
+    } else if (gs.gameId === 'binh' && gs.phase === 'arranging') {
       const waiting = gs.players.findIndex((p) => !p.submitted);
       if (waiting !== -1) nextSeat = waiting;
     } else if (gs.gameId === 'cao' && gs.phase === 'reveal') {
