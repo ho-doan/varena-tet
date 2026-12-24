@@ -47,6 +47,12 @@ Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn đ�
 - Khi chưa chia hoặc đã hết ván, chủ bàn có thể đuổi bất kỳ thành viên nào khác. Người bị đuổi về sảnh và được vào lại ngay, bắt đầu ở trạng thái đứng xem.
 - Người xem rời phòng không ảnh hưởng đến ván. Nếu người đang có bài chủ động rời, ván bị hủy và phòng giữ số dư đã chốt trước đó. Mất mạng tạm thời vẫn giữ bài và đồng hồ. Cùng tab sẽ tự kết nối lại. Máy chủ dọn ghế mất kết nối từ 90 giây khi bàn chờ hoặc hết ván và dọn cả phòng nếu tất cả người thật đều mất kết nối từ 90 giây.
 
+### Xem kết quả và chuyển ván
+
+Lần trình diễn đầu tự đóng **8 giây** sau khi chốt ván, tính cả lúc hiện bài và chia lộc. Bàn online có thể chia sớm khi đủ ghế sẵn sàng và mọi người vừa chơi đã xem xong. Bot, người đứng xem và người mất kết nối không giữ bàn. Hết giờ chỉ đưa bạn về bàn chờ.
+
+Bấm **So bài**, **Chi tiết** hoặc **Diễn lại** để xem lâu hơn. Từ bàn chờ, bấm **Kết quả** để mở lại ván vừa xong. Khi xem lại, bạn có thể tự đóng hoặc chờ bàn chuyển ván. Chủ bàn vẫn chia được ván tiếp theo. Xem lại không tính tiền lần nữa.
+
 ### Đồng hồ và chọn trước
 
 Mậu Binh có **45 giây** để xếp bài. Các trò khác có **15 giây** mỗi lượt. Thao tác liên tiếp trong cùng lượt không đặt lại đồng hồ. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
@@ -54,6 +60,8 @@ Mậu Binh có **45 giây** để xếp bài. Các trò khác có **15 giây** m
 Riêng Tiến Lên, mỗi lượt tự khai hoặc bắt heo có **5 giây**. Hết giờ ở các lượt tùy chọn này sẽ tự bỏ qua và không đánh dấu AFK.
 
 Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt. Người khác không thấy lựa chọn này. Có thể đổi hoặc **Hủy chọn** khi đang chờ. Đến lượt, game tự đánh nếu còn hợp lệ. Nếu không, lựa chọn bị xóa và người chơi có đủ 15 giây để đi bài. Phỏm và Tá Lả không cho chọn trước.
+
+Riêng Tiến Lên, khi một người vừa đánh hết bài, bàn giữ bộ vừa đánh **1,2 giây** trước khi tự đánh bộ mà người kế tiếp đã chọn. Ví dụ, bạn vẫn thấy đôi K của người vừa về nhất trước khi đôi A đã chọn của bạn được đánh ra.
 
 | Trò | Khi hết giờ |
 | --- | --- |
@@ -382,7 +390,7 @@ Chạy trực tiếp `applyAction` trên ván ba người với B = 100, đặt 
 | Điểm thường | Không quắc, không thuộc bộ đặc biệt | Tổng lớn hơn thắng, bằng nhau hòa |
 | Quắc | Mọi cách tính đều trên 21 | Cả hai quắc thì hòa |
 
-Hòa không chuyển chip. Ví dụ nhà cái có 19, con A có Xì Dách, con B có 17, con C có 19. A được 2B, B mất 1B, C hòa, cái mất ròng 1B.
+Hòa không chuyển chip. Nếu chỉ có hai người và cả hai cùng 18 điểm, lịch sử ghi **Hòa**. Khi có nhiều nhà con, mỗi người so riêng với nhà cái. Ví dụ nhà cái có 19, con A có Xì Dách, con B có 17, con C có 19. A được 2B, B mất 1B, C hòa, cái mất ròng 1B.
 
 **Cần chốt** · [Mã Xì Dách](src/game/engines/xidach.ts) và [quyền rút, dằn](src/game/table/selectors.ts)
 

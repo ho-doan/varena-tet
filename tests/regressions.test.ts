@@ -4,7 +4,7 @@ import { createDeck } from '../src/game/cards.ts';
 import { bestHoldem, nextPokerDealer, pokerOptions } from '../src/game/engines/poker.ts';
 import { chooseBotAction } from '../src/game/bots.ts';
 import { tablePrompt } from '../src/game/table/selectors.ts';
-import { roundAwards } from '../src/game/showdown.ts';
+import { historyWinner, roundAwards } from '../src/game/showdown.ts';
 import { GAME_RULES, phaseRule } from '../src/game/rules.ts';
 import { roundView } from '../src/game/lifecycle.ts';
 import { getOpponentDisplayCards } from '../src/game/table/seats.ts';
@@ -22,6 +22,44 @@ const hand = (ids: string) => ids.split(' ').map(id => {
   const card = deck.find(c => c.id === id);
   assert.ok(card, id);
   return card;
+});
+
+test('Tiến Lên shows the finishing kings before rechecking the next private selection', () => {
+  for (const valid of [true, false]) {
+    const g = createGameState('tienlen', players(3), { tienLenRules: { allowInstantWin: false } });
+    assert.ok(g.gameId === 'tienlen');
+    g.currentTurn = 0;
+    g.mustIncludeCardId = null;
+    g.players[0].hand = hand('13D 13H');
+    g.players[1].hand = hand(valid ? '14S 14C' : '12S 12C');
+    g.players[2].hand = hand('3C 4S 5S');
+    queueCards(g, '1', g.players[1].hand.map(c => c.id));
+    assert.ok(playTurn(g, '0', { type: 'play', cardIds: ['13D', '13H'] }, 500).ok);
+    assert.equal(g.queuedPlayAt, 1700);
+    assert.ok(!('queuedPlayAt' in sanitizeStateForPlayer(g, '2')));
+    assert.deepEqual(expireTurn(g, undefined, 1699), []);
+    assert.deepEqual(g.finishOrder, ['0']);
+    assert.equal(g.lastCombo?.cards[0].r, 13);
+    assert.deepEqual(expireTurn(g, undefined, 1700), []);
+    assert.equal(g.queuedPlayAt, undefined);
+    assert.equal(g.players[1].queuedCardIds, undefined);
+    assert.equal(g.lastCombo?.cards[0].r, valid ? 14 : 13);
+    assert.equal(g.phase, valid ? 'gameover' : 'playing');
+    if (valid) assert.deepEqual(g.finishOrder, ['0', '1', '2']);
+    else {
+      assert.equal(g.currentTurn, 1);
+      assert.equal(g.turnEndsAt, 16700);
+    }
+  }
+});
+
+test('Xì Dách records equal 18s as a draw in the results and history', () => {
+  const g = createGameState('xidach', players(2));
+  g.players[0].hand = hand('10H 8S');
+  g.players[1].hand = hand('11S 8C');
+  for (const id of ['0', '1']) assert.ok(playTurn(g, id, { type: 'stand' }).ok);
+  assert.deepEqual(g.results?.map(r => [r.rank, r.delta]), [[1, 0], [1, 0]]);
+  assert.equal(historyWinner(g), 'Hòa');
 });
 
 test('Every game registers a deal, permitted actions and the same public hand online and locally', () => {

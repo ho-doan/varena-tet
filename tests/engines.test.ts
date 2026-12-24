@@ -221,6 +221,7 @@ test('Tiến Lên: watch the final pig before settling, without reopening the ha
     assert.equal(g.phase, 'gameover');
     assert.deepEqual(g.finishOrder, ['p0', 'p1']);
     assert.deepEqual(g.players.map(p => p.delta), [-200, 200]);
+    assert.deepEqual(sanitizeStateForPlayer(g, 'p0').closingChop, { by: 1, over: 0 });
     assert.ok(!g.settlements.some(s => s.includes('Thối')));
     assert.equal(g.turnEndsAt, undefined);
   }

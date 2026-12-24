@@ -74,6 +74,66 @@ test('Tiến Lên room: a bluff is private, delays the queued lead and expires w
   assert.ok(room.players.every(p => !p.afk));
 });
 
+for (const release of ['timeout', 'spectate', 'disconnect', 'reviewed']) {
+  test(`Tiến Lên holds the next deal only for the first presentation until ${release}`, t => {
+    const arena = createArena(true);
+    t.after(() => arena.dispose());
+    const errors: string[] = [];
+    const peer = (): Peer => ({
+      readyState: 1, close() {},
+      send(data) {
+        const message = JSON.parse(data);
+        if (message.type === 'error') errors.push(message.error);
+      },
+    });
+    const host = peer(), guest = peer();
+    const owner = arena.connect(host);
+    const other = arena.connect(guest);
+    arena.receive(host, { type: 'room:create', gameId: 'tienlen' });
+    const room = arena.rooms.get(owner.roomCode!)!;
+    room.tienLenRules.allowInstantWin = false;
+    arena.receive(guest, { type: 'room:join', code: room.code });
+    arena.receive(guest, { type: 'room:seat', position: 1 });
+    arena.receive(guest, { type: 'room:ready', ready: true, autoReady: true });
+    arena.receive(host, { type: 'room:add_bot', position: 2 });
+    arena.receive(host, { type: 'room:start' });
+    const game = room.gameState!;
+    assert.ok(game.gameId === 'tienlen');
+    game.currentTurn = 0;
+    game.mustIncludeCardId = null;
+    game.players[0].hand = createDeck().filter(c => ['13D', '13H'].includes(c.id));
+    game.players[1].hand = createDeck().filter(c => ['14S', '14C'].includes(c.id));
+    game.players[2].hand = createDeck().filter(c => c.id === '6S');
+    arena.receive(guest, { type: 'game:queue', cardIds: ['14S', '14C'] });
+    arena.receive(host, { type: 'game:action', action: { type: 'play', cardIds: ['13D', '13H'] } });
+    const due = game.queuedPlayAt!;
+    assert.ok(due);
+    arena.sweep(due - 1);
+    assert.equal(game.phase, 'playing');
+    assert.equal(game.lastCombo?.cards[0].r, 13);
+    arena.sweep(due);
+    assert.equal(game.phase, 'gameover');
+    assert.equal(game.settledAt, due);
+    assert.equal(game.lastCombo?.cards[0].r, 14);
+    assert.ok(room.players.every(p => !p.afk && p.reviewing === !p.isBot));
+    arena.receive(host, { type: 'room:reviewed', deal: 1 });
+    arena.receive(guest, { type: 'room:reviewed', deal: 0 });
+    const player = room.players.find(p => p.id === other.playerId)!;
+    arena.sweep(game.settledAt! + 7999);
+    assert.equal(player.reviewing, true);
+    arena.receive(host, { type: 'room:start' });
+    assert.equal(room.deal, 1);
+    assert.deepEqual(errors, ['Chờ người chơi xem xong bảng điểm.']);
+    if (release === 'timeout') arena.sweep(game.settledAt! + 8000);
+    if (release === 'spectate') arena.receive(guest, { type: 'room:seat', position: null });
+    if (release === 'disconnect') arena.disconnect(guest);
+    if (release === 'reviewed') arena.receive(guest, { type: 'room:reviewed', deal: 1 });
+    assert.equal(player.reviewing, false);
+    arena.receive(host, { type: 'room:start' });
+    assert.equal(room.deal, 2, errors.join(', '));
+  });
+}
+
 for (const { id } of GAME_LIST) for (const guestReady of [false, true]) {
   test(`${id}: a timed-out host can play again with a ${guestReady ? 'ready' : 'waiting'} guest`, t => {
     const arena = createArena(true);

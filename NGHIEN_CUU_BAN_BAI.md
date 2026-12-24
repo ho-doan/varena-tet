@@ -1,6 +1,6 @@
 # Tết Tụ Tập – Từ lúc đè bài đến khi xem kết quả
 
-Ngày 23/12/2026 · Web di động và máy tính
+Ngày 24/12/2026 · Web di động và máy tính
 
 ## Cập nhật sau khi triển khai
 
@@ -16,9 +16,15 @@ Ngày 23/12/2026 · Web di động và máy tính
 | Xử lý cuối lượt hoặc ván | Tiến Lên có thể chờ chặt, tự khai hoặc bắt heo. Nếu còn chơi thì quay lại lượt đánh. Báo Sâm đầu ván vẫn là bước mở đầu của Sâm. |
 | So và hiện bài | Khi cần so bài, hiện bài hợp lệ trước 0,9 giây. Phỏm có cá hiện cá 2,8 giây. Tiến Lên có thể giữ bộ cuối 1,8 giây. Khi không có gì cần so hay trình diễn thì bỏ qua bước này. |
 | Hiện tiền | Hiện số lộc và hiệu ứng thanh toán trong 1,8 giây. |
-| Kết quả | Người chơi xem chi tiết, xác nhận ván tiếp hoặc trở về bàn. Mỗi ván mới tạo trạng thái riêng. |
+| Kết quả | Lần trình diễn đầu tự đóng sau 8 giây tính từ lúc chốt ván. Khi người chơi chủ động xem lại, kết quả giữ nguyên cho đến khi họ đóng hoặc bàn chuyển ván. |
 
 **Thời điểm ghi điểm.** Bộ xử lý tính tiền một lần khi chốt ván. Máy chủ gửi mốc `settledAt` để người đang xem và người kết nối lại biết phần nào của kết quả đang diễn ra. Chạm bỏ qua, xem lại hoặc nhận lại dữ liệu không làm phát sinh thêm một lần thanh toán. Khi chơi cùng máy, trình duyệt giữ mốc giờ này.
+
+**Ai giữ bàn khi kết thúc ván?** Trong 8 giây đầu, máy chủ chờ những người vừa chơi còn ngồi tại bàn và đang online. Khoảng này gồm cả thời gian lật bài, hiện cá hoặc bộ cuối và chia lộc. Đóng kết quả, chuyển sang xem chi tiết, diễn lại, đứng lên hoặc mất kết nối đều giải phóng phần chờ của người đó. Khi hết người phải chờ, chủ bàn có thể chia ngay nếu đủ ghế sẵn sàng. Người đứng xem và bot không giữ bàn.
+
+**Xem lại.** Nút **Kết quả** ở bàn chờ mở thẳng bảng kết quả. Nút **Diễn lại** phát lại các bước trình diễn trên máy người xem. Cả hai dùng kết quả ván đã chốt, không đặt lại hạn 8 giây. [Đồng hồ chung](src/game/lifecycle.ts) · [Chế độ xem](src/components/table/useResultReview.ts) · [Kiểm tra tại máy chủ](src/server/arena.ts)
+
+**Nước về đích ở Tiến Lên.** Nếu An về nhất bằng đôi K và Bình đã chọn đôi A, bàn giữ đôi K trong 1,2 giây rồi kiểm tra lại đôi A trước khi tự đánh. Nếu Bình đã chọn đôi Q, lựa chọn bị xóa và Bình có đủ 15 giây đi bài. Nếu ván kết thúc bằng một lần chặt bốn đôi thông, bàn hiện tên người chặt và người bị chặt. [Xử lý chọn trước](src/game/turns.ts)
 
 | Trò | Lá lúc chia mỗi ghế | Giữa bàn | Đối thủ khi đang chơi | Khi kết thúc |
 |---|---:|---|---|---|
