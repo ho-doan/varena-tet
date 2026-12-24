@@ -190,6 +190,8 @@ function finalizeXiDach(state: GameStates['xidach']) {
   if (dRow) dRow.delta = dealerNet;
 
   state.results = results.sort((a, b) => b.delta - a.delta);
-  state.results.forEach((r, i) => { r.rank = i + 1; });
+  state.results.forEach((r, i, rows) => {
+    r.rank = i && rows[i - 1].delta === r.delta ? rows[i - 1].rank : i + 1;
+  });
   state.log = `Xét bài xong! Nhà Cái ${dealer.name}: ${dEv.label} (${dealerNet >= 0 ? '+' : ''}${dealerNet}).`;
 }

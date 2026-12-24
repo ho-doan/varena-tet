@@ -518,6 +518,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     // A closing chop changes penalties and remaining cards, never the original finish.
     if (finalChop) {
+      if (beatenSeat !== null) state.closingChop = { by: idx, over: beatenSeat };
       if (!remaining.length) player.finishCards = combo.cards;
       return settleRemaining(state);
     }

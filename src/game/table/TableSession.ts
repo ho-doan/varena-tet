@@ -20,6 +20,8 @@ export interface TableFrame {
 interface TableContext extends OnlineSession {
   leave(): void;
   replay(): void;
+  finishReview(): void;
+  closeResult(game: TableState): void;
   toggleDealer(): void;
   unlock(): void;
   toggleMute(): void;

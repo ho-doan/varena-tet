@@ -29,6 +29,13 @@ export function scoreDetail(game: TableState, row: PlayerResult) {
   return '';
 }
 
+export function historyWinner(game: Pick<TableState, 'gameId' | 'results'>) {
+  const rows = game.results ?? [];
+  if (!rows.length) return '—';
+  if (rows.every(row => row.rank === 1 && row.delta === 0)) return 'Hòa';
+  return rows.filter(row => row.rank === 1).map(row => row.name).join(', ') || '—';
+}
+
 // Animate net changes only. Rankings and balances remain authoritative in the engine.
 export function roundAwards(game: Pick<TableState, 'gameId' | 'results'>) {
   const results = game.results ?? [];

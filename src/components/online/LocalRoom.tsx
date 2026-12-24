@@ -5,23 +5,26 @@ import { BOT_NAMES, GAME_META, type GameId } from '../../game/engines/meta';
 import { ConnectionStatus, type Room } from '../../game/network';
 import { RoomTable, type RoomControls } from './RoomTable';
 import type { TableFrame } from '../../game/table/TableSession';
+import type { TableState } from '../../game/gameTypes';
 
 export type LocalLaunch = (gameId: GameId, players?: Room['players']) => void;
 
-export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
+export function LocalRoom({ onLaunch, onLeave, setup, frame, muted, previous }: {
+  previous?: TableState | null;
   frame: TableFrame | null; muted: boolean;
   onLaunch: LocalLaunch; onLeave(): void; setup?: Pick<Room, 'gameId' | 'players'> | null;
 }) {
   const { profile, betAmount, phomFish, phomProgressive, samInstantWin, tienLenRules } = useArenaSelector(s => s);
   const [gameId, setGame] = useState<GameId>(setup?.gameId ?? 'tienlen');
   const [chat, setChat] = useState<Room['chat']>([]);
-  const [players, setPlayers] = useState<Room['players']>(setup?.players ?? [{
+  const botSetup = setup?.players.some(p => p.id === 'human') ? setup.players : undefined;
+  const [players, setPlayers] = useState<Room['players']>(botSetup ?? [{
     name: profile.name, avatar: profile.avatar, chips: 0, id: 'human', position: 0, isBot: false,
     ready: true, autoReady: false, connected: true,
   }]);
   useLayoutEffect(() => {
-    if (setup) setPlayers(setup.players);
-  }, [setup]);
+    if (botSetup) setPlayers(botSetup);
+  }, [botSetup]);
   const room: Room = {
     gameId, players, maxPlayers: GAME_META[gameId].maxPlayers, betAmount, phomFish, phomProgressive, samInstantWin,
     tienLenRules, hostId: 'human', chat, code: '', deal: 0,
@@ -68,5 +71,6 @@ export function LocalRoom({ onLaunch, onLeave, setup, frame, muted }: {
       if (active.length >= 2 && active.some(p => !p.isBot)) onLaunch(gameId, active);
     },
   };
-  return <RoomTable room={room} realtime={controls} game={null} frame={frame} muted={muted} startPair={() => onLaunch(gameId)} />;
+  const result = previous?.phase === 'gameover' && previous.gameId === gameId ? previous : null;
+  return <RoomTable room={room} realtime={controls} game={result} frame={frame} muted={muted} startPair={() => onLaunch(gameId)} />;
 }

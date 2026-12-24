@@ -1,9 +1,10 @@
 /** Shared authoritative room rules. Node pushes updates, Sites pulls snapshots on demand. */
-import { GAME_RULES, needsComparison, phaseRule } from '../game/rules.ts';
+import { GAME_RULES, phaseRule } from '../game/rules.ts';
+import { reviewEndsAt } from '../game/lifecycle.ts';
 import { BOT_NAMES, isGameId, type GameId } from '../game/engines/meta.ts';
 import { isPlayerAction, tableScore, type GameState } from '../game/gameTypes.ts';
 import { GAME_META, dealAtTable, sanitizeStateForPlayer } from '../game/engines.ts';
-import { expireTurn, playTurn, queueCards, startTurn } from '../game/turns.ts';
+import { expireTurn, nextTurnEvent, playTurn, queueCards, startTurn } from '../game/turns.ts';
 import { nextPokerDealer } from '../game/engines/poker.ts';
 import { chooseBotAction, nextBot } from '../game/bots.ts';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules.ts';
@@ -202,7 +203,7 @@ export function createArena(pull = false) {
       const rp = room.players.find((x) => x.id === gp.id);
       if (rp) {
         rp.chips = tableScore(gp, room.gameState);
-        rp.reviewing = !rp.isBot && needsComparison(room.gameState);
+        rp.reviewing = !rp.isBot && rp.position !== null && online(rp);
       }
     }
   }
@@ -224,26 +225,44 @@ export function createArena(pull = false) {
     room.turnTimer = undefined;
   }
 
-  function expireRoom(room: Room) {
+  function expireReview(room: Room, now: number) {
     const game = room.gameState;
-    if (!game?.turnEndsAt || Date.now() < game.turnEndsAt) return false;
+    if (game?.phase !== 'gameover' || !room.players.some(p => p.reviewing) ||
+        now < (reviewEndsAt(game) ?? 0)) return false;
+    for (const p of room.players) p.reviewing = false;
+    broadcastRoomState(room);
+    return true;
+  }
+
+  function expireRoom(room: Room, now = Date.now()) {
+    const game = room.gameState;
+    if (!game) return false;
+    if (game.phase === 'gameover') return expireReview(room, now);
+    if (now < (nextTurnEvent(game) ?? Infinity)) return false;
     const wasWaiting = game.fourPairsWindow;
+    const queued = game.gameId === 'tienlen' && game.queuedPlayAt != null;
+    const previousCombo = game.lastCombo;
     const optional = phaseRule(game)?.mode === 'decision';
-    const expired = expireTurn(game);
+    const expired = expireTurn(game, undefined, now);
     for (const p of room.players) {
       if (!optional && !p.isBot && expired.includes(p.id)) p.afk = true;
     }
-    publishTurn(room, isGameOver(game) ? 'win' : wasWaiting ? '' : 'pass');
+    const sound = queued ? (game.lastCombo !== previousCombo ? 'play' : '') : wasWaiting ? '' : 'pass';
+    publishTurn(room, isGameOver(game) ? 'win' : sound);
     return true;
   }
 
   function scheduleDeadline(room: Room) {
     clearTurnTimer(room);
     const game = room.gameState;
-    if (pull || !game?.turnEndsAt) return;
+    if (pull || !game) return;
+    const deadline = game.phase === 'gameover'
+      ? room.players.some(p => p.reviewing) && reviewEndsAt(game)
+      : nextTurnEvent(game);
+    if (!deadline) return;
     room.turnTimer = setTimeout(() => {
       if (room.gameState === game && !expireRoom(room)) scheduleDeadline(room);
-    }, Math.max(0, game.turnEndsAt - Date.now())).unref();
+    }, Math.max(0, deadline - Date.now())).unref();
   }
 
   function publishTurn(room: Room, sound: string) {
@@ -315,7 +334,7 @@ export function createArena(pull = false) {
 
   function sweep(now: number) {
     for (const room of rooms.values()) {
-      if (pull && !expireRoom(room) && room.botDue && room.botDue <= now) scheduleBotTurn(room, true);
+      if (pull && !expireRoom(room, now) && room.botDue && room.botDue <= now) scheduleBotTurn(room, true);
       const humans = room.players.filter(p => !p.isBot);
       const stale = humans.filter(p => p.disconnectedAt && now - p.disconnectedAt >= 90_000);
       if (!stale.length) continue;
@@ -503,9 +522,12 @@ export function createArena(pull = false) {
       }
       return;
     }
-    if ((msg.type === 'room:start' || msg.type === 'room:change_game') && room.players.some(p => p.reviewing && online(p))) {
-      sendJson(ws, { type: 'error', error: 'Chờ người chơi xem xong bảng điểm.' });
-      return;
+    if (msg.type === 'room:start' || msg.type === 'room:change_game') {
+      expireReview(room, Date.now());
+      if (occupied(room).some(p => p.reviewing && online(p))) {
+        sendJson(ws, { type: 'error', error: 'Chờ người chơi xem xong bảng điểm.' });
+        return;
+      }
     }
     if (msg.type === 'room:seat') {
       const position = msg.position;
@@ -515,6 +537,7 @@ export function createArena(pull = false) {
         return;
       }
       member.position = position;
+      member.reviewing = false;
       member.ready = member.autoReady = false;
       member.afk = false;
       broadcastRoomState(room);
@@ -761,6 +784,7 @@ export function createArena(pull = false) {
     const player = room.players.find(p => p.ws === ws);
     if (!player) return;
     player.ws = null;
+    player.reviewing = false;
     player.disconnectedAt = at;
     broadcastRoomState(room);
     broadcastRoomList();

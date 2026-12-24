@@ -185,15 +185,16 @@ function FishReveal({ game, close }: { game: TableState; close(): void }) {
   </button>;
 }
 
-export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true, clockOffset = 0 }: {
-  game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean; clockOffset?: number;
+export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true, clockOffset = 0, replayAt }: {
+  game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean; clockOffset?: number; replayAt?: number;
 }) {
   const { reduced } = useMotion();
   const board = useRef<HTMLDivElement>(null);
   const awards = roundAwards(game);
   const fish = game.gameId === 'phom' && game.fishCard;
   const [skipped, setSkipped] = useState(false);
-  const view = useRoundView(animate ? game : null, clockOffset);
+  const presentation = replayAt == null ? game : { ...game, settledAt: replayAt };
+  const view = useRoundView(animate ? presentation : null, clockOffset);
   const preview = animate && !details && !skipped ? view.preview : undefined;
   const paying = animate && !details && (view.stage === 'settlement' || (skipped && view.stage === 'showdown'));
   useLayoutEffect(() => {
@@ -205,9 +206,12 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
   if (preview === 'fish' && fish) return <FishReveal game={game} close={() => setSkipped(true)} />;
   if (preview === 'lastPlay' && game.lastCombo && game.lastPlayerIndex != null) {
     const finisher = game.players[game.lastPlayerIndex];
+    const chop = game.closingChop;
     return <button type="button" id="finish-play" data-round-stage="showdown" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 border-0 bg-transparent text-amber-100"
       onClick={() => setSkipped(true)}>
-      <strong className="text-lg">{finisher.name} · {finisher.finishedRank === 1 ? 'Về nhất' : 'Về hạng ' + finisher.finishedRank}</strong>
+      <strong className="text-lg">{chop
+        ? `${game.players[chop.by].name} chặt bài cuối của ${game.players[chop.over].name}`
+        : `${finisher.name} · ${finisher.finishedRank === 1 ? 'Về nhất' : 'Về hạng ' + finisher.finishedRank}`}</strong>
       <span className="block h-[42%] w-[86%]"><Cards cards={game.lastCombo.cards} /></span>
       <strong>{game.lastCombo.label}</strong><small>Chạm để xem kết quả</small>
     </button>;

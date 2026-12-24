@@ -1,4 +1,5 @@
 import { GAME_RULES } from '../../game/rules';
+import { useResultReview } from '../table/useResultReview';
 import { useEffect, useState } from 'react';
 import { seatPoint } from '../../game/table/seats';
 import { GAME_LIST, GAME_META, isGameId } from '../../game/engines/meta';
@@ -11,7 +12,7 @@ import { SamSettings } from '../SamSettings';
 import { CenterArena } from '../table/CenterArena';
 import type { TableFrame } from '../../game/table/TableSession';
 import { GameTable, TurnClock } from '../table/GameTable';
-import { isCard, type OnlineState } from '../../game/gameTypes';
+import { isCard, type TableState } from '../../game/gameTypes';
 import { formatCardText } from '../../game/cards';
 import { ChatHistory, QuickChat } from './QuickChat';
 import { createPortal } from 'react-dom';
@@ -46,7 +47,7 @@ function RoomAvatar({ player, onPick, onChat }: {
 
 export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: {
   frame: TableFrame | null; muted: boolean;
-  room: Room; realtime: RoomControls; game: OnlineState | null; startPair?: () => void;
+  room: Room; realtime: RoomControls; game: TableState | null; startPair?: () => void;
 }) {
   const isHost = r.hostId === realtime.playerId;
   const me = r.players.find(p => p.id === realtime.playerId);
@@ -65,14 +66,14 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
   const { settings } = GAME_RULES[r.gameId];
   const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
   const [watchedDeal, setWatchedDeal] = useState<number | null>(null);
-  const [details, setDetails] = useState(false);
   // A spectator who saw the deal also sees the reveal. New arrivals land in the waiting room.
   const watchingHand = !frame && !!live;
   useEffect(() => {
     setWatchedDeal(watchingHand ? r.deal : null);
-    setDetails(false);
   }, [r.deal, !!frame]);
-  const reviewingHand = game?.phase === 'gameover' && watchedDeal === r.deal;
+  const reviewingHand = !frame && game?.phase === 'gameover' && watchedDeal === r.deal;
+  const review = useResultReview(game?.phase === 'gameover' && !frame ? game : null, realtime.clockOffset,
+    () => setWatchedDeal(null));
   const chatHistory = <ChatHistory chat={r.chat} players={startPair && frame ? frame.game.players : r.players}
     clockOffset={realtime.clockOffset} />;
   const sendChat = (text: string) => realtime.sendChat(text);
@@ -175,9 +176,12 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     {live?.turnEndsAt && <TurnClock gameId={live.gameId} phase={live.phase} fourPairsWindow={live.fourPairsWindow} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
       {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
-        aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand && details} onClick={() => {
-          if (!reviewingHand) setWatchedDeal(r.deal);
-          setDetails(reviewingHand && !details);
+        aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand} onClick={() => {
+          if (reviewingHand) review.toggle();
+          else {
+            review.open();
+            setWatchedDeal(r.deal);
+          }
         }}><TableIcon name="results" /></button>}
       {chatHistory}
       {!!watching.length && <button type="button" className="btn-ghost btn-sm" aria-label="Người đứng xem" title="Người đứng xem"
@@ -197,8 +201,11 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     hud={hud}
     chat={chatHistory} sendChat={sendChat}
     actions={reviewingHand ? <>
-      <ResultToggle game={game} details={details} onToggle={() => setDetails(!details)} />
-      <button type="button" className="btn-gold btn-sm" id="btn-return-room" onClick={() => setWatchedDeal(null)}>Về bàn</button>
+      <ResultToggle game={game} details={review.details} onToggle={review.toggle} />
+      <button type="button" className="btn-ghost btn-sm" id="btn-replay-result" onClick={review.replay}>Diễn lại</button>
+      <button type="button" className="btn-gold btn-sm" id="btn-return-room" onClick={() => setWatchedDeal(null)}>
+        Về bàn{review.seconds > 0 && ` · ${review.seconds}s`}
+      </button>
     </> : <>
       {!hasSeat && me && <div className="room-avatar relative grid shrink-0 justify-items-center gap-0.5"><RoomAvatar player={me} onChat={() => setPanel('chat')} /></div>}
       {hasSeat && !isHost && <>
@@ -219,7 +226,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       )}
     </>}>
     {reviewingHand ? <RoundResult game={game} viewerId={me?.id} bottomSeat={game.players.find(p => p.id === me?.id)?.seat}
-      details={details} clockOffset={realtime.clockOffset} /> : <>
+      details={review.details} key={review.presentation.replayAt ?? 'first'} {...review.presentation} /> : <>
     <div className="seat-grid room-felt relative z-3 w-full flex-1 @container text-[#fff0c6]" data-seats={r.maxPlayers}>
       <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[38%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
         {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>

@@ -2,9 +2,10 @@
 
 import { audio } from './audio.ts';
 import { voiceCue } from './tableAudio.ts';
+import { historyWinner } from './showdown.ts';
 import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, dealAtTable } from './engines.ts';
-import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
+import { expireTurn, nextTurnEvent, playTurn, queueCards, startTurn } from './turns.ts';
 import { awaitingAction, phaseRule } from './rules.ts';
 import { chooseBotAction, nextBot } from './bots.ts';
 import type { GameId } from './engines/meta';
@@ -195,7 +196,7 @@ export function mountGame(events: GameEvents) {
         ts: Date.now(),
         gameName: meta ? meta.name : gs.gameId,
         mode: isOnline ? 'Bàn chung' : isLocal2 ? '2 người cùng máy' : 'Đấu Bot',
-        winner: gs.results?.[0]?.name || '—',
+        winner: historyWinner(gs),
         summary: myRow ? myRow.handLabel : gs.log,
         delta: isLocal2 ? 0 : (myRow?.delta || 0),
       },
@@ -274,9 +275,9 @@ export function mountGame(events: GameEvents) {
   function expireLocal() {
     const gs = appState.gameState;
     if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.view !== ArenaView.Table ||
-        !gs.turnEndsAt || Date.now() < gs.turnEndsAt) return false;
+        Date.now() < (nextTurnEvent(gs) ?? Infinity)) return false;
     const seat = appState.activeLocalSeat;
-    const wasWaiting = gs.fourPairsWindow;
+    const wasWaiting = gs.fourPairsWindow || (gs.gameId === 'tienlen' && gs.queuedPlayAt != null);
     const expired = expireTurn(gs, appState.mode === PlayMode.LocalPair ? seat : undefined);
     if (!expired.length && !wasWaiting) return false;
     clearBotTimer();
@@ -397,10 +398,11 @@ export function mountGame(events: GameEvents) {
     const viewer = inTable ? getViewerPlayer() : null;
     audio.setAtTable(!!viewer);
     clearTimeout(turnTimer);
-    if (inTable && game?.turnEndsAt && !appState.isOnlineGame) {
+    const nextEvent = game && !('stockCount' in game) ? nextTurnEvent(game) : undefined;
+    if (inTable && nextEvent && !appState.isOnlineGame) {
       turnTimer = setTimeout(() => {
         if (!expireLocal()) render();
-      }, Math.max(0, game.turnEndsAt - Date.now()));
+      }, Math.max(0, nextEvent - Date.now()));
     }
     onOnline(inTable ? null : { appState, realtime, closeLocal });
     onTable(game && viewer ? {
@@ -413,6 +415,19 @@ export function mountGame(events: GameEvents) {
   let lastDealtRound = 0;
   const appCtx = {
     appState, realtime, closeLocal, getViewerPlayer, dispatchPlayerAction, preselect, sendReaction, toggleMute,
+    finishReview,
+    closeResult(game: TableState) {
+      // A room update can replace the snapshot just before the timer fires.
+      if (appState.gameState?.phase !== 'gameover' || game.settledAt !== appState.gameState.settledAt) return;
+      if (appState.isOnlineGame) {
+        finishReview();
+        return returnToRoom();
+      }
+      // Never deal a fresh private hand just because the presentation timed out.
+      appState.localSetup = { gameId: game.gameId, players: localPlayers };
+      arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
+      render();
+    },
     leave() {
       clearBotTimer();
       if (appState.isOnlineGame) realtime.leaveRoom();
@@ -430,13 +445,7 @@ export function mountGame(events: GameEvents) {
       const game = appState.gameState;
       if (!game) return;
       if (game.phase === 'gameover' && appState.mode === PlayMode.Bot) {
-        appState.localSetup = {
-          gameId: game.gameId,
-          players: localPlayers,
-        };
-        arenaStore.dispatch(arenaActions.viewChanged(ArenaView.Lobby));
-        render();
-        return;
+        return appCtx.closeResult(game);
       }
       startLocalGame(game.gameId, appState.mode);
     },
@@ -458,8 +467,9 @@ export function mountGame(events: GameEvents) {
   }
 
   function launchGame(gameId: GameId, players?: Room['players']) {
+    const continuingPair = !players && appState.mode === PlayMode.LocalPair && appState.localSetup?.gameId === gameId;
     appState.localSetup = null;
-    localPlayers = players ?? [0, 1].map(position => ({
+    if (!continuingPair) localPlayers = players ?? [0, 1].map(position => ({
       id: 'local_p' + (position + 1), name: 'Người chơi ' + (position + 1),
       avatar: position === 0 ? appState.profile.avatar : undefined,
       position, chips: 0, isBot: false, ready: true, autoReady: false, connected: true,

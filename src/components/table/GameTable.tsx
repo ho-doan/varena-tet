@@ -1,5 +1,6 @@
 import { GAME_RULES } from '../../game/rules';
 import { useRoundView } from './useRoundView';
+import { useResultReview } from './useResultReview';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PlayMode } from '../../state/arena';
@@ -124,7 +125,8 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
   const [menu, setMenu] = useState<Menu>(null);
   const opponents = mapOpponentSeats(game.players, viewer.seat);
   const finished = game.phase === 'gameover';
-  const [details, setDetails] = useState(false);
+  const review = useResultReview(finished ? game : null, room ? realtime.clockOffset : 0,
+    () => ctx.closeResult(game), ctx.finishReview);
   useEffect(() => { if (finished) setMenu(null); }, [finished]);
   const locked = appState.mode === PlayMode.LocalPair && appState.privacyLocked && game.phase !== 'gameover';
   const replay = !room || game.phase === 'gameover' ? ctx.replay : undefined;
@@ -174,7 +176,8 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         </div>
       </>, header)}
         {finished ? <RoundResult game={game} viewerId={appState.mode === PlayMode.LocalPair ? undefined : viewer.id}
-          bottomSeat={viewer.seat} clockOffset={room ? realtime.clockOffset : 0} details={details} onChat={() => setMenu({ type: 'dock' })} /> : <>
+          bottomSeat={viewer.seat} key={review.presentation.replayAt ?? 'first'} {...review.presentation}
+          details={review.details} onChat={() => setMenu({ type: 'dock' })} /> : <>
           {locked && <div className="privacy-veil overflow-y-auto justify-center-safe! px-[4%]! [&>button]:max-w-full [&>button]:whitespace-normal!" id="privacy-veil">
             <h3 id="veil-title">Đến lượt {viewer.name}</h3>
             <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
@@ -209,8 +212,11 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         </QuickChat>}
       {createPortal(disconnected ? <span role="status">Mất kết nối · Đang giữ ghế và kết nối lại…</span>
         : finished ? <>
-          <ResultToggle game={game} details={details} onToggle={() => setDetails(!details)} />
-          <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={ctx.replay}>{room ? 'Ván tiếp' : 'Ván mới'}</button>
+          <ResultToggle game={game} details={review.details} onToggle={review.toggle} />
+          <button type="button" className="btn-ghost btn-sm" id="btn-replay-result" onClick={review.replay}>Diễn lại</button>
+          <button type="button" className="btn-gold btn-sm" id="btn-bar-redeal" onClick={ctx.replay}>
+            {appState.mode === PlayMode.LocalPair ? 'Ván mới' : 'Về bàn'}{review.seconds > 0 && ` · ${review.seconds}s`}
+          </button>
         </> : !locked && <ActionBar frame={frame} controls={controls} />, bar)}
       {menu?.type === 'seat' && createPortal(<SeatMenu menu={menu} onClose={() => setMenu(null)} onPick={id => send(id, menu.seat.id)} />, document.body)}
     </>

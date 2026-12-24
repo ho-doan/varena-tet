@@ -122,6 +122,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     ...(state.gameId === 'poker' && { board: state.board.map(card => ({ ...card })), minRaise: state.minRaise }),
     ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
+      closingChop: state.closingChop,
       fourPairsWindow: state.fourPairsWindow,
       tienLenRules: state.tienLenRules,
       pigTargets: state.pigTargets.slice(),

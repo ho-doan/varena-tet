@@ -26,6 +26,7 @@ import { samPlays, suggestSam } from './engines/sam.ts';
 
 export function nextBot(state: GameState) {
   if (state.phase === 'gameover' || state.fourPairsWindow) return;
+  if (state.gameId === 'tienlen' && state.queuedPlayAt != null) return;
   if (phaseRule(state)?.mode === 'simultaneous') return state.players.find(p => p.isBot && awaitingAction(p));
   const actor = interruptingBot(state) ?? state.players[state.currentTurn];
   return actor?.isBot ? actor : undefined;

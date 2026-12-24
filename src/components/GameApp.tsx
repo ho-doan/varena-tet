@@ -97,6 +97,7 @@ function Arena() {
         <div id="app-root" className="contents">
           {room && session ? <RoomTable room={room} realtime={session.realtime} game={session.appState.watching}
             frame={frame} muted={muted} /> : inTable ? <LocalRoom setup={setup} frame={frame} muted={muted}
+            previous={setup ? session?.appState.gameState : null}
             onLaunch={(id, players) => {
               setLocal(false);
               controller.current?.launchGame(id, players);

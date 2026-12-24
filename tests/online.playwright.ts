@@ -942,6 +942,51 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#btn-unlock-veil').click();
     assert.equal(await page.locator('#phom-stock-label').innerText(), 'Nọc (32 lá)');
   });
+  await t.test('First review closes automatically, replay stays open without locking the next deal', async t => {
+    const clients = await Promise.all([0, 1].map(async () => new Client(await browser.newPage({ viewport }))));
+    t.after(() => Promise.all(clients.map(c => c.page.close())));
+    const [host, guest] = clients;
+    await Promise.all(clients.map((client, i) => client.connect(url, i)));
+    const created = await create(host, 'cao');
+    await guest.page.locator('#ws-join-code').fill(created.room.code);
+    await update(clients, () => guest.page.locator('#form-join-room button').click());
+    await seatPlayers(clients);
+    await update(clients, () => host.page.locator('#btn-start-online').click());
+    for (const c of clients) await update(clients, () => c.page.locator('#btn-cao-reveal').click());
+    await guest.page.locator('#round-result').waitFor();
+    await update(clients, () => guest.page.locator('#btn-replay-result').click());
+    await guest.page.locator('#hand-reveal').waitFor();
+    await host.page.locator('#btn-start-online:enabled').waitFor({ timeout: 11000 });
+    await host.page.locator('.waiting-results').click();
+    await host.page.locator('#round-result').waitFor();
+    await host.page.locator('#btn-return-room').click();
+    await guest.page.waitForTimeout(2200);
+    assert.ok(await guest.page.locator('#round-result').isVisible());
+    assert.ok(await host.page.locator('#btn-start-online').isEnabled());
+    await update(clients, () => host.page.locator('#btn-start-online').click(), s => s.room.deal === 2);
+    await guest.page.locator('#btn-cao-reveal').waitFor();
+    assert.equal(await guest.page.locator('#round-result').count(), 0);
+  });
+
+  await t.test('Local review can be reopened and replayed past eight seconds', async t => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 } });
+    t.after(() => page.close());
+    await enterLobby(page, url);
+    await localRoom(page, 'cao');
+    await launchBots(page, 1);
+    await page.locator('#btn-cao-reveal').click();
+    await page.locator('#round-result').waitFor();
+    await page.locator('#btn-start-online').waitFor({ timeout: 11000 });
+    await page.locator('.waiting-results').click();
+    await page.locator('#round-result').waitFor();
+    await page.locator('#btn-replay-result').click();
+    await page.locator('#hand-reveal').waitFor();
+    await page.waitForTimeout(8200);
+    assert.ok(await page.locator('#round-result').isVisible());
+    await page.locator('#btn-return-room').click();
+    assert.ok(await page.locator('#btn-start-online').isEnabled());
+  });
+
   await t.test('Off-turn selection is private, cancellable and executes once on a valid lead', async t => {
     const clients = await Promise.all([0, 1].map(async () => new Client(await browser.newPage({ viewport, reducedMotion: 'no-preference' }))));
     t.after(() => Promise.all(clients.map(c => c.page.close())));

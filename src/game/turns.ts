@@ -6,6 +6,13 @@ import { markSettled } from './lifecycle.ts';
 import { finishTienLenTrick } from './engines/tienlen.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
+export const FINISH_PAUSE_MS = 1200;
+
+// Only the engine knows about preselected cards. Keep the public turn clock intact.
+export function nextTurnEvent(game: GameState) {
+  return game.gameId === 'tienlen' ? game.queuedPlayAt ?? game.turnEndsAt : game.turnEndsAt;
+}
+
 export function turnSeconds(gameId: TableState['gameId'], phase?: TableState['phase']) {
   return phaseRule({ gameId, phase: phase ?? GAME_RULES[gameId].opening })?.seconds ?? 0;
 }
@@ -55,6 +62,7 @@ function step(game: GameState, id: string, action: PlayerAction, now: number) {
     if (fourPairsWindow && !game.fourPairsWindow) startTurn(game, now);
     return result;
   }
+  if (game.gameId === 'tienlen') delete game.queuedPlayAt;
   const actor = game.players.find(p => p.id === id)!;
   actor.queuedCardIds = undefined;
   if (game.phase === 'gameover') {
@@ -74,15 +82,24 @@ export function playTurn(game: GameState, id: string, action: PlayerAction, now 
   return consumeQueue(game, result, now);
 }
 
-function consumeQueue(game: GameState, result: ActionResult, now: number) {
+function consumeQueue(game: GameState, result: ActionResult, now: number, resumed = false) {
   // Consume each private selection once. Always use the live engine to revalidate it.
   while (game.phase === 'playing' && !game.fourPairsWindow) {
     const p = game.players[game.currentTurn];
     const ids = p.queuedCardIds;
     if (!ids?.length) break;
+    if (!resumed && game.gameId === 'tienlen' && game.lastPlayerIndex != null &&
+        game.players[game.lastPlayerIndex].finishedRank != null) {
+      game.queuedPlayAt = now + FINISH_PAUSE_MS;
+      break;
+    }
     p.queuedCardIds = undefined;
     const next = step(game, p.id, { type: 'play', cardIds: ids }, now);
-    if (!next.ok) break;
+    if (!next.ok) {
+      if (resumed) startTurn(game, now);
+      break;
+    }
+    resumed = false;
     result = next;
   }
   return result;
@@ -131,6 +148,11 @@ function fallback(game: GameState, seat: number): PlayerAction {
 // Shared-screen play deals with one visible seat at a time. Online simultaneous games
 // expire all unfinished seats together, regardless of who swapped or flipped last.
 export function expireTurn(game: GameState, localSeat?: number, now = Date.now()) {
+  if (game.gameId === 'tienlen' && game.queuedPlayAt != null && now >= game.queuedPlayAt) {
+    delete game.queuedPlayAt;
+    consumeQueue(game, { ok: true, sound: '' }, now, true);
+    return [];
+  }
   const deadline = game.turnEndsAt;
   if (!deadline || now < deadline || game.phase === 'gameover') return [];
   if (game.gameId === 'tienlen' && game.fourPairsWindow) {

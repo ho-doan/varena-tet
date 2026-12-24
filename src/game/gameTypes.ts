@@ -99,6 +99,7 @@ export interface PlayerResult {
 
 // Common fields consumed by the table for both local and server-projected games.
 export interface TableState {
+  closingChop?: { by: number; over: number };
   dealEndsAt?: number;
   settledAt?: number;
   turnEndsAt?: number;
@@ -239,6 +240,7 @@ export interface GameStates {
     samLiable?: number;
   };
   tienlen: Match<'tienlen', { passed: boolean; finishedRank: number | null }> & {
+    queuedPlayAt?: number;
     tienLenRules: TienLenRules;
     wonWithThreeSpades?: boolean;
     congSeats?: number[];

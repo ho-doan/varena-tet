@@ -46,6 +46,10 @@ export function defineRound<G extends GameId>(
 }
 
 export type RoundStage = 'waiting' | 'dealing' | 'playing' | 'resolving' | 'showdown' | 'settlement' | 'gameover';
+export const FIRST_REVIEW_MS = 8000;
+export function reviewEndsAt(game: TableState) {
+  return game.phase === 'gameover' && game.settledAt != null ? game.settledAt + FIRST_REVIEW_MS : undefined;
+}
 export interface RoundView {
   stage: RoundStage;
   until?: number;
@@ -79,7 +83,7 @@ export function roundView(game: TableState | null, now: number): RoundView {
   const { preview } = GAME_RULES[game.gameId].table;
   const fish = preview === 'fish' && game.fishCard;
   const lastPlay = preview === 'lastPlay' && game.lastCombo && game.lastPlayerIndex != null &&
-    !game.players.some(p => p.declaredPigs || p.pigCall) && !game.pigTargets?.length;
+    (game.closingChop || (!game.players.some(p => p.declaredPigs || p.pigCall) && !game.pigTargets?.length));
   const reveal = fish ? 'fish' : lastPlay ? 'lastPlay' : needsComparison(game) ? 'hands' : undefined;
   const revealMs = reveal === 'fish' ? 2800 : reveal === 'lastPlay' ? 1800 : reveal === 'hands' ? 900 : 0;
   const payoutAt = game.settledAt + revealMs;
