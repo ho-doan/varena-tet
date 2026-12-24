@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { formatChips } from '../../game/components/utils';
 import { selectBet, selectPhomActions, selectXiDachActions } from '../../game/table/selectors';
 import type { TableFrame } from '../../game/table/TableSession';
 import type { HandControls } from './useHandControls';
 import { canInterruptTienLen, classifyTienLenCombo, findFourPairsInterrupt, FOUR_PAIRS_SECONDS } from '../../game/engines/tienlen';
-import { pigUnits } from '../../game/engines/tienlenRules';
+import { pigOptions, pigUnits } from '../../game/engines/tienlenRules';
 import { talaSends } from '../../game/engines/phom';
 import { formatCardText } from '../../game/cards';
 import { canPlayCate } from '../../game/engines/cate';
@@ -11,8 +12,43 @@ import { TableIcon } from '../icons/TableIcons';
 
 interface ActionProps { frame: TableFrame; controls: HandControls }
 
+function PigCatch({ frame }: Pick<ActionProps, 'frame'>) {
+  const { game, viewer, ctx } = frame;
+  const targets = game.players.filter(p => p.id !== viewer.id && game.pigTargets?.includes(p.id));
+  const [targetId, setTarget] = useState(targets[0]?.id);
+  const target = targets.find(p => p.id === targetId) ?? targets[0];
+  const [guess, setGuess] = useState<string[]>([]);
+  const options = pigOptions(game.tienLenRules!);
+  const units = options.reduce((sum, o) => sum + o.units * guess.filter(id => id === o.id).length, 0);
+  return <>
+    {targets.length > 1 && <select aria-label="Người bị bắt" value={target.id} className="max-w-[20%] rounded bg-red-950 p-1 text-sm"
+      onChange={e => { setTarget(e.target.value); setGuess([]); }}>
+      {targets.map(p => <option key={p.id} value={p.id}>{p.name} · {p.hand.length} lá</option>)}
+    </select>}
+    {options.map(o => {
+      const count = guess.filter(id => id === o.id).length;
+      const full = guess.length >= target.hand.length;
+      return <button type="button" key={o.id} data-pig={o.id} aria-pressed={count > 0}
+        className={count ? 'btn-emerald' : 'btn-ghost'} disabled={full && !count}
+        onClick={() => setGuess(count === o.max || full ? guess.filter(id => id !== o.id) : [...guess, o.id])}>
+        {o.max === 1 ? o.label : `${o.label === 'đỏ' ? 'Đỏ' : 'Đen'} ×${count}`}
+      </button>;
+    })}
+    <button type="button" data-catch={target.id} className="btn-gold flex-col !gap-0 max-sm:flex-[1.6]!" disabled={!units}
+      onClick={() => ctx.dispatchPlayerAction({ type: 'catch_pigs', targetId: target.id, guess })}>
+      Bắt heo{!!units && <small>±{formatChips(units * game.betAmount)}</small>}
+    </button>
+  </>;
+}
+
 export function ActionBar({ frame, controls }: ActionProps) {
   const { game, viewer, ctx } = frame;
+  if (game.gameId === 'phom' || game.gameId === 'tala') return <>
+    <ActionButtons frame={frame} controls={controls} />
+    <button type="button" id="btn-phom-sort" className="btn-ghost" aria-pressed={controls.sortOrder === 'group'} onClick={controls.sort}>
+      <TableIcon name="sort" />{controls.sortOrder === 'group' ? 'Xếp theo số' : 'Xếp bài'}
+    </button>
+  </>;
   if (game.gameId !== 'tienlen' || game.phase !== 'playing') {
     return <ActionButtons frame={frame} controls={controls} />;
   }
@@ -39,7 +75,7 @@ export function ActionBar({ frame, controls }: ActionProps) {
 function ActionButtons({ frame, controls }: ActionProps) {
   const { game: gs, viewer, isMyTurn, ctx } = frame;
   const { dispatchPlayerAction: dispatch } = ctx;
-  const { selected, bySuit, raiseAmount, setRaiseAmount } = controls;
+  const { selected, sortOrder, raiseAmount, setRaiseAmount } = controls;
   const canInterrupt = gs.gameId === 'tienlen' && !isMyTurn && selected.length === 8 && !controls.blockedByPig &&
     canInterruptTienLen(gs, viewer.seat, classifyTienLenCombo(viewer.hand.filter(c => selected.includes(c.id))));
   if (controls.queueable && selected.length && !canInterrupt) {
@@ -64,17 +100,14 @@ function ActionButtons({ frame, controls }: ActionProps) {
       return <>
         {gs.phase === 'declaring'
           ? <button type="button" id="btn-tl-declare" className="btn-gold" disabled={!units} onClick={() => dispatch({ type: 'declare_pigs' })}>
-              {units ? `Khai heo (−${formatChips(units * gs.betAmount)})` : 'Không có heo'}
+              {units ? `Lật bài khai heo (−${formatChips(units * gs.betAmount)})` : 'Không có heo'}
             </button>
-          : gs.players.filter(p => p.id !== viewer.id && gs.pigTargets?.includes(p.id)).map(p =>
-              <button key={p.id} type="button" data-catch={p.id} className="btn-gold" onClick={() => dispatch({ type: 'catch_pigs', targetId: p.id })}>
-                Bắt <span className="wrap-anywhere">{p.name}</span>
-              </button>)}
+          : <PigCatch frame={frame} />}
         <button type="button" id="btn-tl-skip" className="btn-ghost" onClick={() => dispatch({ type: 'skip_pigs' })}>Bỏ qua</button>
       </>;
     }
     const interrupt = gs.gameId === 'tienlen' && !isMyTurn && !selected.length && findFourPairsInterrupt(gs, viewer);
-    const sortLabel = bySuit ? 'Xếp theo số' : 'Xếp theo chất';
+    const sortLabel = sortOrder === 'group' ? 'Xếp theo số' : 'Xếp theo chất';
     const catching = gs.gameId === 'sam' && gs.samCaller != null && gs.samCaller !== viewer.seat;
     if (interrupt) {
       return <button type="button" className="btn-gold" onClick={() =>
@@ -125,10 +158,10 @@ function ActionButtons({ frame, controls }: ActionProps) {
       </>;
     }
     const { canDraw, canEat, canDiscard } = selectPhomActions(gs, viewer, selected.length);
-    const chot = gs.gameId === 'tala' && gs.lastDiscard && gs.players[gs.lastDiscard.fromIndex].discardCount === 4;
-    const lay = gs.gameId === 'tala' && viewer.discardCount === 3;
+    const chot = gs.lastDiscard && gs.players[gs.lastDiscard.fromIndex].discardCount === 4;
+    const lay = viewer.discardCount === 3;
     if (!isMyTurn) return null;
-    const fish = gs.fishCard && gs.lastDiscard?.card.r === gs.fishCard.r;
+    const fish = gs.gameId === 'phom' && gs.fishCard && gs.lastDiscard?.card.r === gs.fishCard.r;
     const units = fish ? 3 : gs.phomProgressive ? (viewer.eaten?.length ?? 0) + 1 : 1;
     return canDraw ? <>
       {canEat && <button type="button" className="btn-emerald" id="btn-phom-eat" onClick={() => dispatch({ type: 'eat' })}>

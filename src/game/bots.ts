@@ -17,6 +17,7 @@ import {
 } from './engines.ts';
 import { tlRankValue } from './cards.ts';
 import { findFourPairsInterrupt } from './engines/tienlen.ts';
+import { pigKind, pigOptions } from './engines/tienlenRules.ts';
 import { activeEaten, phomCardPoint, talaSends } from './engines/phom.ts';
 import { canPlayCate } from './engines/cate.ts';
 import { samPlays, suggestSam } from './engines/sam.ts';
@@ -82,9 +83,12 @@ function botTienLen(state: GameStates['tienlen'], player: GameStates['tienlen'][
     const candidates = state.players.filter(p => p !== player && state.pigTargets.includes(p.id));
     const target = candidates.sort((a, b) => b.hand.length - a.hand.length)[0];
     // Use public hand sizes and known cards only.
-    const seen = [...state.playedCards, ...player.hand].filter(c => c.r === 2).length;
-    if (target && seen < 4 && (target.hand.length >= 5 || (state.players.length === 4 && candidates.length === 1))) {
-      return { type: 'catch_pigs', targetId: target.id };
+    const seen = [...state.playedCards, ...player.hand, ...state.players.filter(p => p.declaredPigs).flatMap(p => p.hand)]
+      .filter(c => c.r === 2).map(c => pigKind(c, state.tienLenRules));
+    const choices = pigOptions(state.tienLenRules).filter(o => seen.filter(id => id === o.id).length < o.max);
+    if (target && choices.length && (target.hand.length >= 5 || (state.players.length === 4 && candidates.length === 1))) {
+      const guess = choices[Math.floor(Math.random() * choices.length)].id;
+      return { type: 'catch_pigs', targetId: target.id, guess: [guess] };
     }
     return { type: 'skip_pigs' };
   }
@@ -167,7 +171,7 @@ function botPhom(state: GameStates['phom' | 'tala'], player: GameStates['phom'][
   });
   const pool = candidates.filter((c) => !protectedIds.has(c.id));
   let list = pool.length ? pool : candidates;
-  if (state.fishCard) {
+  if (state.gameId === 'phom' && state.fishCard) {
     const fish = state.fishCard;
     const nonFish = list.filter(c => c.r !== fish.r);
     const looseFish = pool.filter(c => c.r === fish.r);

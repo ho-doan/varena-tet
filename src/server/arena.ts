@@ -177,7 +177,7 @@ export function createArena(pull = false) {
         serverTime: Date.now(),
         room: {
           deal: room.deal,
-          phomFish: room.phomFish,
+          phomFish: room.gameId === 'phom' && room.phomFish,
           phomProgressive: room.phomProgressive,
           samInstantWin: room.samInstantWin,
           tienLenRules: room.tienLenRules,
@@ -228,9 +228,10 @@ export function createArena(pull = false) {
     const game = room.gameState;
     if (!game?.turnEndsAt || Date.now() < game.turnEndsAt) return false;
     const wasWaiting = game.fourPairsWindow;
+    const optional = game.gameId === 'tienlen' && (game.phase === 'catching' || game.phase === 'declaring');
     const expired = expireTurn(game);
     for (const p of room.players) {
-      if (!p.isBot && expired.includes(p.id)) p.afk = true;
+      if (!optional && !p.isBot && expired.includes(p.id)) p.afk = true;
     }
     publishTurn(room, isGameOver(game) ? 'win' : wasWaiting ? '' : 'pass');
     return true;
@@ -557,6 +558,10 @@ export function createArena(pull = false) {
     }
 
     if (msg.type === 'room:phom_fish' || msg.type === 'room:phom_progressive') {
+      if (msg.type === 'room:phom_fish' && room.gameId !== 'phom') {
+        sendJson(ws, { type: 'error', error: 'Chỉ bàn Phỏm được bật tính cá.' });
+        return;
+      }
       if (room.hostId !== meta.playerId || !['phom', 'tala'].includes(room.gameId) || typeof msg.enabled !== 'boolean') {
         sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Phỏm hoặc Tá Lả được đổi tùy chọn này.' });
         return;

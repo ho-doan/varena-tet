@@ -14,7 +14,7 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
   const queueable = canQueueCards(game, viewer);
   const [hints, setHints] = useState<{ deadline?: number; options: string[][] } | null>(null);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
-  const [bySuit, setBySuit] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'group' | 'rank'>();
   const [raiseAmount, setRaiseAmount] = useState(game.betAmount);
   const [flipping, setFlipping] = useState<number[]>([]);
   const [revealing, setRevealing] = useState(false);
@@ -108,9 +108,9 @@ export function useHandControls({ game, viewer, ctx }: TableFrame, disconnected:
 
   function sort() {
     playSound('select', true);
-    setBySuit(value => !value);
+    setSortOrder(value => value === 'group' ? 'rank' : 'group');
   }
 
-  return { selected, select, queueable, blockedByPig: blocked(selected), disconnected, cancelQueue: () => updateSelection([]), hint, hintProgress, bySuit, sort, arrange, swapIndex, swap, raiseAmount, setRaiseAmount,
+  return { selected, select, queueable, blockedByPig: blocked(selected), disconnected, cancelQueue: () => updateSelection([]), hint, hintProgress, sortOrder, sort, arrange, swapIndex, swap, raiseAmount, setRaiseAmount,
     flipping, flip, revealing, revealAll };
 }

@@ -1,5 +1,5 @@
-import type { Card } from '../cards.ts';
-import { cardCountsByRank } from './shared.ts';
+import { SUITS, SUIT_COLOR, SUIT_SYMBOL, tlRankValue, type Card } from '../cards.ts';
+import { groupByRank } from './shared.ts';
 
 export interface TienLenRules {
   allowInstantWin: boolean;
@@ -34,15 +34,44 @@ export function blocksLastPig(hand: Card[], cards: Card[], rules?: TienLenRules)
     hand.every(c => c.r === 2 || cards.some(played => played.id === c.id));
 }
 
-export function countKhap(hand: Card[]) {
+export function dealKhap(hand: Card[]) {
+  return [...groupByRank(hand).values()].filter(group => group.length >= 3)
+    .sort((a, b) => tlRankValue(b[0].r) - tlRankValue(a[0].r));
+}
+
+export function khapUnits(groups: Card[][] = []) {
+  return groups.reduce((total, group) => total + group.length - 2, 0);
+}
+
+export function pigOptions(rules: TienLenRules) {
+  return rules.pigScoring === 'suit'
+    ? SUITS.map((id, i) => ({ id, label: '2' + SUIT_SYMBOL[id], units: i + 1, max: 1 }))
+    : [{ id: 'black', label: 'đen', units: 1, max: 2 }, { id: 'red', label: 'đỏ', units: 2, max: 2 }];
+}
+
+export function pigKind(card: Card, rules: TienLenRules) {
+  return rules.pigScoring === 'suit' ? card.s : SUIT_COLOR[card.s];
+}
+
+export function evaluatePigGuess(guess: string[], rules: TienLenRules, hand: Card[]) {
+  if (!Array.isArray(guess) || !guess.length || guess.length > Math.min(4, hand.length)) return null;
+  let units = 0;
+  let matched = true;
   let total = 0;
-  for (const count of cardCountsByRank(hand).values()) {
-    if (count >= 3) total += count - 2;
+  const labels = [];
+  for (const option of pigOptions(rules)) {
+    const count = guess.filter(id => id === option.id).length;
+    if (!count) continue;
+    if (count > option.max) return null;
+    total += count;
+    units += count * option.units;
+    labels.push(option.max === 1 ? option.label : count + ' heo ' + option.label);
+    if (hand.filter(c => c.r === 2 && pigKind(c, rules) === option.id).length < count) matched = false;
   }
-  return total;
+  return total === guess.length ? { units, matched, label: labels.join(' + ') } : null;
 }
 
 export function pigUnits(hand: Card[], rules: TienLenRules) {
-  const rates = rules.pigScoring === 'suit' ? { S: 1, C: 2, D: 3, H: 4 } : { S: 1, C: 1, D: 2, H: 2 };
-  return hand.reduce((sum, card) => sum + (card.r === 2 ? rates[card.s] : 0), 0);
+  const options = pigOptions(rules);
+  return hand.reduce((sum, card) => sum + (card.r === 2 ? options.find(o => o.id === pigKind(card, rules))!.units : 0), 0);
 }

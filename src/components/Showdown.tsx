@@ -135,6 +135,10 @@ export function Showdown({ game, viewerId }: { game: TableState; viewerId?: stri
   return <section id="round-breakdown" aria-label="Chi tiết kết quả" tabIndex={0}
     className="round-scroll absolute inset-[5%] z-10 mx-auto max-w-3xl overflow-y-auto overscroll-contain rounded-xl bg-[#41090bea] p-3 text-sm text-(--ink-primary) sm:p-5 [&_small]:block [&_small]:text-(--ink-secondary)">
     <p className="m-0 text-center font-semibold text-(--brass-bright)">{game.log}</p>
+    {game.gameId === 'phom' && game.fishCard && <div className="compare-line">
+      <strong>Cá {formatCardText(game.fishCard)}</strong>
+      <Cards cards={game.players.flatMap(p => p.hand.filter(isCard)).filter(c => c.r === game.fishCard!.r)} />
+    </div>}
     {!!game.binhPairs?.length && <BinhComparison game={game} viewerId={viewerId} />}
     {!!game.board?.length && <div className="compare-line"><strong>Bài chung</strong><Cards cards={game.board} /></div>}
     {game.results?.map(row => {
@@ -145,6 +149,13 @@ export function Showdown({ game, viewerId }: { game: TableState; viewerId?: stri
           <strong className={row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : ''}>{formatScore(row.delta)}</strong>
         </div>
         {compare ? <Hand game={game} seat={seat} /> : <small>{row.handLabel}</small>}
+        {game.gameId === 'tienlen' && <>
+          {seat.finishCards && <div className="compare-line"><small>Bộ về</small><Cards cards={seat.finishCards} /></div>}
+          {seat.khap?.map(group => <div key={group[0].r} className="compare-line">
+            <small>{group.length === 4 ? 'Tứ quý · 2 khạp' : 'Khạp'}</small><Cards cards={group} />
+          </div>)}
+          {!!seat.hand.length && <div className="compare-line"><small>Bài còn lại</small><Cards cards={seat.hand.filter(isCard)} /></div>}
+        </>}
         <small className="score-detail">{scoreDetail(game, row)}</small>
       </section>;
     })}

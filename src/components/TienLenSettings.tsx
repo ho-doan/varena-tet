@@ -6,9 +6,9 @@ const options = [
   ['threeSpades', 'Tới 3 bích', 'Được giữ 3♠ khi mở ván. Về nhất bằng 3♠ lẻ ăn thêm 1 cược mỗi người.'],
   ['forbidLastPig', 'Cấm về heo', 'Phải đánh hết heo trước khi đánh lá hoặc bộ cuối.'],
   ['doublePigChop', 'Chặt đôi heo chồng', 'Đôi heo lớn đè đôi heo nhỏ ăn 2 cược như tứ quý.'],
-  ['countKhap', 'Tính khạp', 'Sám tính 1, tứ quý tính 2. Người nhiều nhất ăn chênh lệch từng nhà, 1 cược mỗi khạp.'],
-  ['declarePigs', 'Thúi heo (tự khai)', 'Khai heo còn trên tay và trả tiền cho người nhất.'],
-  ['catchPigs', 'Bắt thúi heo', 'Người chơi bắt trước bot, mỗi lượt 15 giây. Bắt sai đền 1 cược.'],
+  ['countKhap', 'Tính khạp', 'Sám tính 1, tứ quý tính 2. Nhiều nhất ăn chênh lệch. Bằng số khạp thì khạp lớn nhất ăn 1 cược.'],
+  ['declarePigs', 'Thúi heo (tự khai)', 'Lật bài và trả tiền heo cho người áp chót. Nếu ván dừng khi có người về nhất, người nhất nhận tiền.'],
+  ['catchPigs', 'Bắt thúi heo', 'Áp chót bắt người bét trong 5 giây. Nếu dừng ở hạng nhất thì người nhất bắt. Đoán đủ số theo màu hoặc chất thì ăn, sai đền giá heo đã đoán.'],
 ] as const;
 
 interface Props {

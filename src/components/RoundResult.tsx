@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { khapUnits } from '../game/engines/tienlenRules';
 import { GAME_META } from '../game/engines/meta';
 import { BINH_ROWS } from '../game/engines/binh';
 import { formatScore, getAvatarUrl } from '../game/components/utils';
@@ -80,10 +81,17 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
   // Never turn a folded Poker hand face up, even for local games where all cards exist in memory.
   let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
     : onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
-  if (!cards.length && seat.seat === game.lastPlayerIndex && game.lastCombo) cards = game.lastCombo.cards;
+  if (seat.finishCards) cards = seat.finishCards;
+  else if (!cards.length && seat.seat === game.lastPlayerIndex && game.lastCombo) cards = game.lastCombo.cards;
+  const khap = seat.khap ?? [];
   const avatar = <img src={getAvatarUrl(seat, seat.seat)} data-chat-avatar={seat.id} alt=""
     className="block size-[min(22cqi,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
-  const label = game.gameId === 'tienlen' && row.handLabel.includes(' · Hạng ') ? 'Hạng ' + row.rank : row.handLabel;
+  let label = row.handLabel;
+  if (game.gameId === 'tienlen') {
+    const basic = label.includes(' · Hạng ') ? 'Hạng ' + row.rank : label.replace(/ · \d+ khạp/, '');
+    label = seat.declaredPigs ? 'Tự khai heo' : seat.pigCall || basic;
+    if (khap.length) label += ' · ' + khapUnits(khap) + ' khạp';
+  }
   const [hand, bestFive] = game.gameId === 'poker' ? label.split(' · ') : [label];
   return <div className={`absolute z-10 flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center [container-type:size] ${size}`}
     data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
@@ -103,9 +111,16 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
         {formatScore(row.delta)}
       </strong>
     </div>
+    {!!khap.length && <div className="flex min-h-0 w-full max-h-32 flex-1 flex-col gap-1 landscape:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 gap-1" aria-label="Khạp lúc chia">
+        {khap.map(group => <div key={group[0].r} data-khap={group[0].r} className="min-w-0 flex-1"><Cards cards={group} /></div>)}
+      </div>
+      {(seat.declaredPigs || seat.pigCall) && <div aria-label="Bài còn lại" className="min-h-0 min-w-0 flex-1"><Cards cards={cards} /></div>}
+    </div>}
     {game.gameId === 'binh'
       ? <div className="min-h-0 w-full flex-1 [container-type:size]"><BinhCards cards={cards} /></div>
-      : !!cards.length && <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
+      : !!cards.length && !khap.length &&
+        <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
   </div>;
 }
 
@@ -142,16 +157,63 @@ function animatePayout(board: HTMLElement) {
   return () => animations.forEach(animation => animation.cancel());
 }
 
+function FishReveal({ game, close }: { game: TableState; close(): void }) {
+  const marker = game.fishCard!;
+  const rows = game.players.map(seat => ({
+    seat, fish: seat.hand.filter(isCard).filter(card => card.r === marker.r),
+  }));
+  const most = Math.max(...rows.map(row => row.fish.length));
+  return <button type="button" id="fish-reveal" onClick={close}
+    className="absolute inset-[4%] z-10 flex flex-col items-center justify-center gap-2 border-0 bg-transparent text-amber-100">
+    <div className="flex h-[30%] w-full items-center justify-center gap-3">
+      <div className="h-full w-20"><Cards cards={[marker]} /></div>
+      <div className="grid gap-1 text-left">
+        <strong className="text-lg">Cá {formatCardText(marker)}</strong>
+        <span>{most < 2 ? 'Không ai giữ đủ 2 cá' : rows.every(row => row.fish.length === most)
+          ? 'Hòa cá · Không chuyển điểm' : `${most} cá · ${most - 1} cược mỗi nhà thua`}</span>
+      </div>
+    </div>
+    <div className="grid min-h-0 w-full max-w-3xl flex-1 auto-cols-fr grid-flow-col gap-2 portrait:grid-flow-row portrait:grid-cols-2 portrait:auto-rows-fr">
+      {rows.map(({ seat, fish }) => <div key={seat.id} data-fish-seat={seat.id}
+        className={`flex min-h-0 min-w-0 flex-col items-center justify-center rounded-xl border p-2 ${most >= 2 && fish.length === most ? 'border-amber-300 bg-amber-400/15' : 'border-white/20 bg-black/20'}`}>
+        <strong className="max-w-full truncate">{seat.name} · {fish.length} cá</strong>
+        {!!fish.length && <div className="mt-1 min-h-0 w-full max-h-28 flex-1"><Cards cards={fish} /></div>}
+      </div>)}
+    </div>
+    <small>Chạm để xem kết quả</small>
+  </button>;
+}
+
 export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true }: {
   game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean;
 }) {
   const { reduced } = useMotion();
   const board = useRef<HTMLDivElement>(null);
   const awards = roundAwards(game);
+  const fish = game.gameId === 'phom' && game.fishCard;
+  const [preview, setPreview] = useState(() => animate && (!!fish || (game.gameId === 'tienlen' && !!game.lastCombo &&
+    !game.players.some(p => p.declaredPigs || p.pigCall) && !game.pigTargets?.length)));
+  const duration = fish ? 2800 : 1800;
+  useLayoutEffect(() => {
+    if (!preview) return;
+    if (details) { setPreview(false); return; }
+    const timer = window.setTimeout(() => setPreview(false), duration);
+    return () => window.clearTimeout(timer);
+  }, [preview, details, duration]);
   useLayoutEffect(() => {
     if (!reduced && animate && board.current) return animatePayout(board.current);
-  }, [reduced, animate]);
-  const middle = game.board;
+  }, [reduced, animate, preview]);
+  if (preview && fish) return <FishReveal game={game} close={() => setPreview(false)} />;
+  if (preview && game.lastCombo && game.lastPlayerIndex != null) {
+    const finisher = game.players[game.lastPlayerIndex];
+    return <button type="button" id="finish-play" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 border-0 bg-transparent text-amber-100"
+      onClick={() => setPreview(false)}>
+      <strong className="text-lg">{finisher.name} · {finisher.finishedRank === 1 ? 'Về nhất' : 'Về hạng ' + finisher.finishedRank}</strong>
+      <span className="block h-[42%] w-[86%]"><Cards cards={game.lastCombo.cards} /></span>
+      <strong>{game.lastCombo.label}</strong><small>Chạm để xem kết quả</small>
+    </button>;
+  }
+  const middle = fish ? [fish] : game.board;
   const lastLead = game.cateTricks?.[5]?.[0];
   // With three or six seats the diagonal neighbours extend farther into the board.
   const boardWidth = [3, 6].includes(game.players.length) ? 'w-[30%]' : 'w-[38%]';

@@ -38,7 +38,7 @@ export function getCateResultCards(seat: Seat, tricks: CatePlay[][]): TableCard[
 export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {
   const hand = op.hand || [];
   if (gs.gameId === 'poker' && !showPokerHand(gs, op)) return hand.map(() => ({ hidden: true }));
-  if (showAll) return hand.map((c) => (!isCard(c) ? { hidden: true } : c));
+  if (showAll || op.declaredPigs) return hand.map((c) => (!isCard(c) ? { hidden: true } : c));
   if (gs.gameId === 'to') {
     // Xì Tố: card 0 is always secret hole card; cards 1+ are face-up
     return hand.map((c, i) => (i === 0 || !isCard(c) ? { hidden: true } : c));

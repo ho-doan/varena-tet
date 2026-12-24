@@ -170,7 +170,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       <span className="hud-title">{meta.name}</span>
       {live && <span className="hud-meta">{r.code} · {formatChips(r.betAmount)} lộc</span>}
     </div>
-    {live?.turnEndsAt && <TurnClock gameId={live.gameId} fourPairsWindow={live.fourPairsWindow} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
+    {live?.turnEndsAt && <TurnClock gameId={live.gameId} phase={live.phase} fourPairsWindow={live.fourPairsWindow} deadline={live.turnEndsAt - realtime.clockOffset} mine={false} />}
     <div className="hud-right">
       {game?.phase === 'gameover' && <button className="icon-btn waiting-results" type="button"
         aria-label="Kết quả" title="Kết quả" aria-pressed={reviewingHand && details} onClick={() => {
@@ -261,8 +261,8 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
         </details>}
         {r.gameId === 'sam' && <SamSettings enabled={r.samInstantWin}
           onChange={canManage ? value => realtime.setSamInstantWin(value) : undefined} />}
-        {(r.gameId === 'phom' || r.gameId === 'tala') && <PhomSettings fish={r.phomFish} progressive={r.phomProgressive}
-          onFish={canManage ? value => realtime.setPhomFish(value) : undefined}
+        {(r.gameId === 'phom' || r.gameId === 'tala') && <PhomSettings fish={r.gameId === 'phom' ? r.phomFish : undefined} progressive={r.phomProgressive}
+          onFish={canManage && r.gameId === 'phom' ? value => realtime.setPhomFish(value) : undefined}
           onProgressive={canManage ? value => realtime.setPhomProgressive(value) : undefined} />}
         <button type="button" className="btn-gold btn-sm" onClick={() => setSettingsOpen(false)}>Xong</button>
       </div>

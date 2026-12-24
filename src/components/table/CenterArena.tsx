@@ -43,9 +43,18 @@ function CenterStage({ game, viewer, dispatch }: Props) {
   if (game.gameId === 'tienlen' || game.gameId === 'sam') {
     if (game.phase === 'catching' || game.phase === 'declaring') {
       const mine = game.currentTurn === viewer?.seat;
-      return <div className="grid justify-items-center gap-1 text-center" role="status">
-        <strong className="text-(--brass-bright)">{mine ? (game.phase === 'declaring' ? 'Khai thúi heo' : 'Bắt thúi heo') : game.log}</strong>
-        {mine && game.phase === 'catching' && <small>Bắt sai đền {formatChips(game.betAmount)} lộc</small>}
+      const [targetId, another] = game.pigTargets ?? [];
+      const target = !another && game.players.find(p => p.id === targetId);
+      return <div className="grid w-full justify-items-center gap-1 text-center" role="status">
+        {game.lastCombo && <div className="trick-stack @container grid w-full justify-items-center [--trick-size:clamp(28px,8dvh,64px)]!">
+          <PlayedCards cards={game.lastCombo.cards} />
+        </div>}
+        <strong className="text-(--brass-bright)">{mine ? (game.phase === 'declaring' ? 'Tự khai heo' :
+          target ? `Bắt heo · ${target.name} úp ${target.hand.length} lá` : 'Bắt heo') : game.log}</strong>
+        {mine && game.phase === 'catching' && <small className="landscape:max-lg:sr-only">
+          {game.tienLenRules?.pigScoring === 'suit' ? 'Chọn chất' : 'Chạm màu để chọn số heo'} · Sai đền theo giá đã chọn
+        </small>}
+        {game.lastCombo && game.lastPlayerIndex != null && <small className="landscape:max-lg:sr-only">{game.players[game.lastPlayerIndex].name} về bằng {game.lastCombo.label}</small>}
       </div>;
     }
     if (!game.lastCombo) return null;

@@ -18,6 +18,7 @@ interface FaceProps extends CardProps {
   badge?: string;
   extraClass?: string;
   binhIndex?: number;
+  meldGroup?: number;
   compact?: boolean;
 }
 
@@ -31,7 +32,7 @@ function style(delay?: number, zIndex?: number, tilt?: number): CSSProperties {
 }
 
 export function CardFace({
-  card, size = 'md', selected, onClick, id, disabled, delay, zIndex, tilt, badge, extraClass, binhIndex, compact,
+  card, size = 'md', selected, onClick, id, disabled, delay, zIndex, tilt, badge, extraClass, binhIndex, compact, meldGroup,
 }: FaceProps) {
   const Tag = onClick ? 'button' : 'div';
   const className = [
@@ -40,7 +41,8 @@ export function CardFace({
   ].filter(Boolean).join(' ');
   return (
     <Tag type={onClick ? 'button' : undefined} className={className} style={style(delay, zIndex, tilt)}
-      id={id} data-card-id={card.id} data-binh-idx={binhIndex} aria-label={`${RANK_LABEL[card.r]} ${SUIT_NAME[card.s]}`}
+      id={id} data-card-id={card.id} data-binh-idx={binhIndex} data-meld={meldGroup}
+      aria-label={`${RANK_LABEL[card.r]} ${SUIT_NAME[card.s]}${meldGroup ? ', phỏm ' + meldGroup : ''}`}
       aria-pressed={onClick ? !!selected : undefined} disabled={disabled} onClick={onClick}>
       <span className="card-inner"><FaceArt card={card} badge={badge} compact={compact} /></span>
     </Tag>

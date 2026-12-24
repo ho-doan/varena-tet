@@ -844,6 +844,18 @@ html:has(.table-shell[data-table-phase='playing']) {
   box-shadow: 0 0 0 1.5px #34d399, 0 4px 10px rgba(0, 0, 0, 0.4);
 }
 
+.player-hand [data-meld="1"] { --meld: #4ee3ac; }
+.player-hand [data-meld="2"] { --meld: #78c5ff; }
+.player-hand [data-meld="3"] { --meld: #efa6ff; }
+.player-hand [data-meld] .card-inner {
+  background: linear-gradient(90deg, var(--meld) 3px, transparent 3px),
+    linear-gradient(0deg, var(--meld) 5%, transparent 5%),
+    color-mix(in srgb, var(--meld) 24%, var(--card-ivory));
+}
+.player-hand [data-meld]:not(.is-selected, .is-eaten-card) .card-inner {
+  box-shadow: 0 0 0 1px var(--meld), 0 0 10px color-mix(in srgb, var(--meld) 55%, transparent);
+}
+
 .card.is-eatable-pulse .card-inner {
   animation: eatablePulse 1.15s ease-in-out infinite;
 }
@@ -1746,6 +1758,12 @@ html:has(.table-shell[data-table-phase='playing']) {
   transform: rotate(var(--tilt, 0deg)) translateY(-14px) scale(0.985);
 }
 
+/* Overlapping cards expose the previous face below a lifted card. Only the
+   visible face should take taps there, including during the lift animation. */
+.player-hand .card.is-interactive { touch-action: manipulation; }
+.player-hand .card.is-selected { pointer-events: none; }
+.player-hand .card.is-selected .card-inner { pointer-events: auto; }
+
 .card.is-dimmed .card-inner {
   filter: brightness(0.84) saturate(0.7);
 }
@@ -2093,7 +2111,7 @@ html:has(.table-shell[data-table-phase='playing']) {
 
 /* Center the index on the exposed strip of each overlapping card. */
 @media (max-width: 680px), (orientation: landscape) and (max-height: 660px) {
-  .felt-table:is([data-game-id='tienlen'], [data-game-id='sam']) .player-hand {
+  .felt-table:is([data-game-id='tienlen'], [data-game-id='sam'], [data-game-id='phom'], [data-game-id='tala']) .player-hand {
     & .card-inner > :not(.card-corner-tl) { display: none; }
     & .card-corner-tl {
       inset: 0 auto 0 0;
@@ -2101,6 +2119,13 @@ html:has(.table-shell[data-table-phase='playing']) {
       justify-content: center;
     }
     & .card:last-child .card-corner-tl { width: 100%; }
+    & .is-eaten-card .card-inner::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5px;
+      background: #facc15;
+    }
     & .card-rank { font-size: min(25px, calc(.76 * var(--step)), calc(.5 * var(--face))); }
     & .card-suit { font: bold min(30px, calc(.95 * var(--step)), calc(.6 * var(--face)))/1 Georgia, serif; }
   }

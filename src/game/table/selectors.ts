@@ -1,6 +1,6 @@
 import { sortCardsBySuit, sortCardsTienLen } from '../cards.ts';
 import type { Seat, TableState, Viewer } from '../gameTypes.ts';
-import { activeEaten } from '../engines/phom.ts';
+import { activeEaten, findBestPhomPartition } from '../engines/phom.ts';
 import { bestHoldem, pokerOptions } from '../engines/poker.ts';
 import {
   canEatForPhom,
@@ -65,11 +65,17 @@ export function selectXiDachActions(viewer: Viewer, isMyTurn: boolean) {
   return { ev, minStand, canStand, canHit };
 }
 
-export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, sortBySuit: boolean) {
+export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, grouped: boolean) {
   const myHand = viewer.hand;
   let displayHand = myHand;
+  const meldGroups = new Map<string, number>();
+  if (gs.gameId === 'phom' || gs.gameId === 'tala') {
+    const { melds, deadwoodCards } = findBestPhomPartition(myHand, activeEaten(viewer));
+    melds.forEach((meld, index) => meld.forEach(card => meldGroups.set(card.id, index + 1)));
+    if (grouped) displayHand = [...melds.flat(), ...sortCardsBySuit(deadwoodCards)];
+  }
   if (gs.gameId === 'tienlen' || gs.gameId === 'sam') {
-    displayHand = sortBySuit ? sortCardsBySuit(myHand) : sortCardsTienLen(myHand);
+    displayHand = grouped ? sortCardsBySuit(myHand) : sortCardsTienLen(myHand);
   }
 
   let handSummary = '';
@@ -89,5 +95,5 @@ export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, so
   } else if (gs.gameId === 'cate') {
     handSummary = viewer.statusText || '0 tùng';
   }
-  return { displayHand, handSummary };
+  return { displayHand, handSummary, meldGroups };
 }

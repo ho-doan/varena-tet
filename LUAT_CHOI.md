@@ -1,6 +1,6 @@
 # Luật chơi và các điểm cần rà soát của 11 trò bài
 
-Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê, Sâm Lốc và Poker mô tả các luật đã triển khai trong bản làm việc hiện tại. Năm trò còn lại được đối chiếu theo mã tại `577fbb8`. Các ô chưa đánh dấu là những điểm còn cần chốt.
+Xem [đối chiếu luật 11 trò](RA_SOAT_LUAT_CHOI.md) để tra nguồn, các lỗi đã sửa và những khác biệt giữa các phiên bản. Các ô chưa đánh dấu là những điểm còn cần chốt.
 
 **Quy ước** · B là mức cược của bàn, mặc định 100 chip. N là số người trong ván. Các khoản thắng, thua ghi theo **lãi/lỗ ròng**, trừ khi nói rõ là tổng quỹ cược (pot). Ghế đầu là phần tử đầu tiên trong danh sách người chơi.
 
@@ -22,9 +22,9 @@ Các mục Tiến Lên, Phỏm, Tá Lả, Cát Tê, Sâm Lốc và Poker mô t�
 
 | Mức | Việc cần làm | Căn cứ |
 |---|---|---|
-| 1 · Lỗi đã tái hiện | Xử lý pot phụ không còn người đủ điều kiện nhận | [Ván Xì Tố 800 chip](#pot-trong) chỉ phân phối 600 chip |
-| 2 · Hướng dẫn | Sửa mô tả Ảnh trong Liêng và cách chia pot | [Mục Luật](src/game/components/constants.ts) chưa thể hiện đầy đủ các trường hợp này |
-| 2 · Kết quả | Hiển thị riêng tiền thu từng pot | Nhật ký Liêng và Xì Tố ghi người có bài mạnh nhất thắng cả pot |
+| 1 · Đã sửa | Xử lý pot phụ khi chỉ còn một người tranh | [Ván Xì Tố 800 chip](#pot-trong) phân phối đủ 800 chip |
+| 2 · Đã sửa | Mô tả Ảnh trong Liêng và cách chia pot | [Mục Luật](src/game/components/constants.ts) đã bổ sung ví dụ và cách xét pot phụ |
+| 2 · Kết quả | Hiển thị riêng tiền thu từng pot | Xem từng pot và người nhận trong Chi tiết |
 
 ## Quy tắc chung
 
@@ -50,6 +50,8 @@ Từ Sảnh Xuân, chạm sơ đồ bàn hoặc tên người đang ở bàn đ�
 ### Đồng hồ và chọn trước
 
 Mậu Binh có **45 giây** để xếp bài. Các trò khác có **15 giây** mỗi lượt. Thao tác liên tiếp trong cùng lượt không đặt lại đồng hồ. Chơi hai người cùng máy vẫn tính giờ khi đang che bài. Khi chơi online, hết giờ hoặc mất kết nối sẽ hiện **AFK**. Kết nối lại, gửi tin nhắn, chọn ghế, xác nhận sẵn sàng, chọn trước hoặc đi bài hợp lệ sẽ hiện **Online**.
+
+Riêng Tiến Lên, mỗi lượt tự khai hoặc bắt heo có **5 giây**. Hết giờ ở các lượt tùy chọn này sẽ tự bỏ qua và không đánh dấu AFK.
 
 Tiến Lên, Sâm Lốc và Cát Tê cho chọn bài trước khi tới lượt. Người khác không thấy lựa chọn này. Có thể đổi hoặc **Hủy chọn** khi đang chờ. Đến lượt, game tự đánh nếu còn hợp lệ. Nếu không, lựa chọn bị xóa và người chơi có đủ 15 giây để đi bài. Phỏm và Tá Lả không cho chọn trước.
 
@@ -110,9 +112,9 @@ Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn r�
 | Tới 3 bích | Tắt | Được giữ 3♠ khi mở ván. Chỉ người **về nhất bằng lá 3♠ đánh lẻ** được thêm 1B từ mỗi đối thủ. Đôi hay bộ chứa 3♠ không được thưởng. |
 | Chặt đôi heo chồng | Tắt | Đôi heo lớn đè đôi heo nhỏ được 2B cố định như tứ quý. |
 | Cấm về heo | Tắt | Phải đánh heo trước bộ cuối. Ví dụ còn đôi 9 và một heo thì không được đánh hết đôi 9 để lại heo. Luật áp dụng cả khi chọn trước, gợi ý, bot chơi hoặc hết giờ. |
-| Tính khạp | Tắt | So số khạp ngay khi chia, tính riêng với thứ hạng. |
-| Thúi heo (tự khai) | Tắt | Người còn heo tự khai và trả tiền cho người về nhất. |
-| Bắt thúi heo | Tắt | Khi còn đối thủ chưa khai và đủ điều kiện, mỗi người có 15 giây để bắt hoặc bỏ qua. Người thật được ưu tiên trước bot, trong từng nhóm theo thứ tự về. Hết giờ tự bỏ qua. Bắt đúng thu tiền heo, bắt sai đền người bị bắt 1B. |
+| Tính khạp | Tắt | Đếm lúc chia, so số khạp rồi so khạp lớn nhất. Lật từng bộ theo ghế khi kết thúc. |
+| Thúi heo (tự khai) | Tắt | Lật toàn bộ bài còn lại và trả tiền heo cho người có quyền bắt. |
+| Bắt thúi heo | Tắt | Người về áp chót có 5 giây đoán heo của người bét. Bắt đúng thu giá heo đã đoán, sai đền đúng giá đó. |
 | Giá heo thúi | Theo màu | Theo màu thì đen 1B, đỏ 2B. Theo chất thì 2♠ 1B, 2♣ 2B, 2♦ 3B, 2♥ 4B. Cộng theo từng lá. |
 
 ### Cóng và đền
@@ -135,7 +137,7 @@ Xét ngay khi người thứ nhất đánh hết bài. Ai còn nguyên 13 lá l�
 
 **Tới trắng** được xét lúc chia nếu đã bật. Các bộ đủ điều kiện gồm tứ quý 2, sảnh rồng đủ 13 hạng, ít nhất 5 đôi thông không có 2 hoặc ít nhất 6 đôi (tứ quý tính 2 đôi). Nếu nhiều người đạt, xét từ người mở ván rồi theo chiều kim đồng hồ. Mỗi đối thủ trả 4B, không xét cóng hay thúi. Vẫn tính khạp nếu bật.
 
-**Khạp** đếm trên 13 lá ban đầu. Ba lá cùng hạng tính 1 khạp, tứ quý tính 2. Ví dụ ba lá 3 và tứ quý 7 là 3 khạp. Chỉ người có nhiều khạp nhất thu tiền, mỗi nhà trả riêng theo chênh lệch. Nếu đồng dẫn đầu, các nhà dẫn đầu chia đều khoản chênh lệch, chip dư chia theo thứ tự ghế.
+**Khạp** đếm trên 13 lá ban đầu. Ba lá cùng hạng tính 1 khạp, tứ quý tính 2. Ví dụ ba lá 3 và tứ quý 7 là 3 khạp. Người có nhiều khạp nhất thu chênh lệch của từng nhà. Nếu đồng dẫn đầu, so khạp lớn nhất của từng người theo thứ tự Tiến Lên (2 cao nhất). Mỗi người thua khi so khạp lớn nhất trả 1B. Ví dụ 777 trả KKK 1B khi mỗi người có một khạp. Khi kết thúc, bàn lật cả những khạp đã đánh ra.
 
 | Người | Số khạp | Thanh toán riêng tiền khạp, B = 100 |
 |---|---:|---|
@@ -144,7 +146,11 @@ Xét ngay khi người thứ nhất đánh hết bài. Ai còn nguyên 13 lá l�
 | C | 1 | Trả A 200 |
 | D | 0 | Trả A 300 |
 
-**Thúi heo** được giải quyết trước khi công khai bài. Tắt cả hai tùy chọn thì game tự tính tiền heo cho người nhất. Nếu bật tự khai, từng người còn bài có thể khai toàn bộ heo hoặc bỏ qua. Nếu bật bắt, mỗi người đủ điều kiện có một lượt bắt một đối thủ chưa khai hoặc bỏ qua. Mỗi nhà chỉ bị kiểm tra một lần. Heo không khai và không bị bắt không bị phạt trong chế độ thủ công.
+**Thúi heo** được giải quyết trước khi công khai bài. Tắt cả hai tùy chọn thì game tự tính tiền heo cho người nhất. Nhà cóng được miễn.
+
+1. Khi bật tự khai, từng người còn bài có thể **Lật bài khai heo**. Bàn theo hạng trả tiền tất cả heo cho người áp chót trong số những người không bị cóng. Bàn nhất ăn tất và tính lá dừng ở hạng nhất nên trả cho người nhất. Người đã khai không bị bắt.
+2. Khi bật bắt, người bét giữ bài úp. Người về áp chót (hạng 3 ở bàn 4 người đủ hạng) được bắt một lần. Nếu ván dừng ngay khi có người nhất, người nhất chọn một nhà chưa khai. Bỏ qua hoặc hết 5 giây thì ván kết thúc.
+3. Chạm màu để chọn số lượng hoặc chọn từng chất rồi nhấn **Bắt heo**. Có đủ tất cả heo đã đoán thì ăn đúng giá đã chọn, thiếu bất kỳ con nào thì đền toàn bộ giá đã đoán. Ví dụ theo màu, đoán 1 heo đỏ khi người bét còn 2 heo đỏ thì ăn 2B. Đoán 2 heo đỏ thì ăn 4B nếu đúng, đền 4B nếu chỉ có 1. Heo chưa khai và không bị bắt không bị phạt.
 
 **Thúi hàng** trả cho người nhất. Mỗi tứ quý khác 2 trả 2B. Chỉ tính chuỗi đôi thông dài nhất, 3 đôi trả 1B, từ 4 đôi trả 3B.
 
@@ -153,11 +159,14 @@ Xét ngay khi người thứ nhất đánh hết bài. Ai còn nguyên 13 lá l�
 <a id="phom"></a>
 ## 2. Phỏm
 
+Trong Phỏm và Tá Lả, mỗi bộ hợp lệ được tô cùng màu trên tay. **Xếp bài** gom các bộ rồi xếp rác theo chất. **Xếp theo số** trả về thứ tự ban đầu. Bàn chọn các bộ không trùng lá, giữ các lá đã ăn trong phỏm và ưu tiên ít điểm rác nhất. Có thể xếp khi đang đợi lượt.
+
 - Ghế đầu nhận 10 lá và đánh trước. Các ghế khác nhận 9 lá. Những lượt sau bốc một lá từ nọc hoặc ăn lá vừa đánh, sau đó bỏ một lá.
 - Phỏm gồm 3–4 lá cùng hạng hoặc từ 3 lá đồng chất liên tiếp. A được đứng thấp hoặc cao. A–2–3 và Q–K–A hợp lệ, K–A–2 không hợp lệ.
 - Chỉ được ăn nếu ghép thành phỏm. Mọi lá đã ăn phải cùng được bảo vệ bằng các phỏm không dùng trùng lá. Không được đánh lại lá đã ăn hoặc làm mất khả năng ghép đó.
 - Mặc định mỗi lần ăn, người đánh trả ngay 1B. Ăn lá thứ ba thì **ù đền ngay**, kể cả khi còn rác. Người đánh lá thứ ba trả thêm 3B × (N − 1) cho người ù. Các khoản ăn trước đó vẫn giữ. Ví dụ bàn 4 người, người bị ăn cả 3 lần mất tổng cộng 3B + 9B = 12B.
-- Sau khi đánh, nếu bài còn lại không có rác thì **ù thường**. Mỗi đối thủ trả 3B. Nếu chưa ù, ván kết thúc khi mỗi người đã đánh 4 lần hoặc hết nọc. Lá bị ăn vẫn tính vào số lần đã đánh.
+- Sau khi đánh, nếu bài còn lại không có rác thì **ù thường**. Mỗi đối thủ trả 3B. Nếu chưa ù, ván kết thúc khi mọi người đã hạ hoặc hết nọc.
+- Trong 3 vòng đầu, khi một lá bị ăn, xét từ người ăn theo chiều đánh. Ghế đầu tiên dư lá chuyển lá rác gần nhất để bù. Nếu không có ai dư, chỗ đó còn trống. Khi đã có 3 lá rác trên bàn, người chơi đánh cây thứ 4 và công khai các phỏm. Phỏm không tái lượt khi bị ăn chốt. Rác còn trên tay vẫn úp cho tới lúc so điểm.
 - Game tự chọn cách hạ ít điểm rác nhất và giữ đủ các lá đã ăn. Nếu cùng điểm thì chọn cách có nhiều phỏm hơn. A tính 1, J/Q/K tính 11/12/13, các lá khác theo số. Người móm xếp sau người có phỏm, sau đó xét điểm rác tăng dần rồi thứ tự ghế.
 
 | Người | Nhất | Nhì | Ba | Tư |
@@ -192,7 +201,7 @@ Mặc định tắt. Bật **Tính cá** tại bàn chơi với bot hoặc trong
 
 **Chỉ khi đánh cá và bị ăn**, người đánh trả cho người ăn đúng **3 × B**. Mức này thay cho tiền ăn của lá đó, kể cả khi bật **Ăn tăng dần**. Nếu người sau bốc nọc, hai bên không mất hay nhận tiền ăn. Bot thường giữ cá, nhưng có thể đánh bớt để giảm điểm rác cao, chẳng hạn khi cầm hai K rác là cá.
 
-Khi tính thưởng cá **lúc kết thúc ván**, đếm cả cá trong phỏm và cá rác. Lá đã ăn còn trên tay tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
+Trước kết quả, bàn lật lá cá mẫu và các lá cá của từng người trong 2,8 giây. Có thể chạm để xem kết quả ngay. Đếm cả cá trong phỏm đã hạ và cá rác. Lá đã ăn tính một lần. Lá đã đánh ra không tính. Tiền cá cộng riêng với điểm rác, tiền ăn, ù và ù đền, không đổi thứ hạng Phỏm.
 
 Người giữ nhiều cá nhất phải có ít nhất 2 cá mới được nhận. Mỗi người còn lại trả **(số cá của người thắng − 1) × B** cho từng người đồng thắng. Người đồng thắng không trả cho nhau.
 
@@ -215,7 +224,7 @@ Nếu chỉ có hai người và cả hai cùng giữ 2 cá thì không chuyển
 <a id="tala"></a>
 ## 3. Tá Lả
 
-Tá Lả dùng cách chia, ghép phỏm, tính điểm và hai tùy chọn của [Phỏm](#phom). Chọn **Tá Lả** trong **Cài đặt bàn** để chơi có tái lượt và gửi bài.
+Tá Lả dùng cách chia, ghép phỏm, tính điểm và tùy chọn **Ăn tăng dần** của [Phỏm](#phom). Tá Lả không chơi cá. Chọn **Tá Lả** trong **Cài đặt bàn** để chơi có tái lượt và gửi bài.
 
 ### Ăn chốt và tái lượt
 
@@ -229,7 +238,6 @@ Ví dụ theo thứ tự A → B → C → D, B ăn chốt của A. Nếu C và 
 
 - Chỉ phỏm đã hạ mới công khai. Chọn **Gửi** để thêm một lá rác vào phỏm người khác sao cho bộ mới vẫn hợp lệ. Có thể gửi liên tiếp, hoặc chọn **Xong** để giữ rác còn lại. Nếu không có lá gửi được, lượt tự kết thúc.
 - Ví dụ A đã hạ 4♥–5♥–6♥, B có thể gửi 7♥ rồi gửi tiếp 8♥. Hai lá này không còn tính điểm rác của B. Gửi hết bài rác thì ù.
-- Khi bật **Tính cá**, lá đã gửi tính cho người có phỏm nhận lá đó lúc kết thúc ván. Mỗi lá chỉ tính một lần.
 
 ## Cách so bài dùng chung cho Mậu Binh và Xì Tố
 
@@ -290,7 +298,7 @@ Mức thưởng thay cho 1 chi thường và chỉ tính cho bên thắng chi đ
 - Tố thêm tính trên mức cao nhất hiện tại. Giao diện cho tăng theo bước B, tối đa 8B khi đủ chip. Mã xử lý lấy mức tăng ít nhất B, chỉ thu tối đa phần chip còn lại. Nếu theo không đủ, người chơi góp hết và chuyển sang tất tay.
 - Bất cứ lần tăng nào làm mức cược vượt mức cũ, kể cả tất tay tăng ít hơn B, đều cho những người chưa bỏ và chưa tất tay hành động lại. Vòng kết thúc khi họ đều đã hành động và theo đủ. Nếu chỉ còn một người chưa bỏ thì kết thúc ván.
 - Khi chia tiền, tách pot theo từng mốc đóng góp. Mỗi phần chỉ dành cho người chưa bỏ và đã góp tới mốc đó. Nếu nhiều người đồng hạng, chia đều phần nguyên và giao số dư cho ghế thắng đầu tiên. Lãi/lỗ bằng tiền nhận trừ tổng đã góp.
-- Ví dụ A góp 100, B và C mỗi người góp 300. A có bài mạnh nhất, B mạnh hơn C. A lấy pot chính 300, B lấy pot phụ 400. Lãi/lỗ lần lượt là **+200, +100, −300**. Nhật ký hiện có thể ghi A thắng toàn bộ 700.
+- Ví dụ A góp 100, B và C mỗi người góp 300. A có bài mạnh nhất, B mạnh hơn C. A lấy pot chính 300, B lấy pot phụ 400. Lãi/lỗ lần lượt là **+200, +100, −300**.
 
 Đối chiếu [cách chia pot](src/game/engines/shared.ts), [giới hạn thanh tố](src/game/table/selectors.ts) và [nút thao tác](src/components/table/ActionBar.tsx).
 
@@ -312,7 +320,7 @@ Mỗi người nhận 3 lá. Ghế đầu mở một vòng tố duy nhất, có 
 
 - [ ] Có luân phiên người mở, giới hạn số lần tố lại hoặc cho phép tất tay tăng nhỏ mở lại quyền tố?
 - [ ] Giao diện và mã xử lý có cùng áp dụng trần 8B và bước B không? Hiện mã xử lý không bắt buộc trần và bước như thanh kéo.
-- [ ] Sửa mô tả Ảnh và “ăn trọn pot” để phản ánh thứ tự xét bộ và trường hợp tất tay.
+- [x] Mô tả Ảnh và thứ tự xét bộ, giải thích pot phụ khi tất tay.
 
 <a id="cao"></a>
 ## 6. Bài Cào (Cào Rùa)
@@ -336,7 +344,7 @@ Mỗi người nhận 3 lá. Ghế đầu mở một vòng tố duy nhất, có 
 - Khi ngửa bài, dùng bảng so 5 lá ở trên. Nếu bằng cả loại và các hạng phụ, so lá có hạng cao nhất rồi chất ♠ < ♣ < ♦ < ♥. Với sảnh A–2–3–4–5, đỉnh sảnh là 5 nhưng lá được lấy để so chất là A.
 
 <a id="pot-trong"></a>
-### Lỗi đã tái hiện khi không còn người tranh pot phụ
+### Pot phụ khi chỉ còn một người tranh
 
 Chạy trực tiếp `applyAction` trên ván ba người với B = 100, đặt A mở vòng đầu. A có 200 chip, B và C mỗi người có 2.000.
 
@@ -351,7 +359,7 @@ Chạy trực tiếp `applyAction` trên ván ba người với B = 100, đặt 
 
 **Cần chốt** · [Mã Xì Tố](src/game/engines/to.ts) và [chia pot](src/game/engines/shared.ts)
 
-- [ ] Chặn người cuối cùng còn quyền tranh pot phụ úp bỏ khi không cần theo thêm, hoặc quy định cách hoàn phần dư. Thêm kiểm thử buộc tổng lãi/lỗ bằng 0 cho tình huống trên.
+- [x] Khi chỉ còn một người chưa tất tay và đã theo đủ, tự chia hết bài rồi so. Ở bước 4, ngay khi B hoặc C bỏ, người kia nhận pot phụ 200 chip và tranh pot chính 600 chip với A. [Kiểm thử](tests/regressions.test.ts) kiểm tra tổng lãi/lỗ bằng 0.
 - [ ] Hai bộ bằng nhau nên chia pot hay so chất? Nếu so chất sảnh A–2–3–4–5, dùng lá 5 hay A?
 - [ ] Có cần biến thể dùng bộ bài rút gọn? Nếu có, cần chốt hạng thấp nhất và thứ tự thùng so với cù lũ.
 
@@ -465,7 +473,7 @@ Ví dụ cược 100 chip, A đánh 4 dù còn 9, B chỉ còn 8 và về ngay. 
 - Hai ghế sau nút lần lượt đặt cược nhỏ (SB) bằng B/2 và cược lớn (BB) bằng B. Với B = 100 chip, hai mức là 50 và 100. Nếu B lẻ, SB làm tròn xuống. Nếu chỉ có hai người, người giữ nút đặt SB.
 - **Pre-flop** bắt đầu từ ghế sau BB. Nếu chưa ai tố, BB vẫn được xem hoặc tố khi đến lượt. Ba vòng **Flop**, **Turn**, **River** lần lượt mở 3, 1 và 1 lá chung. Trước mỗi lần mở, bỏ một lá từ nọc. Từ Flop, người còn quyền cược đầu tiên sau nút đi trước.
 - Mỗi lượt có 15 giây. Hết giờ tự úp bỏ. Có thể xem khi chưa cần thêm chip, theo, tố, tất tay hoặc úp bỏ. Thanh trượt hiển thị số chip **tố thêm** trên mức cược hiện tại. Tố lần đầu ít nhất 1 BB. Lần tố sau phải tăng ít nhất bằng lần tăng đủ mức gần nhất trong vòng.
-- Tất tay có thể thấp hơn mức tố tối thiểu. Nếu số tăng chưa đủ một lần tố, người đã theo chỉ được theo thêm hoặc bỏ, trừ khi nhiều lần tất tay cộng lại đã tăng đủ mức để được tố lại.
+- Tất tay có thể thấp hơn mức tố tối thiểu. Nếu số tăng chưa đủ một lần tố, người đã xem hoặc theo chỉ được theo thêm hoặc bỏ, trừ khi nhiều lần tất tay cộng lại đã tăng đủ mức để được tố lại.
 
 ### So bài và chia pot
 

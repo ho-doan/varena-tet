@@ -198,7 +198,8 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       await Promise.all(clients.map(c => c.page.getByRole('checkbox', { ...option, checked: false }).waitFor()));
     }
     if (isPhom) {
-      for (const name of ['Tính cá', 'Ăn tăng dần']) {
+      if (id === 'tala') assert.equal(await host.getByRole('checkbox', { name: 'Tính cá' }).count(), 0);
+      for (const name of id === 'phom' ? ['Tính cá', 'Ăn tăng dần'] : ['Ăn tăng dần']) {
         assert.ok(await clients[1].page.getByRole('checkbox', { name }).isDisabled());
         await update(clients, () => host.getByRole('checkbox', { name }).click());
         await Promise.all(clients.map(c => c.page.getByRole('checkbox', { name, checked: true }).waitFor()));
@@ -222,8 +223,10 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
         assert.equal(anchor, count === 4 ? 'left' : 'left-high');
       }
       const fish = states[0].gameState?.fishCard;
-      assert.ok(fish);
-      assert.equal(await host.locator('#phom-fish-card').getAttribute('data-card-id'), fish.id);
+      if (id === 'phom') {
+        assert.ok(fish);
+        assert.equal(await host.locator('#phom-fish-card').getAttribute('data-card-id'), fish.id);
+      } else assert.equal(fish, undefined);
     }
     await host.screenshot({ path: `${output}/${tag}-deal.png` });
     if (id === 'cate') await host.setViewportSize({ width: 375, height: 740 });
@@ -270,6 +273,11 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
       states = await update(clients, () => clients[i].page.locator(action).click());
     }
     const results = states[0].gameState!.results!;
+    if (id === 'phom') {
+      await host.locator('#fish-reveal').waitFor();
+      assert.equal(await host.locator('[data-fish-seat]').count(), count);
+      await host.locator('#fish-reveal').click();
+    }
     assert.equal(results.length, count);
     assert.equal(results.reduce((sum, row) => sum + row.delta, 0), 0);
     await Promise.all(clients.map(async ({ page, errors }) => {
@@ -345,7 +353,10 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     const replay = await update(clients, () => host.locator('#btn-start-online').click(),
       state => state.room.deal > states[0].room.deal);
     checkViews(replay, count);
-    if (isPhom) assert.ok(replay[0].gameState?.fishCard && replay[0].gameState.phomProgressive);
+    if (isPhom) {
+      assert.equal(!!replay[0].gameState?.fishCard, id === 'phom');
+      assert.ok(replay[0].gameState?.phomProgressive);
+    }
     if (id === 'sam') {
       const next = replay[0].gameState!;
       assert.equal(next.phase, 'declaring');
@@ -699,6 +710,24 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#btn-unlock-veil').waitFor();
     assert.ok(parseInt(await clock.innerText()) > 40);
   });
+  await t.test('Tapping the exposed bottom of a card selects it under a raised neighbour', async t => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.addInitScript(() => localStorage.setItem('songbai52_tienlen_v1', JSON.stringify({ allowInstantWin: false })));
+    await enterLobby(page, url);
+    await localRoom(page, 'tienlen');
+    await closeSettings(page);
+    await page.locator('#start-pair').tap();
+    await page.locator('#btn-unlock-veil').tap();
+    const cards = page.locator('.player-hand button');
+    const second = cards.nth(1);
+    await second.tap({ position: { x: 10, y: 20 } });
+    await second.locator('.card-inner').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    const box = (await second.boundingBox())!;
+    await page.touchscreen.tap(box.x + 6, box.y + box.height - 6);
+    assert.equal(await cards.first().getAttribute('aria-pressed'), 'true');
+    assert.equal(await second.getAttribute('aria-pressed'), 'true');
+  });
   for (const id of ['tienlen', 'sam'] as const) {
     await t.test(`${id} cycles distinct suggestions and keeps the selection across sorting`, async t => {
       const page = await browser.newPage({ viewport: { width: 812, height: 375 }, hasTouch: true, reducedMotion: 'reduce' });
@@ -1035,7 +1064,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.screenshot({ path: output + '/phom-mobile-fish.png' });
     await page.locator('#btn-back-lobby').click();
     await localRoom(page, 'tala');
-    await option.uncheck();
+    assert.equal(await option.count(), 0);
     await launchBots(page, 3);
     await page.locator('#center-draw-stock').waitFor();
     assert.equal(await page.locator('#phom-fish-card').count(), 0);
@@ -1105,6 +1134,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
         await actor.page.locator('#turn-clock').waitFor();
         assert.equal(await actor.page.locator('#round-result, dialog[open]').count(), 0);
         assert.ok(game.turnEndsAt && game.turnEndsAt > Date.now());
+        await actor.page.locator('[data-pig]').first().click();
         button = '[data-catch]';
       }
       const [next] = await update(clients, () => actor.page.locator(button).click());

@@ -18,10 +18,11 @@ import { TableEffects, useTableShake } from './TableEffects';
 import { useHandControls } from './useHandControls';
 import { ConnectionStatus } from '../../game/network';
 import { turnSeconds } from '../../game/turns';
+import type { TableState } from '../../game/gameTypes';
 import { FOUR_PAIRS_SECONDS } from '../../game/engines/tienlen';
 
-export function TurnClock({ gameId, deadline, mine, fourPairsWindow }: { gameId: GameId; deadline: number; mine: boolean; fourPairsWindow?: boolean }) {
-  const duration = fourPairsWindow ? FOUR_PAIRS_SECONDS : turnSeconds(gameId);
+export function TurnClock({ gameId, phase, deadline, mine, fourPairsWindow }: { gameId: GameId; phase?: TableState['phase']; deadline: number; mine: boolean; fourPairsWindow?: boolean }) {
+  const duration = fourPairsWindow ? FOUR_PAIRS_SECONDS : turnSeconds(gameId, phase);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     setNow(Date.now());
@@ -145,7 +146,7 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
           <span className="hud-title">{name}</span>
           <span className="hud-meta" id="hud-meta-text">{mode} · {formatChips(game.betAmount)} lộc</span>
         </div>
-        {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock gameId={game.gameId} fourPairsWindow={game.fourPairsWindow}
+        {game.turnEndsAt && game.phase !== 'gameover' && <TurnClock gameId={game.gameId} phase={game.phase} fourPairsWindow={game.fourPairsWindow}
           deadline={game.turnEndsAt - (room ? realtime.clockOffset : 0)} mine={frame.isMyTurn} />}
         <div className="hud-right" id="hud-right-actions">
           {chat}

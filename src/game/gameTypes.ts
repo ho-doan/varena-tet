@@ -34,6 +34,10 @@ export interface Seat extends Player {
   openingScore?: number;
   queuedCardIds?: string[];
   watchFourPairs?: boolean;
+  khap?: Card[][];
+  finishCards?: Card[];
+  declaredPigs?: boolean;
+  pigCall?: string;
   hand: TableCard[];
   seat: number;
   handCount?: number;
@@ -136,7 +140,7 @@ export type PlayerAction =
   | { type: 'watch_four_pairs'; enabled: boolean }
   | { type: 'declare_sam' | 'skip_sam' }
   | { type: 'declare_pigs' | 'skip_pigs' }
-  | { type: 'catch_pigs'; targetId: string }
+  | { type: 'catch_pigs'; targetId: string; guess: string[] }
   | { type: 'play'; cardIds: string[] }
   | { type: 'submit'; cardIds?: string[] }
   | { type: 'discard'; cardId: string }
@@ -155,7 +159,8 @@ export function isPlayerAction(value: unknown): value is PlayerAction {
   if (!value || typeof value !== 'object' || !('type' in value)) return false;
   switch (value.type) {
     case 'watch_four_pairs': return 'enabled' in value && typeof value.enabled === 'boolean';
-    case 'catch_pigs': return 'targetId' in value && typeof value.targetId === 'string';
+    case 'catch_pigs': return 'targetId' in value && typeof value.targetId === 'string'
+      && 'guess' in value && isCardIds(value.guess) && value.guess.length > 0 && value.guess.length <= 4;
     case 'declare_pigs': case 'skip_pigs': return true;
     case 'declare_sam': case 'skip_sam': return true;
     case 'play': return 'cardIds' in value && isCardIds(value.cardIds);
@@ -232,7 +237,6 @@ export interface GameStates {
   };
   tienlen: Match<'tienlen', { passed: boolean; finishedRank: number | null }> & {
     tienLenRules: TienLenRules;
-    khapCounts: number[];
     wonWithThreeSpades?: boolean;
     congSeats?: number[];
     liableSeat?: number;

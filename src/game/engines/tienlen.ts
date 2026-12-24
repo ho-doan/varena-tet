@@ -3,7 +3,7 @@
  */
 
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo, Viewer } from '../gameTypes.ts';
-import { blocksLastPig, countKhap, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
+import { blocksLastPig, dealKhap, evaluatePigGuess, khapUnits, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
 import type { Card, Rank } from '../cards.ts';
 import {
   createDeck,
@@ -285,6 +285,7 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
   let lowestVal = Infinity;
   let mustInclude = null;
   pStates.forEach((p, idx) => {
+    if (tienLenRules.countKhap) p.khap = dealKhap(p.hand);
     for (const c of p.hand) {
       const v = tlCardValue(c);
       if (v < lowestVal) {
@@ -300,7 +301,6 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
 
   const state: GameStates['tienlen'] = {
     tienLenRules,
-    khapCounts: pStates.map(p => countKhap(p.hand)),
     pigQueue: [],
     pigTargets: [],
     settlements: [],
@@ -356,6 +356,18 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
 }
 
 export const FOUR_PAIRS_SECONDS = 5;
+
+function closeOrWaitForChop(state: Match) {
+  // Only public cards and explicit opt-ins can open the window.
+  if (state.lastCombo && fourPairsTarget(state.lastCombo) && state.players.some(p =>
+    p.watchFourPairs && p.seat !== state.lastPlayerIndex && !p.finishedRank)) {
+    delete state.players[state.lastPlayerIndex!].watchFourPairs;
+    state.fourPairsWindow = true;
+    state.log = 'Đang cân nhắc chặt 4 đôi thông…';
+  } else {
+    finishTienLenTrick(state);
+  }
+}
 
 function clearWatch(state: Match) {
   delete state.fourPairsWindow;
@@ -419,16 +431,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     // If the last player went out, even a single remaining challenger may still respond.
     if (nextIdx === state.lastPlayerIndex || nextIdx === idx) {
-      // Only public cards and explicit opt-ins can open the window. A bluff
-      // must look exactly like a real interrupt until someone plays.
-      if (fourPairsTarget(state.lastCombo) && state.players.some(p =>
-        p.watchFourPairs && p.seat !== state.lastPlayerIndex && !p.finishedRank)) {
-        delete state.players[state.lastPlayerIndex].watchFourPairs;
-        state.fourPairsWindow = true;
-        state.log = 'Đang cân nhắc chặt 4 đôi thông…';
-      } else {
-        finishTienLenTrick(state);
-      }
+      closeOrWaitForChop(state);
     } else {
       state.currentTurn = nextIdx;
     }
@@ -494,6 +497,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
     state.playedCards.push(...combo.cards);
 
     if (player.hand.length === 0) {
+      player.finishCards = combo.cards;
       delete player.watchFourPairs;
       player.finishedRank = state.finishOrder.length + 1;
       state.finishOrder.push(player.id);
@@ -529,7 +533,7 @@ export function applyTienLenAction(state: GameStates['tienlen'], playerId: strin
 
     const nextIdx = nextIndex(state.players.length, idx, (i) => state.players[i].finishedRank === null && !state.players[i].passed);
     if (nextIdx === idx) {
-      finishTienLenTrick(state);
+      closeOrWaitForChop(state);
     } else {
       state.currentTurn = nextIdx;
     }
@@ -554,18 +558,18 @@ function transfer(state: Match, from: Seat, to: Seat, amount: number, reason: st
 
 function settleKhap(state: Match) {
   if (!state.tienLenRules.countKhap) return;
-  const max = Math.max(...state.khapCounts);
-  const winners = state.players.filter(p => state.khapCounts[p.seat] === max);
-  state.players.forEach(p => {
-    const diff = max - state.khapCounts[p.seat];
-    if (!diff) return;
-    const amount = diff * state.betAmount;
-    const share = Math.floor(amount / winners.length);
-    winners.forEach((winner, i) => {
-      const part = share + (i < amount % winners.length ? 1 : 0);
-      transfer(state, p, winner, part, `Khạp (${max} − ${max - diff})`);
-    });
-  });
+  const contenders = state.players.filter(p => p.khap?.length);
+  if (!contenders.length) return;
+  const high = (p: Seat) => p.khap![0][0].r;
+  const winner = contenders.sort((a, b) => khapUnits(b.khap) - khapUnits(a.khap)
+    || tlRankValue(high(b)) - tlRankValue(high(a)))[0];
+  const max = khapUnits(winner.khap);
+  for (const p of state.players) {
+    if (p === winner) continue;
+    const diff = max - khapUnits(p.khap);
+    const reason = diff ? `${max} − ${max - diff}` : `${RANK_LABEL[high(winner)]} > ${RANK_LABEL[high(p)]}`;
+    transfer(state, p, winner, (diff || 1) * state.betAmount, `Khạp (${reason})`);
+  }
 }
 
 function startSettlement(state: Match): ActionResult {
@@ -575,7 +579,7 @@ function startSettlement(state: Match): ActionResult {
     return { ok: true, sound: 'win', finished: true };
   }
   const remaining = state.players.filter(p => p.hand.length && !state.congSeats?.includes(p.seat));
-  state.pigTargets = remaining.map(p => p.id);
+  if (state.tienLenRules.declarePigs || state.tienLenRules.catchPigs) state.pigTargets = remaining.map(p => p.id);
   if (state.tienLenRules.declarePigs) {
     state.phase = 'declaring';
     state.pigQueue = remaining.map(p => p.seat);
@@ -583,17 +587,18 @@ function startSettlement(state: Match): ActionResult {
   return advanceReview(state);
 }
 
+// The same seat receives a declaration and has the right to catch.
+function pigRecipient(state: Match) {
+  const order = state.finishOrder.map(id => state.players[findPlayerIndex(state, id)])
+    .filter(p => !state.congSeats?.includes(p.seat));
+  return state.tienLenRules.payout === 'rank' ? order.at(-2) : order[0];
+}
+
 function advanceReview(state: Match): ActionResult {
   if (!state.pigQueue.length && state.phase !== 'catching' && state.tienLenRules.catchPigs) {
     state.phase = 'catching';
-    // Give people their full turn before a bot can claim the last available target.
-    // Stable sorting preserves finish order among people and among bots.
-    state.pigQueue = state.finishOrder.map(id => findPlayerIndex(state, id))
-      .filter(i => !state.congSeats?.includes(i))
-      .sort((a, b) => Number(state.players[a].isBot) - Number(state.players[b].isBot));
-  }
-  if (state.phase === 'catching') {
-    state.pigQueue = state.pigQueue.filter(i => state.pigTargets.some(id => id !== state.players[i].id));
+    const caller = pigRecipient(state);
+    state.pigQueue = caller && state.pigTargets.length ? [caller.seat] : [];
   }
   if (!state.pigQueue.length) {
     finalizeTienLen(state);
@@ -612,17 +617,23 @@ function reviewPigs(state: Match, idx: number, action: PlayerAction): ActionResu
   if (state.phase === 'declaring' && action.type === 'declare_pigs') {
     const amount = pigUnits(actor.hand, state.tienLenRules) * state.betAmount;
     if (!amount) return { ok: false, error: 'Bạn không còn heo để khai.' };
-    const winner = state.players[findPlayerIndex(state, state.finishOrder[0])];
-    transfer(state, actor, winner, amount, 'Tự khai thúi heo');
+    const recipient = pigRecipient(state);
+    if (!recipient || recipient === actor) return { ok: false, error: 'Không có người nhận tiền heo.' };
+    transfer(state, actor, recipient, amount, 'Tự khai thúi heo');
+    actor.declaredPigs = true;
+    actor.statusText = 'Đã tự khai heo';
     state.pigTargets = state.pigTargets.filter(id => id !== actor.id);
   } else if (state.phase === 'catching' && action.type === 'catch_pigs') {
     if (action.targetId === actor.id || !state.pigTargets.includes(action.targetId)) {
       return { ok: false, error: 'Không thể bắt người này.' };
     }
     const target = state.players[findPlayerIndex(state, action.targetId)];
-    const amount = pigUnits(target.hand, state.tienLenRules) * state.betAmount;
-    if (amount) transfer(state, target, actor, amount, 'Bắt thúi heo');
-    else transfer(state, actor, target, state.betAmount, 'Đền bắt sai');
+    const call = evaluatePigGuess(action.guess, state.tienLenRules, target.hand);
+    if (!call) return { ok: false, error: 'Số heo, màu hoặc chất không hợp lệ.' };
+    const amount = call.units * state.betAmount;
+    target.pigCall = `${actor.name} đoán ${call.label} · ${call.matched ? 'Đúng' : 'Sai'}`;
+    if (call.matched) transfer(state, target, actor, amount, 'Bắt thúi heo · ' + call.label);
+    else transfer(state, actor, target, amount, 'Đền bắt sai · ' + call.label);
     state.pigTargets = state.pigTargets.filter(id => id !== target.id);
   } else if (action.type !== 'skip_pigs') {
     return { ok: false, error: 'Hãy hoàn tất lượt kiểm tra heo.' };
@@ -670,7 +681,9 @@ function finalizeTienLen(state: Match) {
       if (i) transfer(state, p, winner, bet, 'Tới 3♠');
       else notes.push('Tới 3♠');
     }
-    if (rules.countKhap) notes.push(`${state.khapCounts[p.seat]} khạp`);
+    if (rules.countKhap) notes.push(`${khapUnits(p.khap)} khạp`);
+    if (p.declaredPigs) notes.push('Tự khai heo');
+    if (p.pigCall) notes.push(p.pigCall);
     const thoi = calcTienLenThoiPenalty(p.hand, rules);
     if (i && !cong && state.liableSeat === undefined && thoi.mult) {
       const label = `Thối ${thoi.labels.join(', ')}`;

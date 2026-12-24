@@ -22,7 +22,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
   const { game, viewer, isMyTurn, deal } = frame;
   const effects = usePlayerEffects(viewer.id);
   const showAll = game.phase === 'gameover';
-  const { displayHand, handSummary } = selectHand(game, viewer, isMyTurn, controls.bySuit);
+  const { displayHand, handSummary, meldGroups } = selectHand(game, viewer, isMyTurn, controls.sortOrder === 'group');
   const samSelection = game.gameId === 'sam' && game.phase === 'playing' && controls.selected.length
     ? viewer.hand.filter(c => controls.selected.includes(c.id)) : null;
   const samCombo = samSelection && classifySam(samSelection);
@@ -65,7 +65,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
         {turn && <span className="font-semibold text-(--brass-bright)">Lượt bạn</span>}
         {children}
       </div>
-      {phom && <PhomCards seat={viewer} showAll={showAll || game.gameId === 'tala'} mine />}
+      {phom && <PhomCards seat={viewer} mine />}
       <div className={`@container flex flex-col items-center ${stageWidth}`} id="player-cards-stage"
         ref={node => { if (node) node.inert = controls.disconnected; }}>
         {binh ? (
@@ -100,8 +100,8 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
               const eaten = viewer.eaten?.some(c => c.id === card.id);
               const hole = game.gameId === 'to' && i === 0 && !showAll;
               return <CardFace key={card.id} card={card} size={displayHand.length >= 9 ? 'md' : 'lg'}
-                extraClass={eaten ? 'is-eaten-card' : ''} badge={hole ? 'Lá úp' : eaten ? 'Đã ăn' : ''}
-                delay={deal ? i * 34 : undefined} zIndex={i + 1} selected={controls.selected.includes(card.id)}
+                meldGroup={meldGroups.get(card.id)} extraClass={eaten ? 'is-eaten-card' : ''} badge={hole ? 'Lá úp' : eaten ? 'Đã ăn' : ''}
+                delay={deal && !controls.sortOrder ? i * 34 : undefined} zIndex={i + 1} selected={controls.selected.includes(card.id)}
                 onClick={canSelect ? () => controls.select(card.id) : undefined} />;
             })}
           </div>

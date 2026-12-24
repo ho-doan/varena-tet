@@ -4,15 +4,16 @@ import { blocksLastPig } from './engines/tienlenRules.ts';
 import { finishTienLenTrick, FOUR_PAIRS_SECONDS } from './engines/tienlen.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
-export function turnSeconds(gameId: TableState['gameId']) {
+export function turnSeconds(gameId: TableState['gameId'], phase?: TableState['phase']) {
+  if (gameId === 'tienlen' && (phase === 'declaring' || phase === 'catching')) return 5;
   return gameId === 'binh' ? 45 : 15;
 }
 
 export function startTurn(game: TableState, now = Date.now()) {
-  if (game.fourPairsWindow) {
+  if (game.fourPairsWindow || (game.gameId === 'tienlen' && (game.phase === 'declaring' || game.phase === 'catching'))) {
     // The short window may finish earlier than the original turn. Keep its
     // identifier distinct even if the last player passed with 5s remaining.
-    const deadline = now + FOUR_PAIRS_SECONDS * 1000;
+    const deadline = now + (game.fourPairsWindow ? FOUR_PAIRS_SECONDS : turnSeconds(game.gameId, game.phase)) * 1000;
     game.turnEndsAt = deadline === game.turnEndsAt ? deadline + 1 : deadline;
     return;
   }
@@ -100,7 +101,7 @@ function fallback(game: GameState, seat: number): PlayerAction {
       const eaten = activeEaten(p);
       const legal = p.hand.filter(c => !eaten.some(e => e.id === c.id) &&
         canCoverPhomEaten(p.hand.filter(other => other.id !== c.id), eaten));
-      const nonFish = game.fishCard ? legal.filter(c => c.r !== game.fishCard?.r) : legal;
+      const nonFish = game.gameId === 'phom' && game.fishCard ? legal.filter(c => c.r !== game.fishCard?.r) : legal;
       return { type: 'discard', cardId: pick(nonFish.length ? nonFish : legal).id };
     }
     case 'cate': {

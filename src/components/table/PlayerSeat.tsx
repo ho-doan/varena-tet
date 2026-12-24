@@ -6,9 +6,8 @@ import { CardBack, CardFace } from '../cards/PlayingCard';
 import { usePlayerEffects } from './TableEffects';
 import { CoinIcon } from '../icons/TableIcons';
 
-export function PhomCards({ seat, showAll, mine = false }: { seat: Seat; showAll: boolean; mine?: boolean }) {
-  const { discards = [], eaten = [] } = seat;
-  const melds = showAll ? seat.melds ?? [] : [];
+export function PhomCards({ seat, mine = false }: { seat: Seat; mine?: boolean }) {
+  const { discards = [], eaten = [], melds = [] } = seat;
   if (!discards.length && !eaten.length && !melds.length) return null;
   const group = mine ? 'phom-tray-group' : '';
   return (
@@ -45,7 +44,7 @@ interface SeatProps {
 }
 
 function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
-  const cards = getOpponentDisplayCards(player, game, game.phase === 'gameover');
+  const cards = player.finishCards ?? getOpponentDisplayCards(player, game, game.phase === 'gameover');
   if (game.gameId === 'binh' && cards.length === 13 && cards.every(isCard)) {
     return <div className="seat-binh-grid">
       {[cards.slice(0, 3), cards.slice(3, 8), cards.slice(8)].map((row, i) => (
@@ -66,7 +65,8 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
 export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: SeatProps) {
   const effects = usePlayerEffects(player.id);
   const showAll = game.phase === 'gameover';
-  const open = showAll || game.gameId === 'to' || game.gameId === 'cao';
+  const open = showAll || game.gameId === 'to' || game.gameId === 'cao' || (!!player.finishCards && player.seat !== game.lastPlayerIndex) ||
+    !!player.declaredPigs || (game.phase === 'catching' && game.pigTargets?.includes(player.id));
   const isTurn = !showAll && !game.fourPairsWindow && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
   const count = player.handCount ?? player.hand.length;
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
@@ -109,7 +109,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
       {open && <div className={`seat-cards-row is-open w-full min-w-0 [&>.card]:min-w-0 [&>.card]:max-w-[45%] [&>.card]:shrink! [&>.card]:aspect-[5/7] [&>.card]:h-auto! [&>.card+.card]:-ml-[min(18%,14px)]! ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
         <OpponentHand game={game} player={player} />
       </div>}
-      {(game.gameId === 'phom' || game.gameId === 'tala') && <PhomCards seat={player} showAll={showAll || game.gameId === 'tala'} />}
+      {(game.gameId === 'phom' || game.gameId === 'tala') && <PhomCards seat={player} />}
       {stamp && <span className="seat-stamp" data-tone={stamp.tone}>{stamp.text}</span>}
     </div>
   );

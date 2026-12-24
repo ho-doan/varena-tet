@@ -145,7 +145,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
     ...((state.gameId === 'phom' || state.gameId === 'tala') && {
       phomProgressive: state.phomProgressive,
       previousDiscard: state.previousDiscard,
-      ...(state.fishCard && { fishCard: state.fishCard }),
+      ...(state.gameId === 'phom' && state.fishCard && { fishCard: state.fishCard }),
     }),
     ...(state.gameId === 'cate' && {
       cateTricks: state.cateTricks.map(trick => trick.map(play => ({
@@ -181,7 +181,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
     let visibleHand: TableCard[];
-    if (isSelf || (showAll && (state.gameId !== 'poker' || showPokerHand(state, p)))) {
+    if (isSelf || (state.gameId === 'tienlen' && p.declaredPigs) || (showAll && (state.gameId !== 'poker' || showPokerHand(state, p)))) {
       visibleHand = p.hand.map((c) => ({ ...c }));
     } else if (state.gameId === 'to') {
       // In Xì Tố, card 0 is hidden hole card; cards 1+ are face-up
@@ -207,6 +207,10 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       isBot: p.isBot,
       seat: p.seat,
       hand: visibleHand,
+      ...(p.finishCards && { finishCards: p.finishCards }),
+      ...(p.declaredPigs && { declaredPigs: true }),
+      ...(showAll && p.pigCall && { pigCall: p.pigCall }),
+      ...(showAll && p.khap?.length && { khap: p.khap }),
       ...(isSelf && p.queuedCardIds && { queuedCardIds: p.queuedCardIds.slice() }),
       ...(isSelf && p.watchFourPairs && { watchFourPairs: true }),
       handCount: p.hand.length,
@@ -220,10 +224,10 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       statusText,
       finishedRank: p.finishedRank ?? null,
       discards: p.discards ? p.discards.map((c) => ({ ...c })) : [],
-      ...(state.gameId === 'tala' && { discardCount: p.discardCount }),
+      ...((state.gameId === 'tala' || state.gameId === 'phom') && { discardCount: p.discardCount }),
       ...(state.gameId === 'cate' && { tung: p.tung }),
       eaten: p.eaten ? p.eaten.map((c) => ({ ...c })) : [],
-      melds: (showAll || state.gameId === 'tala') && p.melds ? p.melds.map(meld => meld.slice()) : [],
+      melds: (showAll || state.gameId === 'tala' || state.gameId === 'phom') && p.melds ? p.melds.map(meld => meld.slice()) : [],
       deadwood: p.deadwood ?? 0,
       submitted: p.submitted ?? false,
       ...(isSelf && p.binhHint && { binhHint: { ...p.binhHint } }),
