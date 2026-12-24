@@ -193,6 +193,10 @@ Ví dụ rút từ bài đang hiển thị của An và Chi trong lần đo đ�
 
 ### Phạm vi và bằng chứng
 
+- Tiến Lên giữ bộ về trên bàn 1,8 giây trước khi hiện kết quả trực tiếp. Có thể chạm để xem kết quả ngay. Nếu bàn đang khai hoặc bắt heo, bộ về nằm giữa bàn trong lúc người chơi quyết định. Khi bật tính khạp, kết quả lật các bộ ban đầu theo ghế. Mục **Chi tiết** tách bộ về, khạp và bài còn lại.
+- Phỏm và Tá Lả tô màu riêng từng phỏm trên tay. **Xếp bài** gom bộ theo phương án ít điểm rác nhất có chứa các lá đã ăn. Xếp lại giữ nguyên lá đang chọn.
+- Kiểm tra chạm bằng Chromium ở 390 × 844 và 844 × 390. Trước khi sửa, vùng trong suốt dưới lá nhấc lên nhận nhầm thao tác trên lá liền trước. Sau khi giới hạn vùng chạm theo mặt bài, cả 8 lượt thử ở mép vừa lộ và 104 lượt chạm trên mặt bài đều chọn đúng. Chưa kiểm tra trên iPhone thật.
+
 - Dùng bản build Astro riêng và kịch bản rút từ [kiểm thử phòng online](tests/online.playwright.ts#L150-L336). Chạy Chrome headless với bốn phiên người chơi trên localhost, góc nhìn chủ bàn, lấy ảnh sau khi bố cục ổn định. Đo khung bằng `getBoundingClientRect()`, chữ bằng `getComputedStyle()`, đơn vị CSS px. Chỉ thử CSS và cách trình bày ở phiên trình duyệt tạm.
 - Các lượt chạy hoàn tất gồm Tiến Lên 67 thao tác, Mậu Binh 9 và Cào 5. Lần đầu Tiến Lên ở màn dọc, Playwright bấm tâm lá 4♣ thì lá 5♥ chồng lên nhận điểm chạm. Đổi thao tác kiểm tra sang góc lộ (7, 11 px tính từ góc trên trái) thì hoàn tất. Cần kiểm tra vùng chạm bằng ngón tay trên máy thật. Đây là vấn đề ở tay người chơi, độc lập với phần che chất giữa bàn.
 - Tệp cục bộ của lần đo nằm trong `build/research-ui/` và [không được Git lưu](.gitignore). Dùng `overlap2-812.png` và `trial/overlap2-812.png` để so cùng kiểu lượt ở hai ván. Dùng `compact/before.png` và `compact/after.png` để so cùng ván Mậu Binh. Các mốc thời gian lấy từ `cao-4.webm` và `binh-4.webm`. Trường hợp ba người đồng điểm nằm trong `compare/binh-4.json`. Chia bài ngẫu nhiên nên ván chạy lại có thể khác.

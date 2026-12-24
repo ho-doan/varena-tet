@@ -144,8 +144,9 @@ export function applyToAction(state: GameStates['to'], playerId: string, action:
     return { ok: true, sound: 'win', finished: true };
   }
 
-  const canAct = state.players.filter((p) => !p.folded && !p.allIn && (!p.acted || p.roundBet < state.currentBet));
-  if (canAct.length === 0) {
+  const active = remaining.filter(p => !p.allIn);
+  // A lone stack can still owe a call, but cannot bet or fold against itself.
+  if (active.every(p => p.roundBet >= state.currentBet && (p.acted || active.length === 1))) {
     if (state.street >= 5) {
       finalizeTo(state);
       return { ok: true, sound: 'win', finished: true };
@@ -160,7 +161,7 @@ export function applyToAction(state: GameStates['to'], playerId: string, action:
         if (!p.allIn) p.statusText = '';
       }
     });
-    if (state.players.filter((p) => !p.folded && !p.allIn).length <= 1) {
+    if (active.length <= 1) {
       while (state.street < 5) {
         state.street += 1;
         state.players.forEach((p) => {

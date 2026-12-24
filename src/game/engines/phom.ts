@@ -176,7 +176,7 @@ type PhomState = GameStates['phom' | 'tala'];
 
 export function createPhomState(players: Player[], options: GameOptions, gameId: PhomState['gameId'] = 'phom'): PhomState {
   // The marker comes from an independent deck, so all four suits remain playable.
-  const fishDeck = options.phomFish ? createDeck() : null;
+  const fishDeck = gameId === 'phom' && options.phomFish ? createDeck() : null;
   const fishCard = fishDeck?.[Math.floor(Math.random() * fishDeck.length)];
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META[gameId].defaultBet;
@@ -241,6 +241,23 @@ export function talaSends(state: TableState, player: Viewer) {
     });
   }
   return choices;
+}
+
+// Before the final round the first seat with an extra discard fills the gap.
+// If nobody has one, the eater starts the next pass around the table.
+function replaceEarlyDiscard(state: PhomState, from: number) {
+  const source = state.players[from];
+  source.discardCount = source.discards.length;
+  for (let step = 0; step < state.players.length; step++) {
+    const donor = state.players[(state.currentTurn + step) % state.players.length];
+    if (donor.discardCount >= 4 || donor.discards.length <= source.discards.length) continue;
+    const replacement = donor.discards.pop()!;
+    donor.discardCount = donor.discards.length;
+    source.discards.push(replacement);
+    source.discardCount++;
+    state.log += ` ${donor.name} chuyển ${formatCardText(replacement)} cho ${source.name}.`;
+    break;
+  }
 }
 
 function replayChot(state: PhomState, from: number) {
@@ -333,7 +350,7 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
     const discP = state.players[fromIndex];
     discP.discards.pop();
     const eatNumber = player.eaten.length + 1;
-    const isFish = state.fishCard?.r === card.r;
+    const isFish = state.gameId === 'phom' && state.fishCard?.r === card.r;
     const eatPenalty = state.betAmount * (isFish ? 3 : state.phomProgressive ? eatNumber : 1);
     discP.chips -= eatPenalty;
     discP.delta -= eatPenalty;
@@ -358,7 +375,9 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
       finalizePhom(state, idx);
       return { ok: true, sound: 'win', finished: true };
     }
-    if (state.gameId === 'tala' && discP.discardCount === 4) {
+    if (discP.discardCount < 4) {
+      replaceEarlyDiscard(state, fromIndex);
+    } else if (state.gameId === 'tala') {
       const replay = replayChot(state, fromIndex);
       state.log += ' ' + replay;
       (state.settlements ??= []).push(`Ăn chốt · ${replay}`);
@@ -395,13 +414,15 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
       return { ok: true, sound: 'win', finished: true };
     }
 
-    if (state.gameId === 'tala' && player.discardCount === 4) {
+    if (player.discardCount === 4) {
       player.melds.push(...evalRes.melds);
       player.hand = evalRes.deadwoodCards;
       player.statusText = player.melds.length ? 'Đã hạ' : 'Móm';
       state.log = `${player.name} hạ bài và đánh chốt ${formatCardText(discarded)}.`;
-      state.turnStep = 'send';
-      if (talaSends(state, player).length) return { ok: true, sound: 'play' };
+      if (state.gameId === 'tala') {
+        state.turnStep = 'send';
+        if (talaSends(state, player).length) return { ok: true, sound: 'play' };
+      }
     }
     return advancePhom(state);
   }
@@ -411,9 +432,9 @@ export function applyPhomAction(state: PhomState, playerId: string, action: Play
 
 function settlePhomFish(state: PhomState) {
   const { fishCard, players, betAmount } = state;
-  if (!fishCard) return;
-  // Tá Lả moves exposed cards out of the hand. Count each physical card once.
-  const counts = players.map(p => [...p.hand, ...p.melds.flat()].filter(card => card.r === fishCard.r).length);
+  if (state.gameId !== 'phom' || !fishCard) return;
+  // Phỏm keeps melds in hand, including at showdown.
+  const counts = players.map(p => p.hand.filter(card => card.r === fishCard.r).length);
   const settlements = state.settlements ??= [];
   const most = Math.max(...counts);
   const marker = `Cá ${formatCardText(fishCard)}`;
@@ -439,6 +460,15 @@ function settlePhomFish(state: PhomState) {
 
 function finalizePhom(state: PhomState, uWinnerIdx: number | null, denPlayerIdx: number | null = null) {
   state.phase = 'gameover';
+  // Phỏm has no sends or replays. Restore each exposed set once for scoring,
+  // counting fish and showing the complete hand at showdown.
+  if (state.gameId === 'phom') {
+    for (const p of state.players) {
+      if (!p.melds.length) continue;
+      p.hand = sortCardsStandard([...p.hand, ...p.melds.flat()]);
+      p.melds = [];
+    }
+  }
   settlePhomFish(state);
   const scored = state.players.map((p, idx) => {
     const res = findBestPhomPartition(p.hand, activeEaten(p));

@@ -58,6 +58,28 @@ test('Hold’em chooses the best five with zero, one or two hole cards, and comp
   assert.ok(bestHoldem(hand('14C 13C 3H 3C 9C 8S 4C')).score > bestHoldem(hand('14S 12S 3H 3C 9C 8S 4C')).score);
 });
 
+test('A short flop all-in after a check does not reopen raising', () => {
+  const seats = players(3);
+  seats[2].chips = 150;
+  const game = createGameState('poker', seats, { betAmount: 100, dealerIndex: 0 });
+  for (const id of ['0', '1', '2', '1']) assert.ok(applyAction(game, id, { type: 'call' }).ok);
+  assert.ok(applyAction(game, '2', { type: 'allin' }).ok);
+  assert.ok(applyAction(game, '0', { type: 'call' }).ok);
+  assert.equal(game.currentBet, 50);
+  assert.ok(!applyAction(game, '1', { type: 'raise', amount: 100 }).ok);
+  assert.ok(applyAction(game, '1', { type: 'call' }).ok);
+});
+
+test('Xì Dách rotates clockwise past seat zero with the dealer last', () => {
+  const game = createGameState('xidach', players(4), { dealerIndex: 1 });
+  game.players.forEach((p, i) => { p.hand = hand(['8H 9H', '8S 9S', '8C 9C', '8D 9D'][i]); });
+  for (const seat of [2, 3, 0, 1]) {
+    assert.equal(game.currentTurn, seat);
+    assert.ok(applyAction(game, String(seat), { type: 'stand' }).ok);
+  }
+  assert.equal(game.phase, 'gameover');
+});
+
 test('Hold’em short all-in does not reopen action and a full raise sets the next minimum', () => {
   const seats = players(3);
   seats[1].chips = 150;
@@ -194,7 +216,7 @@ test('Phỏm and Tá Lả never queue. Expiry draws once, protects eaten melds a
     const withFish = structuredClone(partial);
     withFish.fishCard = hand('4H')[0];
     assert.deepEqual(expireTurn(withFish, undefined, 16000), ['1']);
-    assert.ok(withFish.players[1].hand.some(c => c.id === '4S'));
+    assert.equal(withFish.players[1].hand.some(c => c.id === '4S'), id === 'phom');
     for (const state of [g, partial]) {
       assert.deepEqual(expireTurn(state, undefined, 16000), ['1']);
       assert.equal(state.currentTurn, 0);
@@ -306,6 +328,25 @@ test('Phỏm: ten consecutive cards can be fully covered without overlap', () =>
   const result = findBestPhomPartition(hand('14H 2H 3H 4H 5H 6H 7H 8H 9H 10H'));
   assert.equal(result.points, 0);
   assert.equal(new Set(result.melds.flat()).size, 10);
+});
+
+test('Xì Tố: the last live stack cannot abandon an uncontested 200-chip side pot', () => {
+  const seats = players(3);
+  seats[0].chips = 200;
+  const g = createGameState('to', seats, { betAmount: 100 });
+  g.currentTurn = 0;
+  assert.ok(applyAction(g, '0', { type: 'allin' }).ok);
+  assert.ok(applyAction(g, '1', { type: 'raise', amount: 100 }).ok);
+  assert.ok(applyAction(g, '2', { type: 'call' }).ok);
+  assert.equal(g.pot, 800);
+  assert.equal(g.street, 3);
+  const folded = g.currentTurn;
+  assert.ok(applyAction(g, String(folded), { type: 'fold' }).ok);
+  assert.equal(g.phase, 'gameover');
+  assert.equal(g.street, 5);
+  assert.ok(!applyAction(g, String(3 - folded), { type: 'fold' }).ok);
+  assert.equal(g.players.reduce((total, p) => total + p.delta, 0), 0);
+  assert.ok(g.players[3 - folded].delta >= -100);
 });
 
 test('Xì Tố: a short stack with the highest visible cards cannot open the next street after all-in', () => {

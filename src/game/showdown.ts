@@ -25,7 +25,8 @@ export function scoreDetail(game: TableState, row: PlayerResult) {
   if (row.baseDelta != null) {
     const extra = row.delta - row.baseDelta;
     const reason = game.results?.some(r => r.handLabel.startsWith('Ù')) ? 'Ù' : 'Hạng ' + row.rank;
-    return `${reason} · ${signed(row.baseDelta / game.betAmount)} × ${stake}` + (extra ? ` · Ăn bài và cá ${signed(extra)}` : '');
+    const extraLabel = game.gameId === 'phom' && game.fishCard ? 'Ăn bài và cá' : 'Ăn bài';
+    return `${reason} · ${signed(row.baseDelta / game.betAmount)} × ${stake}` + (extra ? ` · ${extraLabel} ${signed(extra)}` : '');
   }
   if (game.gameId === 'cate') return `${signed(row.delta / game.betAmount)} × ${stake} lộc`;
   return '';

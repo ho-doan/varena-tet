@@ -48,13 +48,13 @@ export const RULES_TEXT = [
   {
     id: 'phom',
     title: 'Phỏm',
-    body: 'Người đi đầu cầm 10 lá, mỗi người còn lại 9 lá. Bốc hoặc ăn rồi đánh 1 lá. Mặc định mỗi cây ăn được 1 cược. Khi bật Ăn tăng dần, ba cây ăn lần lượt tính ×1, ×2, ×3 và người bị ăn cây thứ ba đền thêm 4 cược. Các nhà khác chỉ được miễn tiền ù. Mọi lá đã ăn hoặc bị ăn vẫn tính tiền.',
+    body: 'Người đi đầu cầm 10 lá, mỗi người còn lại 9 lá. Bốc hoặc ăn rồi đánh 1 lá. Khi có 3 lá trên bàn, đánh cây thứ 4 để hạ. Bị ăn chốt không tái lượt. Mặc định mỗi cây ăn được 1 cược. Khi bật Ăn tăng dần, ba cây ăn lần lượt tính ×1, ×2, ×3 và người bị ăn cây thứ ba đền thêm 4 cược. Các nhà khác chỉ được miễn tiền ù. Mọi lá đã ăn hoặc bị ăn vẫn tính tiền.',
     extra: 'Phỏm gồm từ 3 lá đồng hạng hoặc đồng chất liên tiếp. Ù thắng ngay. Sau 4 vòng, ít điểm rác nhất thắng, móm xếp sau. Khi bật Tính cá, bốc một lá từ bộ riêng trước khi chia. Đánh lá cùng hạng cá và bị ăn phải trả đúng 3 cược thay cho tiền ăn thường. Cuối ván, ai giữ nhiều cá nhất từ 2 lá trở lên được mỗi nhà khác trả (số cá − 1) cược. Nếu hai người cùng giữ 2 cá, các nhà còn lại trả cho cả hai.',
   },
   {
     id: 'tala',
     title: 'Tá Lả',
-    body: 'Dùng luật và tùy chọn của Phỏm. Khi đánh cây thứ tư, bạn tự động hạ phỏm. Chọn Gửi để ghép từng lá rác hợp lệ vào phỏm người khác đã hạ hoặc chọn Xong. Gửi hết rác thì ù.',
+    body: 'Tá Lả có tùy chọn Ăn tăng dần và không chơi cá. Khi đánh cây thứ tư, bạn tự động hạ phỏm. Chọn Gửi để ghép từng lá rác hợp lệ vào phỏm người khác đã hạ hoặc chọn Xong. Gửi hết rác thì ù.',
     extra: 'Nếu B ăn chốt của A, tìm người đầu tiên đã đánh đủ 4 cây sau B theo chiều kim đồng hồ. Người đó chuyển cây vừa đánh sang A và được tái lượt. Nếu chưa ai khác đủ 4 cây, A tái lượt.',
   },
   {
@@ -72,8 +72,8 @@ export const RULES_TEXT = [
   {
     id: 'lieng',
     title: 'Liêng',
-    body: 'Mỗi người góp sàn và nhận 3 lá. Thứ tự bài từ cao xuống thấp: Sáp (3 lá giống nhau) > Liêng (3 lá liên tiếp) > Ảnh (J, Q, K) > Điểm (tổng nút chia 10 lấy dư).',
-    extra: 'Người chơi lần lượt Chọn Úp bỏ, Xem/Theo, Tố thêm hoặc Tất tay. Người trụ lại cuối hoặc có bài cao nhất ăn trọn pot.',
+    body: 'Mỗi người góp sàn và nhận 3 lá. Sáp > Liêng > Ảnh > Điểm. J–J–J là Sáp, J–Q–K là Liêng, J–J–K là Ảnh. Bài thường cộng điểm lấy hàng đơn vị.',
+    extra: 'Chọn Úp bỏ, Xem/Theo, Tố thêm hoặc Tất tay. Khi có người tất tay, mỗi người chỉ tranh các pot mình đã góp đủ và chưa úp bỏ.',
   },
   {
     id: 'cao',

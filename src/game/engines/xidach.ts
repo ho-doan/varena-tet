@@ -140,8 +140,8 @@ export function applyXiDachAction(state: GameStates['xidach'], playerId: string,
 }
 
 function advanceXiDachTurn(state: GameStates['xidach']) {
-  const nextCon = state.players.findIndex((p, i) => i !== state.dealerIndex && !p.stood);
-  if (nextCon !== -1) {
+  const nextCon = nextIndex(state.players.length, state.currentTurn, i => i !== state.dealerIndex && !state.players[i].stood);
+  if (nextCon !== state.currentTurn) {
     state.currentTurn = nextCon;
     return false;
   }

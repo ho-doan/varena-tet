@@ -204,6 +204,7 @@ test('Room changes preserve seats, active rounds and balances on disconnect', as
   await request(host, { type: 'room:sam_instant_win', enabled: 'false' }, 'error');
   await request(host, { type: 'room:sam_instant_win', enabled: false });
   await request(host, { type: 'room:change_game', gameId: 'tala' });
+  await request(host, { type: 'room:phom_fish', enabled: true }, 'error');
   const disabled = await request(clients[1], { type: 'room:phom_progressive', enabled: true }, 'error');
   assert.match(disabled.error!, /chủ phòng/);
   await request(host, { type: 'room:phom_progressive', enabled: true });

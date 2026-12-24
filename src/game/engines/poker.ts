@@ -82,7 +82,7 @@ export function pokerOptions(game: TableState, p: Seat) {
   const call = Math.max(0, (game.currentBet ?? 0) - (p.roundBet ?? 0));
   const minRaise = game.minRaise ?? game.betAmount;
   // Several short all-ins can cumulatively reopen the action for an earlier caller.
-  const reopen = !p.acted || !p.roundBet || call >= minRaise;
+  const reopen = !p.acted || call >= minRaise;
   const opponent = game.players.some(q => q.id !== p.id && !q.folded && !q.allIn);
   const maxRaise = reopen && opponent ? Math.max(0, p.chips - call) : 0;
   return { call, minRaise, maxRaise, canAllIn: p.chips > 0 && (maxRaise > 0 || p.chips <= call) };
