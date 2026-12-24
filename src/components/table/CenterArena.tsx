@@ -1,3 +1,4 @@
+import { GAME_RULES } from '../../game/rules';
 import { Fragment, type CSSProperties } from 'react';
 import { isCard, type PlayerAction, type TableState, type Viewer } from '../../game/gameTypes';
 import { formatChips } from '../../game/components/utils';
@@ -34,13 +35,14 @@ function PlayedCards({ cards, previous = false }: { cards: Card[]; previous?: bo
 
 function CenterStage({ game, viewer, dispatch }: Props) {
   const potEffects = usePotEffects();
+  const { table, communityCards } = GAME_RULES[game.gameId];
   if (game.gameId === 'sam' && game.phase === 'declaring') {
     return <div className="grid max-w-80 gap-1 text-center text-sm" role="status">
       <strong className="text-(--brass-bright)">Báo Sâm</strong>
       <span>Thắng +{SAM_UNITS} cược mỗi nhà · Bị bắt −{SAM_UNITS * (game.players.length - 1)} cược</span>
     </div>;
   }
-  if (game.gameId === 'tienlen' || game.gameId === 'sam') {
+  if (table.center === 'combination') {
     if (game.phase === 'catching' || game.phase === 'declaring') {
       const mine = game.currentTurn === viewer?.seat;
       const [targetId, another] = game.pigTargets ?? [];
@@ -69,7 +71,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     </div>;
   }
 
-  if (game.gameId === 'cate') {
+  if (table.center === 'trick') {
     const tricks = game.cateTricks!;
     const round = tricks.length;
     const trick = tricks.at(-1)!;
@@ -99,7 +101,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
     </>;
   }
 
-  if (game.gameId === 'phom' || game.gameId === 'tala') {
+  if (table.center === 'stock') {
     const { canDraw, canEat } = viewer ? selectPhomActions(game, viewer, 0) : { canDraw: false, canEat: false };
     const discard = game.lastDiscard;
     return (
@@ -136,19 +138,19 @@ function CenterStage({ game, viewer, dispatch }: Props) {
   }
 
   const street = game.street ?? 2;
-  const pot = game.gameId === 'binh' ? `Mậu Binh · ${formatChips(game.betAmount)}/chi`
-    : game.gameId === 'xidach' ? `Cược bàn ${formatChips(game.betAmount)}` : formatChips(game.pot ?? 0);
+  const pot = table.results === 'rows' ? `Mậu Binh · ${formatChips(game.betAmount)}/chi`
+    : table.center === 'stake' ? `Cược bàn ${formatChips(game.betAmount)}` : formatChips(game.pot ?? 0);
   const detail = game.gameId === 'to' ? `Vòng ${street - 1}/4 (${street} lá) · Mức tố vòng này: ${formatChips(game.currentBet ?? 0)}`
     : game.gameId === 'lieng' ? `Mức theo hiện tại: ${formatChips(game.currentBet ?? 0)} chip` : '';
   const potDisplay = <div ref={potEffects.ref} className={`pot-display tabular-nums max-w-full ${potEffects.bump ? 'is-bump' : ''}
     ${game.gameId === 'poker' ? 'max-lg:gap-1! max-lg:px-1! max-lg:py-0! max-lg:text-xs!' : ''}`}><ChipStack /><span id="center-pot-text">{pot}</span></div>;
-  if (game.gameId === 'poker') return <>
+  if (table.center === 'community') return <>
     <div className="flex items-center justify-center gap-1 text-center sm:gap-3">
       <strong className="poker-street text-xs text-(--brass-bright) sm:text-sm">{POKER_STREETS[game.street!]} · {formatChips(game.currentBet ?? 0)}</strong>
       {potDisplay}
     </div>
     <div id="poker-board" aria-label="Bài chung" className="@container flex w-full justify-center gap-[1.5%] [&>.card]:aspect-5/7 [&>.card]:h-auto! [&>.card]:w-[min(18.8cqi,10dvh,4.8rem)]! max-sm:[&_.card-pips]:hidden max-sm:[&_.card-corner-tl]:top-0.5! max-sm:[&_.card-corner-tl]:left-0.5! max-sm:[&_.card-corner-br]:hidden">
-      {Array.from({ length: 5 }, (_, i) => game.board?.[i]
+      {Array.from({ length: communityCards ?? 0 }, (_, i) => game.board?.[i]
         ? <CardFace key={game.board[i].id} card={game.board[i]} delay={i < 3 ? i * 60 : 0} />
         : <span className="card card-sm poker-slot" key={i} aria-hidden="true" />)}
     </div>

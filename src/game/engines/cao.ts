@@ -2,6 +2,7 @@
  * Bài Cào (Ba Cây / Cào Rùa) game engine.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
@@ -36,7 +37,7 @@ export function createCaoState(players: Player[], options: GameOptions): GameSta
     chips: (p.chips ?? 2000) - betAmount,
     isBot: Boolean(p.isBot),
     seat: idx,
-    hand: deck.slice(idx * 3, (idx + 1) * 3),
+    hand: initialHand(deck, 'cao', idx),
     revealed: [false, false, false],
     done: false,
     delta: -betAmount,
@@ -45,7 +46,7 @@ export function createCaoState(players: Player[], options: GameOptions): GameSta
 
   return {
     gameId: 'cao',
-    phase: 'reveal',
+    phase: GAME_RULES['cao'].opening,
     betAmount,
     pot: betAmount * pStates.length,
     players: pStates,

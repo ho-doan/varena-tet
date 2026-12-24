@@ -1,11 +1,5 @@
 import type { Seat, TableState } from '../gameTypes.ts';
 
-export function revealAtShowdown(game: TableState, p: Seat) {
-  if (game.phase !== 'gameover') return false;
-  if (game.gameId !== 'poker' && game.gameId !== 'to' && game.gameId !== 'lieng') return true;
-  return !p.folded && game.players.some(q => !q.folded && q.id !== p.id);
-}
-
 // Liêng and Xì Tố express raises as whole table bets above the call.
 export function fixedBetOptions(game: TableState, p: Seat, requested: number) {
   const paid = game.gameId === 'to' ? p.roundBet : p.bet;

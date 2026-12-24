@@ -1,24 +1,31 @@
 import { applyAction, autoArrangeBinh, canCoverPhomEaten, evaluateXiDachHand, validateBinhArrangement } from './engines.ts';
 import { activeEaten } from './engines/phom.ts';
 import { blocksLastPig } from './engines/tienlenRules.ts';
-import { finishTienLenTrick, FOUR_PAIRS_SECONDS } from './engines/tienlen.ts';
+import { awaitingAction, phaseRule, GAME_RULES } from './rules.ts';
+import { markSettled } from './lifecycle.ts';
+import { finishTienLenTrick } from './engines/tienlen.ts';
 import type { ActionResult, GameState, PlayerAction, Seat, TableState } from './gameTypes.ts';
 
 export function turnSeconds(gameId: TableState['gameId'], phase?: TableState['phase']) {
-  if (gameId === 'tienlen' && (phase === 'declaring' || phase === 'catching')) return 5;
-  return gameId === 'binh' ? 45 : 15;
+  return phaseRule({ gameId, phase: phase ?? GAME_RULES[gameId].opening })?.seconds ?? 0;
 }
 
 export function startTurn(game: TableState, now = Date.now()) {
-  if (game.fourPairsWindow || (game.gameId === 'tienlen' && (game.phase === 'declaring' || game.phase === 'catching'))) {
+  const rule = phaseRule(game);
+  if (!rule) {
+    game.turnEndsAt = undefined;
+    markSettled(game, now);
+    return;
+  }
+  if (rule.mode === 'decision') {
     // The short window may finish earlier than the original turn. Keep its
     // identifier distinct even if the last player passed with 5s remaining.
-    const deadline = now + (game.fourPairsWindow ? FOUR_PAIRS_SECONDS : turnSeconds(game.gameId, game.phase)) * 1000;
+    const deadline = now + rule.seconds * 1000;
     game.turnEndsAt = deadline === game.turnEndsAt ? deadline + 1 : deadline;
     return;
   }
   // The deadline doubles as the turn identifier, even for consecutive instant plays.
-  game.turnEndsAt = game.phase === 'gameover' ? undefined : Math.max(now + turnSeconds(game.gameId) * 1000, (game.turnEndsAt ?? 0) + 1);
+  game.turnEndsAt = Math.max(now + rule.seconds * 1000, (game.turnEndsAt ?? 0) + 1);
 }
 
 export function canQueueCards(game: TableState, player: Seat) {
@@ -42,7 +49,7 @@ export function queueCards(game: GameState, playerId: string, ids: string[]) {
 
 function step(game: GameState, id: string, action: PlayerAction, now: number) {
   const { currentTurn, phase, street, turnStep, fourPairsWindow } = game;
-  const result = applyAction(game, id, action);
+  const result = applyAction(game, id, action, now);
   if (!result.ok) return result;
   if (action.type === 'watch_four_pairs') {
     if (fourPairsWindow && !game.fourPairsWindow) startTurn(game, now);
@@ -132,8 +139,8 @@ export function expireTurn(game: GameState, localSeat?: number, now = Date.now()
     consumeQueue(game, { ok: true, sound: '' }, now);
     return []; // A shared decision timeout never marks a seat as AFK.
   }
-  const simultaneous = game.gameId === 'binh' || game.gameId === 'cao';
-  const waiting = simultaneous ? game.players.filter(p => !p.done && !p.submitted &&
+  const simultaneous = phaseRule(game)?.mode === 'simultaneous';
+  const waiting = simultaneous ? game.players.filter(p => awaitingAction(p) &&
     (localSeat === undefined || p.seat === localSeat)) : [game.players[game.currentTurn]];
   for (const p of waiting) {
     do {

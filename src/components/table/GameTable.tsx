@@ -1,3 +1,5 @@
+import { GAME_RULES } from '../../game/rules';
+import { useRoundView } from './useRoundView';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PlayMode } from '../../state/arena';
@@ -61,6 +63,8 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const finished = frame?.game.phase === 'gameover';
+  const view = useRoundView(finished ? null : frame?.game ?? null,
+    frame?.ctx.appState.isOnlineGame ? frame.ctx.realtime.clockOffset : 0);
   const phase = finished ? 'finished' : frame ? 'playing' : watching ? 'watching' : 'ready';
   const layout = !frame || finished ? 'gap-0! px-2! py-1.5!'
     : gameId === 'poker' ? 'gap-1! px-1! pb-1! pt-[min(6rem,14dvh)]! portrait:pt-24!'
@@ -70,9 +74,9 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
     ? `[--min-w:352px] landscape:max-lg:[--min-w:540px] landscape:max-lg:[--min-h:242px]
        ${gameId === 'poker' ? '[--min-h:470px]' : '[--min-h:320px]'}`
     : `[--min-w:770px] [--min-h:600px] phone-table:[--min-w:360px] low-table:[--min-w:560px]
-       ${gameId === 'tienlen' || gameId === 'sam'
+       ${GAME_RULES[gameId].table.center === 'combination'
          ? 'phone-table:[--min-h:368px] low-table:[--min-h:266px]'
-         : gameId === 'binh' && phase === 'playing'
+         : GAME_RULES[gameId].table.results === 'rows' && phase === 'playing'
            ? 'phone-table:[--min-h:480px] low-table:[--min-h:238px]'
            : 'phone-table:[--min-h:560px] low-table:[--min-h:380px]'}`;
   return <div className="table-shell flex h-full min-h-0 flex-col gap-2" data-table-phase={phase}>
@@ -82,7 +86,9 @@ function TableLayout({ frame, muted, gameId, hud, children, actions, chat, sendC
       max-[360px]:[&_.hud-right]:gap-1! max-[360px]:[&_.turn-clock]:min-w-0! max-[360px]:[&_.turn-clock_svg]:size-[12px]!" ref={setHeader}>{!frame && hud}</div>
     <div className="flex min-h-0 flex-1 [container-type:size]">
       <section className={`felt-table min-h-0 flex-1 ${layout} ${fit} [zoom:min(1,100cqi/var(--min-w),100cqh/var(--min-h))] ${shaking ? 'is-shaking' : ''}`} id="felt-table"
-        data-game-id={gameId} data-player-count={frame?.game.players.length} aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
+        data-game-id={gameId} data-player-count={frame?.game.players.length}
+        data-round-stage={finished || watching ? undefined : view.stage}
+        aria-label={`Bàn chơi ${GAME_META[gameId].name}`}>
         <span className="tet-lantern tet-lantern-left" aria-hidden="true"><Lantern /></span>
         <span className="tet-lantern tet-lantern-right" aria-hidden="true"><Lantern /></span>
         <div className="table-watermark" aria-hidden="true">
@@ -168,13 +174,13 @@ function ActiveHand({ frame, muted, header, bar, chat, sendChat }: {
         </div>
       </>, header)}
         {finished ? <RoundResult game={game} viewerId={appState.mode === PlayMode.LocalPair ? undefined : viewer.id}
-          bottomSeat={viewer.seat} details={details} onChat={() => setMenu({ type: 'dock' })} /> : <>
+          bottomSeat={viewer.seat} clockOffset={room ? realtime.clockOffset : 0} details={details} onChat={() => setMenu({ type: 'dock' })} /> : <>
           {locked && <div className="privacy-veil overflow-y-auto justify-center-safe! px-[4%]! [&>button]:max-w-full [&>button]:whitespace-normal!" id="privacy-veil">
             <h3 id="veil-title">Đến lượt {viewer.name}</h3>
             <p>Vui lòng chuyển máy cho người chơi này. Nhấn nút bên dưới để mở bài riêng.</p>
             <button type="button" className="btn-gold" id="btn-unlock-veil" onClick={ctx.unlock}>Tôi sẵn sàng — Xem bài</button>
           </div>}
-          <div className={`table-seats-layer ${game.gameId === 'poker' ? 'inset-x-2! top-1! bottom-[min(10rem,17dvh)]! portrait:bottom-[min(11rem,20dvh)]!' : ''}`} id="table-seats-layer">
+          <div className={`table-seats-layer ${GAME_RULES[game.gameId].table.seats === 'ring' ? 'inset-x-2! top-1! bottom-[min(10rem,17dvh)]! portrait:bottom-[min(11rem,20dvh)]!' : ''}`} id="table-seats-layer">
             {opponents.map(({ player, anchor }, index) => (
               <PlayerSeat key={player.id} player={player} anchor={anchor} offset={index + 1} game={game}
                 connected={player.isBot ? undefined : present(player.id)} onPick={(seat, element) => {

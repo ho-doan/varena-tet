@@ -621,7 +621,12 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.deepEqual(await page.locator('.seat-caption small').allTextContents(), ['Bot · 0 lộc', 'Bạn · 0 lộc']);
     await page.locator('#btn-start-online').click();
     await page.locator('#btn-cao-reveal').click();
+    const compare = page.locator('#hand-reveal[data-round-stage=showdown]');
+    await compare.waitFor();
+    assert.equal(await compare.locator('[data-card-id]').count(), 6);
+    assert.equal(await compare.locator('[data-crown], [data-coin], [data-payout]:visible').count(), 0);
     await page.locator('#round-result').waitFor();
+    assert.equal(await page.locator('#round-result').getAttribute('data-round-stage'), 'settlement');
     assert.equal(await page.locator('#round-result [data-card-id]').count(), 6);
     assert.equal(await page.locator('[data-winner=true] [data-crown]').count(), 1);
     assert.equal(await page.locator('dialog[open]').count(), 0);

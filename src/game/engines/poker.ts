@@ -1,3 +1,4 @@
+import { GAME_RULES } from '../rules.ts';
 import { createDeck, formatCardText, shuffleDeck, type Card } from '../cards.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, Seat, TableState } from '../gameTypes.ts';
 import { evaluatePokerHand, nextIndex } from './shared.ts';
@@ -56,11 +57,11 @@ export function createPokerState(players: Player[], options: GameOptions): Hand 
   const small = n === 2 ? dealerIndex : (dealerIndex + 1) % n;
   const big = (small + 1) % n;
   const game: Hand = {
-    gameId: 'poker', phase: 'betting', dealerIndex, betAmount, pot: 0, street: 0,
+    gameId: 'poker', phase: GAME_RULES['poker'].opening, dealerIndex, betAmount, pot: 0, street: 0,
     board: [], deck, minRaise: betAmount, currentBet: betAmount,
     currentTurn: (big + 1) % n, results: null, log: '',
     players: players.map(({ id, name, isBot, chips }, seat) => ({
-      id, name, isBot, chips, seat, hand: [deck.pop()!, deck.pop()!], delta: 0,
+      id, name, isBot, chips, seat, hand: Array.from({ length: GAME_RULES.poker.cards }, () => deck.pop()!), delta: 0,
       folded: false, acted: false, allIn: chips === 0, bet: 0, roundBet: 0, statusText: '',
     })),
   };

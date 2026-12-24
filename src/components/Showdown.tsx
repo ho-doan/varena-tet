@@ -4,7 +4,7 @@ import { isCard, type Seat, type TableState } from '../game/gameTypes';
 import { formatScore } from '../game/components/utils';
 import { needsComparison, scoreDetail } from '../game/showdown';
 import { bestHoldem } from '../game/engines/poker';
-import { revealAtShowdown } from '../game/engines/betting';
+import { revealAtShowdown } from '../game/rules';
 import { evaluateCaoHand } from '../game/engines/cao';
 import { BINH_ROWS, checkBinhSpecial } from '../game/engines/binh';
 import { evaluateLiengHand } from '../game/engines/lieng';

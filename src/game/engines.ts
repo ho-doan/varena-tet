@@ -3,7 +3,7 @@
  * Pure ESM TypeScript — runs identically in browser and Node.js WebSocket server.
  */
 
-import type { ActionResult, GameOptions, GameState, GameStates, OnlineState, Player, PlayerAction, TableCard } from './gameTypes.ts';
+import type { ActionResult, GameOptions, GameState, GameStates, OnlineState, Player, PlayerAction } from './gameTypes.ts';
 import type { GameId } from './engines/meta.ts';
 import { GAME_META, GAME_LIST } from './engines/meta.ts';
 import { evaluatePokerHand, comparePokerEval } from './engines/shared.ts';
@@ -41,7 +41,8 @@ import {
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
 import { createPokerState, applyPokerAction } from './engines/poker.ts';
-import { revealAtShowdown } from './engines/betting.ts';
+import { visibleHand } from './rules.ts';
+import { defineRound, type RoundLifecycle } from './lifecycle.ts';
 import { createCateState, applyCateAction } from './engines/cate.ts';
 import { createSamState, applySamAction } from './engines/sam.ts';
 import {
@@ -70,9 +71,23 @@ export {
   evaluateXiDachHand,
 };
 
+export const ROUND_LIFECYCLES: { readonly [G in GameId]: RoundLifecycle<G> } = {
+  tienlen: defineRound('tienlen', createTienLenState, applyTienLenAction),
+  sam: defineRound('sam', createSamState, applySamAction),
+  phom: defineRound('phom', (p, o) => createPhomState(p, o, 'phom'), applyPhomAction),
+  tala: defineRound('tala', (p, o) => createPhomState(p, o, 'tala'), applyPhomAction),
+  cate: defineRound('cate', createCateState, applyCateAction),
+  binh: defineRound('binh', createBinhState, applyBinhAction),
+  lieng: defineRound('lieng', createLiengState, applyLiengAction),
+  cao: defineRound('cao', createCaoState, applyCaoAction),
+  to: defineRound('to', createToState, applyToAction),
+  poker: defineRound('poker', createPokerState, applyPokerAction),
+  xidach: defineRound('xidach', createXiDachState, applyXiDachAction),
+};
+
 /** A negative table total must never prevent a player from calling or going all-in. */
 export function dealAtTable(gameId: GameId, players: Player[], options: GameOptions & { betAmount: number }) {
-  const betting = gameId === 'poker' || gameId === 'lieng' || gameId === 'to';
+  const betting = ROUND_LIFECYCLES[gameId].rules.opening === 'betting';
   const seats = betting ? players.map(({ id, name, avatar, isBot }) => ({
     id, name, avatar, isBot, chips: Math.max(2000, options.betAmount * 2),
   })) : players;
@@ -83,50 +98,16 @@ export function dealAtTable(gameId: GameId, players: Player[], options: GameOpti
   return game;
 }
 
-export function createGameState<G extends GameId>(gameId: G, players: Player[], options?: GameOptions): GameStates[G];
-export function createGameState(gameId: GameId, players: Player[], options: GameOptions = {}): GameState {
-  const { minPlayers, maxPlayers } = GAME_META[gameId];
-  if (players.length < minPlayers || players.length > maxPlayers) {
-    throw new RangeError(`${gameId} requires ${minPlayers} to ${maxPlayers} players`);
-  }
-  const state = dealGame(gameId, players, options);
-  for (const seat of state.players) {
-    const avatar = players.find(p => p.id === seat.id)?.avatar;
-    if (avatar !== undefined) seat.avatar = avatar;
-  }
-  return state;
+export function createGameState<G extends GameId>(gameId: G, players: Player[], options: GameOptions = {}): GameStates[G] {
+  return ROUND_LIFECYCLES[gameId].deal(players, options);
 }
 
-function dealGame(gameId: GameId, players: Player[], options: GameOptions): GameState {
-  switch (gameId) {
-    case 'tienlen': return createTienLenState(players, options);
-    case 'sam': return createSamState(players, options);
-    case 'phom': case 'tala': return createPhomState(players, options, gameId);
-    case 'cate': return createCateState(players, options);
-    case 'binh': return createBinhState(players, options);
-    case 'lieng': return createLiengState(players, options);
-    case 'cao': return createCaoState(players, options);
-    case 'to': return createToState(players, options);
-    case 'poker': return createPokerState(players, options);
-    case 'xidach': return createXiDachState(players, options);
-    default: throw new Error(`Unknown gameId: ${gameId}`);
-  }
+function runAction<G extends GameId>(id: G, state: GameStates[G], player: string, action: PlayerAction, now?: number) {
+  return ROUND_LIFECYCLES[id].act(state, player, action, now);
 }
 
-export function applyAction(state: GameState, playerId: string, action: PlayerAction): ActionResult {
-  switch (state.gameId) {
-    case 'tienlen': return applyTienLenAction(state, playerId, action);
-    case 'sam': return applySamAction(state, playerId, action);
-    case 'phom': case 'tala': return applyPhomAction(state, playerId, action);
-    case 'cate': return applyCateAction(state, playerId, action);
-    case 'binh': return applyBinhAction(state, playerId, action);
-    case 'lieng': return applyLiengAction(state, playerId, action);
-    case 'cao': return applyCaoAction(state, playerId, action);
-    case 'to': return applyToAction(state, playerId, action);
-    case 'poker': return applyPokerAction(state, playerId, action);
-    case 'xidach': return applyXiDachAction(state, playerId, action);
-    default: return { ok: false, error: 'Game không hỗ trợ.' };
-  }
+export function applyAction(state: GameState, playerId: string, action: PlayerAction, now?: number): ActionResult {
+  return runAction(state.gameId, state, playerId, action, now);
 }
 
 /**
@@ -136,6 +117,8 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
   const showAll = state.phase === 'gameover';
   const clone: OnlineState = {
     turnEndsAt: state.turnEndsAt,
+    dealEndsAt: state.dealEndsAt,
+    settledAt: state.settledAt,
     ...(state.gameId === 'poker' && { board: state.board.map(card => ({ ...card })), minRaise: state.minRaise }),
     ...(state.gameId === 'sam' && { samInstantWin: state.samInstantWin, samCaller: state.samCaller }),
     ...(state.gameId === 'tienlen' && {
@@ -181,18 +164,6 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
 
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
-    let visibleHand: TableCard[];
-    if (isSelf || (state.gameId === 'tienlen' && p.declaredPigs) || revealAtShowdown(state, p)) {
-      visibleHand = p.hand.map((c) => ({ ...c }));
-    } else if (state.gameId === 'to') {
-      // In Xì Tố, card 0 is hidden hole card; cards 1+ are face-up
-      visibleHand = p.hand.map((c, i) => (i === 0 ? { hidden: true } : { ...c }));
-    } else if (state.gameId === 'cao') {
-      visibleHand = p.hand.map((c, i) => (p.revealed && p.revealed[i] ? { ...c } : { hidden: true }));
-    } else {
-      visibleHand = p.hand.map(() => ({ hidden: true }));
-    }
-
     // A private evaluation can also leak through status text while cards are face down.
     let statusText = p.statusText;
     if (!showAll && !isSelf) {
@@ -207,7 +178,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       openingScore: p.openingScore,
       isBot: p.isBot,
       seat: p.seat,
-      hand: visibleHand,
+      hand: visibleHand(state, p, isSelf),
       ...(p.finishCards && { finishCards: p.finishCards }),
       ...(p.declaredPigs && { declaredPigs: true }),
       ...(showAll && p.pigCall && { pigCall: p.pigCall }),

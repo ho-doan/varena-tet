@@ -1,5 +1,5 @@
-import { isCard, type CatePlay, type Seat, type TableCard, type TableState } from '../gameTypes.ts';
-import { revealAtShowdown } from '../engines/betting.ts';
+import type { CatePlay, Seat, TableCard, TableState } from '../gameTypes.ts';
+import { GAME_RULES, visibleHand } from '../rules.ts';
 
 // Starting at six o'clock, increasing seat numbers go left, up, then right.
 // Translate by the same fraction of each seat's size to keep it inside the felt.
@@ -36,15 +36,15 @@ export function getCateResultCards(seat: Seat, tricks: CatePlay[][]): TableCard[
 }
 
 export function getOpponentDisplayCards(op: Seat, gs: TableState, showAll: boolean): TableCard[] {
-  const hand = op.hand || [];
-  if ((showAll && revealAtShowdown(gs, op)) || op.declaredPigs) return hand.map((c) => (!isCard(c) ? { hidden: true } : c));
-  if (gs.gameId === 'to') {
-    // Xì Tố: card 0 is always secret hole card; cards 1+ are face-up
-    return hand.map((c, i) => (i === 0 || !isCard(c) ? { hidden: true } : c));
+  return visibleHand(gs, op, false, showAll);
+}
+
+export function resultCards(game: TableState, seat: Seat, self: boolean): TableCard[] {
+  const { results } = GAME_RULES[game.gameId].table;
+  if (results === 'lastTrick') return getCateResultCards(seat, game.cateTricks ?? []);
+  if (results === 'finish') {
+    if (seat.finishCards) return seat.finishCards;
+    if (!seat.hand.length && seat.seat === game.lastPlayerIndex && game.lastCombo) return game.lastCombo.cards;
   }
-  if (gs.gameId === 'cao') {
-    // Bài Cào: reveal only cards already flipped by player/bot
-    return hand.map((c, i) => (op.revealed?.[i] && isCard(c) ? c : { hidden: true }));
-  }
-  return hand.map(() => ({ hidden: true }));
+  return visibleHand(game, seat, self);
 }

@@ -1,9 +1,6 @@
 import type { TableState, PlayerResult } from './gameTypes.ts';
 
-export function needsComparison(game: TableState) {
-  if (['lieng', 'to', 'poker'].includes(game.gameId)) return game.players.filter(p => !p.folded).length > 1;
-  return ['cao', 'binh', 'xidach', 'phom', 'tala'].includes(game.gameId);
-}
+export { needsComparison } from './rules.ts';
 
 const amount = (n: number) => n.toLocaleString('vi-VN');
 const signed = (n: number) => (n > 0 ? '+' : '') + amount(n);

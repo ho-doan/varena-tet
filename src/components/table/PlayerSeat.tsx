@@ -1,3 +1,4 @@
+import { GAME_RULES, phaseRule } from '../../game/rules';
 import { isCard, type Seat, type TableState } from '../../game/gameTypes';
 import { getOpponentDisplayCards, seatPoint } from '../../game/table/seats';
 import { formatScore, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
@@ -45,7 +46,7 @@ interface SeatProps {
 
 function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
   const cards = player.finishCards ?? getOpponentDisplayCards(player, game, game.phase === 'gameover');
-  if (game.gameId === 'binh' && cards.length === 13 && cards.every(isCard)) {
+  if (GAME_RULES[game.gameId].table.results === 'rows' && cards.length === GAME_RULES[game.gameId].cards && cards.every(isCard)) {
     return <div className="seat-binh-grid">
       {[cards.slice(0, 3), cards.slice(3, 8), cards.slice(8)].map((row, i) => (
         <div className="seat-binh-row" key={i}>
@@ -64,15 +65,16 @@ function OpponentHand({ player, game }: Pick<SeatProps, 'player' | 'game'>) {
 
 export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: SeatProps) {
   const effects = usePlayerEffects(player.id);
+  const { table } = GAME_RULES[game.gameId];
   const showAll = game.phase === 'gameover';
-  const open = showAll || game.gameId === 'to' || game.gameId === 'cao' || (!!player.finishCards && player.seat !== game.lastPlayerIndex) ||
+  const open = showAll || table.opponents !== 'count' || (!!player.finishCards && player.seat !== game.lastPlayerIndex) ||
     !!player.declaredPigs || (game.phase === 'catching' && game.pigTargets?.includes(player.id));
-  const isTurn = !showAll && !game.fourPairsWindow && game.gameId !== 'binh' && game.gameId !== 'cao' && game.players[game.currentTurn]?.id === player.id;
+  const isTurn = !showAll && !game.fourPairsWindow && phaseRule(game)?.mode !== 'simultaneous' && game.players[game.currentTurn]?.id === player.id;
   const count = player.handCount ?? player.hand.length;
   const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
   const stamp = getSeatStamp(player);
   const ready = (game.gameId === 'binh' && player.submitted) || (game.gameId === 'cao' && player.done);
-  const poker = game.gameId === 'poker';
+  const poker = table.seats === 'ring';
   const tablePosition = poker ? seatPoint(offset, game.players.length) : undefined;
   return (
     <div ref={effects.ref} style={tablePosition}
@@ -109,7 +111,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
       {open && <div className={`seat-cards-row is-open w-full min-w-0 [&>.card]:min-w-0 [&>.card]:max-w-[45%] [&>.card]:shrink! [&>.card]:aspect-[5/7] [&>.card]:h-auto! [&>.card+.card]:-ml-[min(18%,14px)]! ${game.gameId === 'binh' ? 'is-binh-showdown' : ''}`}>
         <OpponentHand game={game} player={player} />
       </div>}
-      {(game.gameId === 'phom' || game.gameId === 'tala') && <PhomCards seat={player} />}
+      {table.center === 'stock' && <PhomCards seat={player} />}
       {stamp && <span className="seat-stamp" data-tone={stamp.tone}>{stamp.text}</span>}
     </div>
   );

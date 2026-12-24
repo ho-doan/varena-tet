@@ -99,6 +99,8 @@ export interface PlayerResult {
 
 // Common fields consumed by the table for both local and server-projected games.
 export interface TableState {
+  dealEndsAt?: number;
+  settledAt?: number;
   turnEndsAt?: number;
   fourPairsWindow?: boolean;
   gameId: GameId;

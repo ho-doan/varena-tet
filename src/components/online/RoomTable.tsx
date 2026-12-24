@@ -1,3 +1,4 @@
+import { GAME_RULES } from '../../game/rules';
 import { useEffect, useState } from 'react';
 import { seatPoint } from '../../game/table/seats';
 import { GAME_LIST, GAME_META, isGameId } from '../../game/engines/meta';
@@ -61,6 +62,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
     ? realtime.status === 'connected'
     : (p.id === r.hostId || p.ready) && connected(p)).length;
   const meta = GAME_META[r.gameId];
+  const { settings } = GAME_RULES[r.gameId];
   const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
   const [watchedDeal, setWatchedDeal] = useState<number | null>(null);
   const [details, setDetails] = useState(false);
@@ -217,7 +219,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       )}
     </>}>
     {reviewingHand ? <RoundResult game={game} viewerId={me?.id} bottomSeat={game.players.find(p => p.id === me?.id)?.seat}
-      details={details} animate={false} /> : <>
+      details={details} clockOffset={realtime.clockOffset} /> : <>
     <div className="seat-grid room-felt relative z-3 w-full flex-1 @container text-[#fff0c6]" data-seats={r.maxPlayers}>
       <div className="room-felt-mark absolute top-1/2 left-1/2 grid w-[38%] min-w-0 -translate-1/2 justify-items-center gap-1.5 text-center text-(--ink-secondary)">
         {live ? <div id="watch-table" className="w-full min-w-0 max-md:[zoom:.68] max-md:[&_.center-banner]:p-1! max-md:[&_.center-banner]:text-base! [&_.center-cards]:max-w-full"><CenterArena game={live} /></div> : <>
@@ -254,15 +256,15 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
           onChange={event => realtime.changeGame(r.gameId, Number(event.currentTarget.value))}>
           {Array.from(new Set([50, 100, 250, 500, r.betAmount])).map(n => <option key={n} value={n}>{n}</option>)}
         </select></label>
-        {r.gameId === 'tienlen' && <details className="room-rules w-full min-w-0">
+        {settings.includes('tienLenRules') && <details className="room-rules w-full min-w-0">
           <summary className="cursor-pointer py-2 font-semibold text-(--brass-bright)">Luật Tiến Lên</summary>
           <TienLenSettings key={r.hostId} rules={r.tienLenRules} onClose={() => setSettingsOpen(false)}
             onSave={canManage ? value => realtime.setTienLenRules(value) : undefined} />
         </details>}
-        {r.gameId === 'sam' && <SamSettings enabled={r.samInstantWin}
+        {settings.includes('samInstantWin') && <SamSettings enabled={r.samInstantWin}
           onChange={canManage ? value => realtime.setSamInstantWin(value) : undefined} />}
-        {(r.gameId === 'phom' || r.gameId === 'tala') && <PhomSettings fish={r.gameId === 'phom' ? r.phomFish : undefined} progressive={r.phomProgressive}
-          onFish={canManage && r.gameId === 'phom' ? value => realtime.setPhomFish(value) : undefined}
+        {settings.includes('phomProgressive') && <PhomSettings fish={settings.includes('phomFish') ? r.phomFish : undefined} progressive={r.phomProgressive}
+          onFish={canManage && settings.includes('phomFish') ? value => realtime.setPhomFish(value) : undefined}
           onProgressive={canManage ? value => realtime.setPhomProgressive(value) : undefined} />}
         <button type="button" className="btn-gold btn-sm" onClick={() => setSettingsOpen(false)}>Xong</button>
       </div>

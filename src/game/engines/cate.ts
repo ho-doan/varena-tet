@@ -1,3 +1,4 @@
+import { GAME_RULES, initialHand } from '../rules.ts';
 import { createDeck, formatCardText, shuffleDeck, sortCardsStandard, type Card } from '../cards.ts';
 import { isCard, type ActionResult, type CatePlay, type GameOptions, type GameStates, type Player, type PlayerAction } from '../gameTypes.ts';
 import { GAME_META } from './meta.ts';
@@ -48,11 +49,11 @@ export function createCateState(players: Player[], options: GameOptions): CateSt
   const first = Math.max(0, players.findIndex(p => p.id === options.cateOpenerId));
   const state: CateState = {
     gameId: 'cate',
-    phase: 'playing',
+    phase: GAME_RULES['cate'].opening,
     betAmount: options.betAmount ?? GAME_META.cate.defaultBet,
     players: players.map((p, seat) => ({
       id: p.id, name: p.name, chips: p.chips, isBot: p.isBot, seat,
-      hand: sortCardsStandard(deck.slice(seat * 6, seat * 6 + 6)),
+      hand: sortCardsStandard(initialHand(deck, 'cate', seat)),
       tung: 0, delta: 0, statusText: '',
     })),
     currentTurn: first,

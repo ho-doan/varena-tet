@@ -2,6 +2,7 @@
  * Tiến Lên Miền Nam game engine.
  */
 
+import { GAME_RULES, initialHand, fourPairsDecision } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo, Viewer } from '../gameTypes.ts';
 import { blocksLastPig, dealKhap, evaluatePigGuess, khapUnits, normalizeTienLenRules, pigUnits, type TienLenRules } from './tienlenRules.ts';
 import type { Card, Rank } from '../cards.ts';
@@ -272,7 +273,7 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
     chips: p.chips ?? 2000,
     isBot: Boolean(p.isBot),
     seat: idx,
-    hand: sortCardsTienLen(deck.slice(idx * 13, (idx + 1) * 13)),
+    hand: sortCardsTienLen(initialHand(deck, 'tienlen', idx)),
     passed: false,
     finishedRank: null,
     delta: 0,
@@ -303,7 +304,7 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
     pigTargets: [],
     settlements: [],
     gameId: 'tienlen',
-    phase: 'playing',
+    phase: GAME_RULES['tienlen'].opening,
     betAmount,
     players: pStates,
     currentTurn: starter,
@@ -353,7 +354,7 @@ export function createTienLenState(players: Player[], options: GameOptions): Gam
   return state;
 }
 
-export const FOUR_PAIRS_SECONDS = 5;
+export const FOUR_PAIRS_SECONDS = fourPairsDecision.seconds;
 
 function readyToSettle(state: Match) {
   return state.finishOrder.length > 0 && (state.tienLenRules.payout !== 'rank' ||

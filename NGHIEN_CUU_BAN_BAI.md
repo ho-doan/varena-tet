@@ -4,6 +4,58 @@ Ngày 23/12/2026 · Web di động và máy tính
 
 ## Cập nhật sau khi triển khai
 
+### Vòng đời chung của 11 trò
+
+[RoundLifecycle](src/game/lifecycle.ts) quy định cách chia bài và nhận hành động của từng trò. [Danh sách 11 trò](src/game/engines.ts) nối hai thao tác này với [GameRules](src/game/rules.ts). Cả trình duyệt và máy chủ đều dùng các khai báo đó. [Luật bàn](LUAT_CHOI.md) mô tả chi tiết cách so bài và tính tiền.
+
+| Giai đoạn | Điều gì xảy ra |
+|---|---|
+| Chờ bàn | Chọn trò, ghế và tùy chọn. Chủ bàn bắt đầu khi đủ người. |
+| Chia | Tạo ván mới. Mỗi ghế nhận số lá đã khai báo. Có thể chơi ngay trong lúc chạy hiệu ứng chia. Tới trắng bỏ qua các lượt đánh. |
+| Chơi | Xét hành động theo giai đoạn, sau đó bộ xử lý của trò kiểm tra lượt, bộ bài và điều kiện thắng. |
+| Xử lý cuối lượt hoặc ván | Tiến Lên có thể chờ chặt, tự khai hoặc bắt heo. Nếu còn chơi thì quay lại lượt đánh. Báo Sâm đầu ván vẫn là bước mở đầu của Sâm. |
+| So và hiện bài | Khi cần so bài, hiện bài hợp lệ trước 0,9 giây. Phỏm có cá hiện cá 2,8 giây. Tiến Lên có thể giữ bộ cuối 1,8 giây. Khi không có gì cần so hay trình diễn thì bỏ qua bước này. |
+| Hiện tiền | Hiện số lộc và hiệu ứng thanh toán trong 1,8 giây. |
+| Kết quả | Người chơi xem chi tiết, xác nhận ván tiếp hoặc trở về bàn. Mỗi ván mới tạo trạng thái riêng. |
+
+**Thời điểm ghi điểm.** Bộ xử lý tính tiền một lần khi chốt ván. Máy chủ gửi mốc `settledAt` để người đang xem và người kết nối lại biết phần nào của kết quả đang diễn ra. Chạm bỏ qua, xem lại hoặc nhận lại dữ liệu không làm phát sinh thêm một lần thanh toán. Khi chơi cùng máy, trình duyệt giữ mốc giờ này.
+
+| Trò | Lá lúc chia mỗi ghế | Giữa bàn | Đối thủ khi đang chơi | Khi kết thúc |
+|---|---:|---|---|---|
+| Tiến Lên | 13 | Bộ vừa đánh | Số lá, bài đã về hoặc tự khai | Bộ cuối, khạp và bài còn lại theo luật bàn |
+| Sâm Lốc | 10 | Bộ vừa đánh | Số lá | Bộ cuối và bài còn lại |
+| Phỏm | 9, ghế đầu 10 | Nọc, lá đánh, cá nếu bật | Số lá, bài rác và phỏm đã hạ | Cá nếu bật, phỏm và điểm rác |
+| Tá Lả | 9, ghế đầu 10 | Nọc, lá đánh | Số lá, bài rác và phỏm đã hạ | Phỏm, bài gửi và điểm rác |
+| Cát Tê | 6 | Vòng đánh | Số lá, lượt úp hoặc ngửa | Vòng cuối, giữ úp lá đã úp trên bàn |
+| Mậu Binh | 13 | Cược mỗi chi | Số lá, tình trạng báo binh | Ba chi 3–5–5 |
+| Liêng | 3 | Pot | Số lá | Chỉ mở bài người còn so |
+| Bài Cào | 3 | Pot | Mở từng lá đã lật | Ba lá và điểm |
+| Xì Tố | 2, sau đó thêm tối đa 3 | Pot và mức tố | Lá đầu úp, các lá khác ngửa | Chỉ mở lá úp của người còn so |
+| Poker | 2 | Pot và tối đa 5 lá chung | Số lá, ghế theo vòng tròn | Chỉ mở bài người còn so |
+| Xì Dách | 2, có thể rút thêm | Cược bàn | Số lá | So từng nhà con với cái |
+
+### Hành động theo giai đoạn
+
+Mỗi dòng dưới đây tương ứng một hoặc nhiều khai báo `PhaseRule`. Máy chủ kiểm tra loại hành động trước khi chuyển cho trò. Có tên trong danh sách vẫn phải thỏa điều kiện cụ thể của lượt. Ví dụ, nút Ăn chỉ sáng khi ghép được phỏm hợp lệ.
+
+| Trò và giai đoạn | Hành động | Thời gian |
+|---|---|---|
+| Tiến Lên | Đánh, bỏ, bật hoặc tắt canh 4 đôi | 15 giây mỗi lượt |
+| Tiến Lên khi đang canh | Chặt bằng 4 đôi thông hoặc từ chối | 5 giây chung |
+| Tiến Lên khi xét heo | Tự khai hoặc bỏ qua, sau đó bắt hoặc bỏ qua nếu bật luật tương ứng | 5 giây mỗi quyết định |
+| Sâm Lốc | Báo hoặc bỏ báo, sau đó đánh hoặc bỏ lượt | 15 giây mỗi lượt |
+| Phỏm | Bốc hoặc ăn, đánh | 15 giây cho cả lượt |
+| Tá Lả | Như Phỏm, thêm gửi và kết thúc gửi | 15 giây cho cả lượt |
+| Cát Tê | Đánh ngửa hoặc úp | 15 giây mỗi lượt |
+| Mậu Binh | Đổi chỗ, tự xếp, báo binh | 45 giây đồng thời |
+| Bài Cào | Lật một lá hoặc lật hết | 15 giây đồng thời |
+| Liêng, Xì Tố, Poker | Xem hoặc theo, tố, tất tay, úp bỏ | 15 giây mỗi lượt |
+| Xì Dách | Rút hoặc dằn | 15 giây mỗi lượt |
+
+Khi hai người chuyền máy, Mậu Binh và Bài Cào cấp riêng thời gian cho từng ghế. Bàn online dùng chung hạn chót cho các ghế hành động đồng thời. [Đồng hồ và hành động khi hết giờ](src/game/turns.ts)
+
+**Chọn nơi sửa.** Đổi hành động hoặc thời gian ở `PhaseRule`. Đổi số lá ban đầu và tùy chọn ở `GameRules`. Đổi bố trí, phần bài công khai và kiểu kết quả ở `TableRules`. Hàm `visibleHand` thực thi quyền xem bài cho cả bàn tại máy và dữ liệu gửi qua mạng. Với thay đổi về sức mạnh bộ, phạt hoặc chia tiền, sửa bộ xử lý riêng trong [engines](src/game/engines/) và thêm ván mẫu trong [kiểm thử luật](tests/engines.test.ts). [Kiểm thử dùng chung](tests/regressions.test.ts) kiểm tra cả 11 trò.
+
 **Khi xoay ngang**, Tiến Lên và Sâm xếp hạng và chất của bộ trước cạnh nhau trong dải cao 24 px. Bộ mới ở trước, có hình chất lớn và tên người vừa đánh khi không có thông báo chặt hoặc báo Sâm. Tay bài trên điện thoại đặt hạng và chất vào phần còn lộ của từng lá. [Bộ vừa đánh](src/components/table/CenterArena.tsx) · [Kiểu lá và kích thước](src/styles/game.css)
 
 **Khi xếp Mậu Binh**, ba chi nằm cạnh nhau trên màn hình ngang thấp. Màn dọc vẫn dùng ba hàng. Thứ tự từ trái sang phải hoặc từ trên xuống là chi 3, chi 2, chi 1. Mỗi lá có một hạng và một hình chất SVG. Đổi chỗ bằng hai lần chạm. Khi xem kết quả bàn bốn người ở màn ngang, ghế trái và phải xếp bài thành ba hàng 3/5/5. Ghế trên và dưới trải 13 lá thành ba nhóm trên một hàng. [Màn xếp](src/components/table/ViewerHand.tsx) · [Màn kết quả](src/components/RoundResult.tsx)

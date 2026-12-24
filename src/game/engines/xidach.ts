@@ -2,6 +2,7 @@
  * Xì Dách (Vietnamese Blackjack) game engine.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import { createDeck, shuffleDeck } from '../cards.ts';
@@ -64,8 +65,8 @@ export function createXiDachState(players: Player[], options: GameOptions): Game
   const dealerIndex = options.dealerIndex ?? (players.length - 1);
   let offset = 0;
   const pStates: GameStates['xidach']['players'] = players.map((p, idx) => {
-    const hand = deck.slice(offset, offset + 2);
-    offset += 2;
+    const hand = initialHand(deck, 'xidach', idx);
+    offset += hand.length;
     const isDealer = idx === dealerIndex;
     return {
       id: p.id,
@@ -85,7 +86,7 @@ export function createXiDachState(players: Player[], options: GameOptions): Game
   const firstCon = nextIndex(pStates.length, dealerIndex, (i) => i !== dealerIndex);
   return {
     gameId: 'xidach',
-    phase: 'playing',
+    phase: GAME_RULES['xidach'].opening,
     betAmount,
     dealerIndex,
     deck: deck.slice(offset),

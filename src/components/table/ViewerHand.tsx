@@ -1,3 +1,5 @@
+import { GAME_RULES } from '../../game/rules';
+import { dealDelay } from '../../game/lifecycle';
 import type { CSSProperties, ReactNode } from 'react';
 import { formatScore, getAvatarUrl } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
@@ -21,6 +23,7 @@ interface Props {
 export function ViewerHand({ frame, controls, children, onChat }: Props) {
   const { game, viewer, isMyTurn, deal } = frame;
   const effects = usePlayerEffects(viewer.id);
+  const { table, cards } = GAME_RULES[game.gameId];
   const showAll = game.phase === 'gameover';
   const { displayHand, handSummary, meldGroups } = selectHand(game, viewer, isMyTurn, controls.sortOrder === 'group');
   const samSelection = game.gameId === 'sam' && game.phase === 'playing' && controls.selected.length
@@ -30,12 +33,12 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
     : !canBeatSam(samCombo, game.lastCombo ?? null) ? 'Chưa đủ lớn'
     : samSelection.length === viewer.hand.length && samSelection.every(c => c.r === 2) && (game.samCaller ?? viewer.seat) === viewer.seat
       ? 'Thúi heo cuối!' : samCombo.label;
-  const binh = game.gameId === 'binh' && viewer.hand.length === 13 ? validateBinhArrangement(viewer.hand) : null;
+  const binh = table.results === 'rows' && viewer.hand.length === cards ? validateBinhArrangement(viewer.hand) : null;
   const special = binh && checkBinhSpecial(viewer.hand);
-  const poker = game.gameId === 'poker';
-  const phom = game.gameId === 'phom' || game.gameId === 'tala';
+  const poker = table.center === 'community';
+  const phom = table.center === 'stock';
   const canSelect = controls.queueable || (game.phase === 'playing' && isMyTurn &&
-    (game.gameId === 'tienlen' || game.gameId === 'sam' || game.gameId === 'cate' || (phom && game.turnStep !== 'send')));
+    (table.center === 'combination' || table.center === 'trick' || (phom && game.turnStep !== 'send')));
   // Reserve a whole last card and at least 32% of every other face for tapping.
   const gaps = Math.max(0, displayHand.length - 1);
   const stageWidth = poker ? 'w-[42%]' : binh || game.gameId === 'cate' || game.players.length === 2
@@ -93,15 +96,15 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
             [&>*]:w-(--face)! [&>*]:h-auto! [&>*]:aspect-[12/17] [&_.pip]:text-[calc(var(--face)*.2)]!
             ${poker ? 'py-1' : 'pt-[clamp(16px,4dvh,2.25rem)] pb-[min(1dvh,.75rem)]'}`}>
             {displayHand.map((card, i) => {
-              if (game.gameId === 'cao') return (
-                <FlipCard key={card.id} card={card} index={i} delay={deal ? i * 70 : undefined}
+              if (table.opponents === 'flipped') return (
+                <FlipCard key={card.id} card={card} index={i} delay={deal ? dealDelay(game.gameId, i) : undefined}
                   flipped={showAll || !!viewer.revealed?.[i] || controls.flipping.includes(i)} onFlip={controls.flip} />
               );
               const eaten = viewer.eaten?.some(c => c.id === card.id);
-              const hole = game.gameId === 'to' && i === 0 && !showAll;
+              const hole = table.opponents === 'firstHidden' && i === 0 && !showAll;
               return <CardFace key={card.id} card={card} size={displayHand.length >= 9 ? 'md' : 'lg'}
                 meldGroup={meldGroups.get(card.id)} extraClass={eaten ? 'is-eaten-card' : ''} badge={hole ? 'Lá úp' : eaten ? 'Đã ăn' : ''}
-                delay={deal && !controls.sortOrder ? i * 34 : undefined} zIndex={i + 1} selected={controls.selected.includes(card.id)}
+                delay={deal && !controls.sortOrder ? dealDelay(game.gameId, i) : undefined} zIndex={i + 1} selected={controls.selected.includes(card.id)}
                 onClick={canSelect ? () => controls.select(card.id) : undefined} />;
             })}
           </div>

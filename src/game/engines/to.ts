@@ -2,6 +2,7 @@
  * Xì Tố (5-card Hong Kong Poker) game engine.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import {
   createDeck,
@@ -23,8 +24,8 @@ export function createToState(players: Player[], options: GameOptions): GameStat
   const betAmount = options.betAmount || GAME_META.to.defaultBet;
   let offset = 0;
   const pStates: GameStates['to']['players'] = players.map((p, idx) => {
-    const hand = deck.slice(offset, offset + 2);
-    offset += 2;
+    const hand = initialHand(deck, 'to', idx);
+    offset += hand.length;
     return {
       id: p.id,
       name: p.name,
@@ -45,7 +46,7 @@ export function createToState(players: Player[], options: GameOptions): GameStat
   const deckRest = deck.slice(offset);
   const state: GameStates['to'] = {
     gameId: 'to',
-    phase: 'betting',
+    phase: GAME_RULES['to'].opening,
     street: 2,
     betAmount,
     pot: betAmount * pStates.length,

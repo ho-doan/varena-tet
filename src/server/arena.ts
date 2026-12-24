@@ -1,11 +1,11 @@
 /** Shared authoritative room rules. Node pushes updates, Sites pulls snapshots on demand. */
-import { needsComparison } from '../game/showdown.ts';
+import { GAME_RULES, needsComparison, phaseRule } from '../game/rules.ts';
 import { BOT_NAMES, isGameId, type GameId } from '../game/engines/meta.ts';
-import { isPlayerAction, tableScore, type GameState, type Seat } from '../game/gameTypes.ts';
+import { isPlayerAction, tableScore, type GameState } from '../game/gameTypes.ts';
 import { GAME_META, dealAtTable, sanitizeStateForPlayer } from '../game/engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../game/turns.ts';
 import { nextPokerDealer } from '../game/engines/poker.ts';
-import { chooseBotAction, interruptingBot } from '../game/bots.ts';
+import { chooseBotAction, nextBot } from '../game/bots.ts';
 import { normalizeTienLenRules, type TienLenRules } from '../game/engines/tienlenRules.ts';
 import { tienLenOpeningOrder } from '../game/engines/tienlen.ts';
 import { isAvatar } from '../game/components/constants.ts';
@@ -177,7 +177,7 @@ export function createArena(pull = false) {
         serverTime: Date.now(),
         room: {
           deal: room.deal,
-          phomFish: room.gameId === 'phom' && room.phomFish,
+          phomFish: GAME_RULES[room.gameId].settings.includes('phomFish') && room.phomFish,
           phomProgressive: room.phomProgressive,
           samInstantWin: room.samInstantWin,
           tienLenRules: room.tienLenRules,
@@ -228,7 +228,7 @@ export function createArena(pull = false) {
     const game = room.gameState;
     if (!game?.turnEndsAt || Date.now() < game.turnEndsAt) return false;
     const wasWaiting = game.fourPairsWindow;
-    const optional = game.gameId === 'tienlen' && (game.phase === 'catching' || game.phase === 'declaring');
+    const optional = phaseRule(game)?.mode === 'decision';
     const expired = expireTurn(game);
     for (const p of room.players) {
       if (!optional && !p.isBot && expired.includes(p.id)) p.afk = true;
@@ -259,16 +259,7 @@ export function createArena(pull = false) {
     clearBotTimer(room);
     if (!room.gameState || room.gameState.phase === 'gameover' || room.gameState.fourPairsWindow) return;
 
-    let botPlayer: Seat | undefined;
-    if (room.gameId === 'binh' && room.gameState.phase === 'arranging') {
-      botPlayer = room.gameState.players.find((p) => p.isBot && !p.submitted);
-    } else if (room.gameId === 'cao' && room.gameState.phase === 'reveal') {
-      botPlayer = room.gameState.players.find((p) => p.isBot && !p.done);
-    } else {
-      const cur = interruptingBot(room.gameState) ?? room.gameState.players[room.gameState.currentTurn];
-      if (cur && cur.isBot) botPlayer = cur;
-    }
-
+    const botPlayer = nextBot(room.gameState);
     if (!botPlayer) return;
 
     if (pull && !due) {
@@ -558,11 +549,11 @@ export function createArena(pull = false) {
     }
 
     if (msg.type === 'room:phom_fish' || msg.type === 'room:phom_progressive') {
-      if (msg.type === 'room:phom_fish' && room.gameId !== 'phom') {
+      if (msg.type === 'room:phom_fish' && !GAME_RULES[room.gameId].settings.includes('phomFish')) {
         sendJson(ws, { type: 'error', error: 'Chỉ bàn Phỏm được bật tính cá.' });
         return;
       }
-      if (room.hostId !== meta.playerId || !['phom', 'tala'].includes(room.gameId) || typeof msg.enabled !== 'boolean') {
+      if (room.hostId !== meta.playerId || !GAME_RULES[room.gameId].settings.includes('phomProgressive') || typeof msg.enabled !== 'boolean') {
         sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Phỏm hoặc Tá Lả được đổi tùy chọn này.' });
         return;
       }
@@ -573,7 +564,7 @@ export function createArena(pull = false) {
     }
 
     if (msg.type === 'room:sam_instant_win') {
-      if (room.hostId !== meta.playerId || room.gameId !== 'sam' || typeof msg.enabled !== 'boolean') {
+      if (room.hostId !== meta.playerId || !GAME_RULES[room.gameId].settings.includes('samInstantWin') || typeof msg.enabled !== 'boolean') {
         sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Sâm Lốc được đổi luật tới trắng.' });
         return;
       }
@@ -583,7 +574,7 @@ export function createArena(pull = false) {
     }
 
     if (msg.type === 'room:tienlen_rules') {
-      if (room.hostId !== meta.playerId || room.gameId !== 'tienlen') {
+      if (room.hostId !== meta.playerId || !GAME_RULES[room.gameId].settings.includes('tienLenRules')) {
         sendJson(ws, { type: 'error', error: 'Chỉ chủ phòng Tiến Lên được đổi luật.' });
         return;
       }

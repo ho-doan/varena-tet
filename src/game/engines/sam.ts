@@ -1,3 +1,4 @@
+import { GAME_RULES, initialHand } from '../rules.ts';
 import { createDeck, shuffleDeck, sortCardsTienLen, tlRankValue, formatCardText, RANK_LABEL, SUIT_COLOR, type Card } from '../cards.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, TienLenCombo, Viewer } from '../gameTypes.ts';
 import { rankPlayHints } from './playHints.ts';
@@ -76,13 +77,13 @@ export function samInstantHand(hand: Card[]) {
 export function createSamState(players: Player[], options: GameOptions): SamState {
   const deck = shuffleDeck(createDeck());
   const seats = players.map(({ id, name, chips, isBot }, seat) => ({
-    id, name, chips, isBot, seat, hand: sortCardsTienLen(deck.slice(seat * 10, seat * 10 + 10)),
+    id, name, chips, isBot, seat, hand: sortCardsTienLen(initialHand(deck, 'sam', seat)),
     passed: false, delta: 0, statusText: '',
   }));
   const opener = seats.find(p => p.id === options.samOpenerId) ??
     seats.reduce((a, b) => tlRankValue(a.hand[0].r) <= tlRankValue(b.hand[0].r) ? a : b);
   const state: SamState = {
-    gameId: 'sam', phase: 'declaring', players: seats, currentTurn: opener.seat, opener: opener.seat,
+    gameId: 'sam', phase: GAME_RULES['sam'].opening, players: seats, currentTurn: opener.seat, opener: opener.seat,
     betAmount: options.betAmount ?? GAME_META.sam.defaultBet, samInstantWin: options.samInstantWin ?? true,
     samCaller: null, lastCombo: null, lastPlayerIndex: null, trickHistory: [], playedCards: [], settlements: [],
     log: `${opener.name} có báo Sâm không?`, results: null,

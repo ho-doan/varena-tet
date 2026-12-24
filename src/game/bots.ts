@@ -3,6 +3,7 @@
  * Shared between client-side Bot mode and Node.js WebSocket server bot seats.
  */
 
+import { awaitingAction, phaseRule } from './rules.ts';
 import type { GameState, GameStates, PlayerAction } from './gameTypes.ts';
 import { bestHoldem, pokerOptions } from './engines/poker.ts';
 import { fixedBetOptions } from './engines/betting.ts';
@@ -22,6 +23,13 @@ import { pigKind, pigOptions } from './engines/tienlenRules.ts';
 import { activeEaten, phomCardPoint, talaSends } from './engines/phom.ts';
 import { canPlayCate } from './engines/cate.ts';
 import { samPlays, suggestSam } from './engines/sam.ts';
+
+export function nextBot(state: GameState) {
+  if (state.phase === 'gameover' || state.fourPairsWindow) return;
+  if (phaseRule(state)?.mode === 'simultaneous') return state.players.find(p => p.isBot && awaitingAction(p));
+  const actor = interruptingBot(state) ?? state.players[state.currentTurn];
+  return actor?.isBot ? actor : undefined;
+}
 
 export function interruptingBot(state: GameState) {
   if (state.gameId !== 'tienlen' || state.phase !== 'playing' || !state.lastCombo) return;

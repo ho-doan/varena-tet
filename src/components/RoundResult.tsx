@@ -1,3 +1,5 @@
+import { GAME_RULES } from '../game/rules';
+import { useRoundView } from './table/useRoundView';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { khapUnits } from '../game/engines/tienlenRules';
 import { GAME_META } from '../game/engines/meta';
@@ -6,7 +8,7 @@ import { formatScore, getAvatarUrl } from '../game/components/utils';
 import { formatCardText, RANK_LABEL, SUIT_SYMBOL } from '../game/cards';
 import { needsComparison, roundAwards } from '../game/showdown';
 import { isCard, type Seat, type TableCard, type TableState } from '../game/gameTypes';
-import { getCateResultCards, getOpponentDisplayCards, seatPoint } from '../game/table/seats';
+import { resultCards, seatPoint } from '../game/table/seats';
 import { CardBack, CardFace } from './cards/PlayingCard';
 import { CoinIcon } from './icons/TableIcons';
 import { useMotion } from './MotionSettings';
@@ -64,25 +66,24 @@ function Cards({ cards }: { cards: TableCard[] }) {
 
 type Award = ReturnType<typeof roundAwards>[number];
 
-function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
-  game: TableState; seat: Seat; award: Award; bottomSeat: number; onChat?: () => void;
+function ResultSeat({ game, seat, award, bottomSeat, onChat, revealing }: {
+  game: TableState; seat: Seat; award: Award; bottomSeat: number; revealing: boolean; onChat?: () => void;
 }) {
-  const { row, winner } = award;
+  const { row } = award;
+  const winner = !revealing && award.winner;
+  const { table } = GAME_RULES[game.gameId];
   const { ref, className } = usePlayerEffects(seat.id);
   const count = game.players.length;
   const size = count > 6 ? 'h-[21%] w-[20%]'
     : count === 2 ? 'h-[39%] w-[86%]'
-    : game.gameId === 'poker' ? 'h-[30%] w-[29%]'
+    : table.seats === 'ring' ? 'h-[30%] w-[29%]'
     : count === 3 ? 'h-[39%] w-[44%]'
-    : game.gameId === 'binh' ? (seat.seat - bottomSeat) % 2 === 0
+    : table.results === 'rows' ? (seat.seat - bottomSeat) % 2 === 0
       ? 'h-[31%] w-[44%] landscape:h-[47%] landscape:w-[52%]'
       : 'h-[31%] w-[44%] landscape:h-[90%] landscape:w-[22%]'
     : count === 4 ? 'h-[30%] w-[31%] portrait:w-[44%]' : 'h-[29%] w-[29%]';
   // Local games keep private cards in memory even after a fold.
-  let cards = game.gameId === 'cate' ? getCateResultCards(seat, game.cateTricks!)
-    : onChat ? seat.hand : getOpponentDisplayCards(seat, game, true);
-  if (seat.finishCards) cards = seat.finishCards;
-  else if (!cards.length && seat.seat === game.lastPlayerIndex && game.lastCombo) cards = game.lastCombo.cards;
+  const cards = resultCards(game, seat, !!onChat);
   const khap = seat.khap ?? [];
   const avatar = <img src={getAvatarUrl(seat, seat.seat)} data-chat-avatar={seat.id} alt=""
     className="block size-[min(22cqi,4.5dvh,2.8rem)] rounded-full border border-amber-200 object-cover" />;
@@ -96,7 +97,7 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
   return <div className={`absolute z-10 flex max-w-[40rem] flex-col items-center justify-center gap-1 text-center [container-type:size] ${size}`}
     data-result-seat={seat.id} data-winner={winner} style={seatPoint(seat.seat - bottomSeat, count)}>
     <div ref={ref} className={`result-badge relative grid max-w-full shrink-0 items-center rounded-xl border bg-[#300608ed] py-1 shadow-lg
-      ${(winner && game.gameId === 'cate') || game.gameId === 'binh' ? 'mt-[min(8cqh,1rem)]' : ''}
+      ${(winner && game.gameId === 'cate') || table.results === 'rows' ? 'mt-[min(8cqh,1rem)]' : ''}
       leading-tight ${winner ? 'border-amber-300 ring-2 ring-amber-300/25' : 'border-orange-100/25'} ${className}`}>
       {winner && <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[80%]"><Crown /></span>}
       {onChat ? <button type="button" onClick={onChat} className="result-avatar rounded-full border-0 bg-transparent p-0"
@@ -107,7 +108,7 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
           <span className="@max-[15rem]:hidden"> · </span>{bestFive}
         </span>}
       </small>
-      <strong data-payout={row.delta} className={`whitespace-nowrap tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
+      <strong style={{ visibility: revealing ? 'hidden' : undefined }} data-payout={row.delta} className={`whitespace-nowrap tabular-nums ${row.delta > 0 ? 'text-emerald-300' : row.delta < 0 ? 'text-red-300' : 'text-amber-100'}`}>
         {formatScore(row.delta)}
       </strong>
     </div>
@@ -117,7 +118,7 @@ function ResultSeat({ game, seat, award, bottomSeat, onChat }: {
       </div>
       {(seat.declaredPigs || seat.pigCall) && <div aria-label="Bài còn lại" className="min-h-0 min-w-0 flex-1"><Cards cards={cards} /></div>}
     </div>}
-    {game.gameId === 'binh'
+    {table.results === 'rows'
       ? <div className="min-h-0 w-full flex-1 [container-type:size]"><BinhCards cards={cards} /></div>
       : !!cards.length && !khap.length &&
         <div className="min-h-0 min-w-0 w-full max-h-28 flex-1"><Cards cards={cards} /></div>}
@@ -163,7 +164,7 @@ function FishReveal({ game, close }: { game: TableState; close(): void }) {
     seat, fish: seat.hand.filter(isCard).filter(card => card.r === marker.r),
   }));
   const most = Math.max(...rows.map(row => row.fish.length));
-  return <button type="button" id="fish-reveal" onClick={close}
+  return <button type="button" id="fish-reveal" data-round-stage="showdown" onClick={close}
     className="absolute inset-[4%] z-10 flex flex-col items-center justify-center gap-2 border-0 bg-transparent text-amber-100">
     <div className="flex h-[30%] w-full items-center justify-center gap-3">
       <div className="h-full w-20"><Cards cards={[marker]} /></div>
@@ -184,30 +185,28 @@ function FishReveal({ game, close }: { game: TableState; close(): void }) {
   </button>;
 }
 
-export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true }: {
-  game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean;
+export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, animate = true, clockOffset = 0 }: {
+  game: TableState; viewerId?: string; bottomSeat?: number; details: boolean; onChat?: () => void; animate?: boolean; clockOffset?: number;
 }) {
   const { reduced } = useMotion();
   const board = useRef<HTMLDivElement>(null);
   const awards = roundAwards(game);
   const fish = game.gameId === 'phom' && game.fishCard;
-  const [preview, setPreview] = useState(() => animate && (!!fish || (game.gameId === 'tienlen' && !!game.lastCombo &&
-    !game.players.some(p => p.declaredPigs || p.pigCall) && !game.pigTargets?.length)));
-  const duration = fish ? 2800 : 1800;
+  const [skipped, setSkipped] = useState(false);
+  const view = useRoundView(animate ? game : null, clockOffset);
+  const preview = animate && !details && !skipped ? view.preview : undefined;
+  const paying = animate && !details && (view.stage === 'settlement' || (skipped && view.stage === 'showdown'));
   useLayoutEffect(() => {
-    if (!preview) return;
-    if (details) { setPreview(false); return; }
-    const timer = window.setTimeout(() => setPreview(false), duration);
-    return () => window.clearTimeout(timer);
-  }, [preview, details, duration]);
+    if (details) setSkipped(true);
+  }, [details]);
   useLayoutEffect(() => {
-    if (!reduced && animate && board.current) return animatePayout(board.current);
-  }, [reduced, animate, preview]);
-  if (preview && fish) return <FishReveal game={game} close={() => setPreview(false)} />;
-  if (preview && game.lastCombo && game.lastPlayerIndex != null) {
+    if (!reduced && paying && board.current) return animatePayout(board.current);
+  }, [reduced, paying]);
+  if (preview === 'fish' && fish) return <FishReveal game={game} close={() => setSkipped(true)} />;
+  if (preview === 'lastPlay' && game.lastCombo && game.lastPlayerIndex != null) {
     const finisher = game.players[game.lastPlayerIndex];
-    return <button type="button" id="finish-play" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 border-0 bg-transparent text-amber-100"
-      onClick={() => setPreview(false)}>
+    return <button type="button" id="finish-play" data-round-stage="showdown" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 border-0 bg-transparent text-amber-100"
+      onClick={() => setSkipped(true)}>
       <strong className="text-lg">{finisher.name} · {finisher.finishedRank === 1 ? 'Về nhất' : 'Về hạng ' + finisher.finishedRank}</strong>
       <span className="block h-[42%] w-[86%]"><Cards cards={game.lastCombo.cards} /></span>
       <strong>{game.lastCombo.label}</strong><small>Chạm để xem kết quả</small>
@@ -218,11 +217,12 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
   // With three or six seats the diagonal neighbours extend farther into the board.
   const boardWidth = [3, 6].includes(game.players.length) ? 'w-[30%]' : 'w-[38%]';
   return <>
-    <div id="round-result" role="region" aria-label={`Kết quả ván ${GAME_META[game.gameId].name}`} hidden={details}
+    <div id={preview === 'hands' ? 'hand-reveal' : 'round-result'} data-round-stage={preview ? 'showdown' : paying ? 'settlement' : 'gameover'}
+      role="region" aria-label={`${preview ? 'So bài' : 'Kết quả ván'} ${GAME_META[game.gameId].name}`} hidden={details}
       ref={board} className="absolute inset-[3%] z-10">
       {awards.map(award => {
         const seat = game.players.find(p => p.id === award.row.playerId)!;
-        return <ResultSeat key={seat.id} seat={seat} game={game} award={award} bottomSeat={bottomSeat}
+        return <ResultSeat key={seat.id} seat={seat} game={game} award={award} revealing={preview === 'hands'} bottomSeat={bottomSeat}
           onChat={seat.id === viewerId ? onChat : undefined} />;
       })}
       <div role="status" className={`absolute z-10 top-1/2 left-1/2 h-[19%] ${boardWidth} -translate-1/2 text-center text-xs text-amber-100 sm:text-base`}>
@@ -230,7 +230,7 @@ export function RoundResult({ game, viewerId, bottomSeat = 0, details, onChat, a
           <span className="grid h-full content-center leading-tight">Lá cuối<strong>Mở {formatCardText(lastLead.card)}</strong></span>
           : <span className={game.players.length === 2 ? 'grid h-full place-items-center overflow-hidden leading-tight' : 'sr-only'}>{game.log}</span>}
       </div>
-      {!reduced && animate && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
+      {!reduced && paying && awards.map(({ row, coins }, index) => Array.from({ length: coins }, (_, i) =>
         <span key={row.playerId + '-' + i} data-coin={index} data-order={i} aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-1/2 z-1 -mt-3 -ml-3 opacity-0 drop-shadow-md [&>svg]:size-6"><CoinIcon /></span>))}
     </div>

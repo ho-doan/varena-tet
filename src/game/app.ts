@@ -5,7 +5,8 @@ import { voiceCue } from './tableAudio.ts';
 import { nextPokerDealer } from './engines/poker.ts';
 import { GAME_META, dealAtTable } from './engines.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from './turns.ts';
-import { chooseBotAction, interruptingBot } from './bots.ts';
+import { awaitingAction, phaseRule } from './rules.ts';
+import { chooseBotAction, nextBot } from './bots.ts';
 import type { GameId } from './engines/meta';
 import { isViewer, tableScore, type PlayerAction, type TableState } from './gameTypes';
 import { RealtimeClient, type Room } from './network';
@@ -235,7 +236,7 @@ export function mountGame(events: GameEvents) {
     appState.round++;
     appState.lastBombKey = '';
     if (mode === PlayMode.LocalPair) {
-      appState.activeLocalSeat = (gameId === 'binh' || gameId === 'cao') ? 0 : state.currentTurn;
+      appState.activeLocalSeat = phaseRule(state)?.mode === 'simultaneous' ? 0 : state.currentTurn;
       appState.privacyLocked = true;
     } else {
       appState.activeLocalSeat = players.findIndex(p => !p.isBot);
@@ -258,18 +259,15 @@ export function mountGame(events: GameEvents) {
     if (gs.gameId === 'tienlen' && gs.fourPairsWindow) {
       const watching = gs.players.findIndex(p => p.watchFourPairs && !p.finishedRank);
       if (watching !== -1) nextSeat = watching;
-    } else if (gs.gameId === 'binh' && gs.phase === 'arranging') {
-      const waiting = gs.players.findIndex((p) => !p.submitted);
-      if (waiting !== -1) nextSeat = waiting;
-    } else if (gs.gameId === 'cao' && gs.phase === 'reveal') {
-      const waiting = gs.players.findIndex((p) => !p.done);
+    } else if (phaseRule(gs)?.mode === 'simultaneous') {
+      const waiting = gs.players.findIndex(awaitingAction);
       if (waiting !== -1) nextSeat = waiting;
     }
 
     if (nextSeat !== prevSeat && nextSeat !== appState.activeLocalSeat) {
       appState.activeLocalSeat = nextSeat;
       appState.privacyLocked = true;
-      if (gs.gameId === 'binh' || gs.gameId === 'cao') startTurn(gs);
+      if (phaseRule(gs)?.mode === 'simultaneous') startTurn(gs);
     }
   }
 
@@ -349,15 +347,7 @@ export function mountGame(events: GameEvents) {
     const gs = appState.gameState;
     if (!gs || 'stockCount' in gs || appState.isOnlineGame || appState.mode !== PlayMode.Bot || gs.phase === 'gameover' || gs.fourPairsWindow) return;
 
-    let botPlayer = null;
-    if (gs.gameId === 'binh' && gs.phase === 'arranging') {
-      botPlayer = gs.players.find((p) => p.isBot && !p.submitted);
-    } else if (gs.gameId === 'cao' && gs.phase === 'reveal') {
-      botPlayer = gs.players.find((p) => p.isBot && !p.done);
-    } else {
-      const cur = interruptingBot(gs) ?? gs.players[gs.currentTurn];
-      if (cur && cur.isBot) botPlayer = cur;
-    }
+    const botPlayer = nextBot(gs);
     if (!botPlayer) return;
 
     appState.botTimer = setTimeout(() => {

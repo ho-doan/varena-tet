@@ -2,6 +2,7 @@
  * Liêng game engine.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
@@ -59,7 +60,7 @@ export function createLiengState(players: Player[], options: GameOptions): GameS
     chips: (p.chips ?? 2000) - betAmount,
     isBot: Boolean(p.isBot),
     seat: idx,
-    hand: deck.slice(idx * 3, (idx + 1) * 3),
+    hand: initialHand(deck, 'lieng', idx),
     bet: betAmount,
     folded: false,
     allIn: false,
@@ -70,7 +71,7 @@ export function createLiengState(players: Player[], options: GameOptions): GameS
 
   return {
     gameId: 'lieng',
-    phase: 'betting',
+    phase: GAME_RULES['lieng'].opening,
     betAmount,
     pot: betAmount * pStates.length,
     currentBet: betAmount,

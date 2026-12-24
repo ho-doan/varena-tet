@@ -5,9 +5,12 @@ import { bestHoldem, nextPokerDealer, pokerOptions } from '../src/game/engines/p
 import { chooseBotAction } from '../src/game/bots.ts';
 import { tablePrompt } from '../src/game/table/selectors.ts';
 import { roundAwards } from '../src/game/showdown.ts';
+import { GAME_RULES, phaseRule } from '../src/game/rules.ts';
+import { roundView } from '../src/game/lifecycle.ts';
+import { getOpponentDisplayCards } from '../src/game/table/seats.ts';
 import { expireTurn, playTurn, queueCards, startTurn } from '../src/game/turns.ts';
 import {
-  GAME_LIST, applyAction, canCoverPhomEaten, createGameState, findBestPhomPartition,
+  GAME_LIST, ROUND_LIFECYCLES, applyAction, canCoverPhomEaten, createGameState, findBestPhomPartition,
   sanitizeStateForPlayer, validateBinhArrangement,
 } from '../src/game/engines.ts';
 
@@ -19,6 +22,82 @@ const hand = (ids: string) => ids.split(' ').map(id => {
   const card = deck.find(c => c.id === id);
   assert.ok(card, id);
   return card;
+});
+
+test('Every game registers a deal, permitted actions and the same public hand online and locally', () => {
+  const counts = { tienlen: 13, sam: 10, phom: 9, tala: 9, cate: 6, binh: 13, lieng: 3, cao: 3, to: 2, poker: 2, xidach: 2 };
+  assert.deepEqual(Object.keys(ROUND_LIFECYCLES).sort(), Object.keys(counts).sort());
+  for (const { id, maxPlayers } of GAME_LIST) {
+    const rules = ROUND_LIFECYCLES[id].rules;
+    assert.equal(rules, GAME_RULES[id]);
+    assert.ok(rules.phases[rules.opening]?.actions.length);
+    const g = createGameState(id, players(maxPlayers), { phomFish: true });
+    const observer = sanitizeStateForPlayer(g, 'spectator');
+    assert.equal(!!observer.fishCard, id === 'phom');
+    for (const p of g.players) {
+      const count = p.seat === 0 && (id === 'phom' || id === 'tala') ? 10 : counts[id];
+      assert.equal(p.hand.length, count, id);
+      assert.deepEqual(observer.players[p.seat].hand, getOpponentDisplayCards(p, g, true));
+      assert.deepEqual(sanitizeStateForPlayer(g, p.id).players[p.seat].hand, p.hand);
+    }
+    if (g.phase === 'gameover') {
+      assert.ok(g.settledAt && !g.dealEndsAt);
+      continue;
+    }
+    assert.equal(g.phase, rules.opening);
+    assert.equal(roundView(observer, g.dealEndsAt! - 1).stage, 'dealing');
+    assert.equal(roundView(observer, g.dealEndsAt!).stage, 'playing');
+    assert.equal(phaseRule(g)?.seconds, id === 'binh' ? 45 : 15);
+    const before = structuredClone(g);
+    const invalid = id === 'xidach' ? { type: 'pass' } as const : { type: 'hit' } as const;
+    assert.equal(applyAction(g, g.players[g.currentTurn].id, invalid).ok, false);
+    assert.deepEqual(g, before);
+  }
+});
+
+test('One clock covers closing decisions, showdown, payout, reconnect and a fresh deal', () => {
+  assert.equal(roundView(null, 0).stage, 'waiting');
+  const g = createGameState('tienlen', players(2), { tienLenRules: { allowInstantWin: false } });
+  g.currentTurn = 0;
+  g.mustIncludeCardId = null;
+  g.players[0].hand = hand('2H');
+  g.players[1].hand = hand('5S');
+  assert.ok(playTurn(g, '1', { type: 'watch_four_pairs', enabled: true }, 500).ok);
+  assert.ok(playTurn(g, '0', { type: 'play', cardIds: ['2H'] }, 1000).ok);
+  assert.equal(roundView(g, 2000).stage, 'resolving');
+  assert.equal(phaseRule(g)?.seconds, 5);
+  assert.equal(g.settledAt, undefined);
+  expireTurn(g, undefined, 6000);
+  assert.equal(g.settledAt, 6000);
+  assert.deepEqual(roundView(g, 7000), { stage: 'showdown', preview: 'lastPlay', until: 7800 });
+  const rejoined = sanitizeStateForPlayer(g, '1');
+  assert.equal(roundView(rejoined, 7800).stage, 'settlement');
+  assert.equal(roundView(rejoined, 9600).stage, 'gameover');
+  const results = structuredClone(g.results);
+  assert.equal(playTurn(g, '1', { type: 'pass' }, 10000).ok, false);
+  startTurn(g, 10100);
+  assert.equal(g.settledAt, 6000);
+  assert.deepEqual(g.results, results);
+  const next = createGameState('tienlen', players(2), { tienLenRules: { allowInstantWin: false } });
+  assert.equal(next.settledAt, undefined);
+  assert.equal(next.results, null);
+});
+
+test('Showdown timing follows the rules for fish, hands and uncontested pots', () => {
+  for (const id of ['phom', 'tala', 'lieng'] as const) {
+    const game = createGameState(id, players(2), { phomFish: true });
+    if (id === 'lieng') {
+      assert.ok(playTurn(game, game.players[game.currentTurn].id, { type: 'fold' }, 100).ok);
+      assert.equal(roundView(game, 100).stage, 'settlement');
+    } else {
+      game.phase = 'gameover';
+      startTurn(game, 100);
+      const open = roundView(sanitizeStateForPlayer(game, '0'), 100);
+      assert.equal(open.preview, id === 'phom' ? 'fish' : 'hands');
+      assert.equal(open.until, id === 'phom' ? 2900 : 1000);
+      assert.equal(roundView(game, open.until!).stage, 'settlement');
+    }
+  }
 });
 
 test('Hold’em rotates the button and deals 2 private cards, then 3/1/1 public cards', () => {
@@ -482,15 +561,22 @@ test('Every supported table finishes with unique cards and balanced, consistent 
         let moves = 0;
         while (state.phase !== 'gameover') {
           assert.ok(++moves <= 200, label);
+          assert.equal(state.settledAt, undefined, label);
           const actor = state.gameId === 'binh' ? state.players.find(p => !p.submitted)
             : state.gameId === 'cao' ? state.players.find(p => !p.done) : state.players[state.currentTurn];
           assert.ok(actor && !actor.folded && !actor.allIn && !actor.stood && !actor.finishedRank, label);
           const action = chooseBotAction(state, actor.id);
           assert.ok(action, label);
+          assert.ok(phaseRule(state)?.actions.includes(action.type), label);
           const result = applyAction(state, actor.id, action);
           assert.ok(result.ok, label + ' ' + JSON.stringify(result));
         }
         assert.equal(state.results?.length, n, label);
+        assert.equal(phaseRule(state), undefined, label);
+        assert.ok(state.settledAt != null, label);
+        assert.equal(roundView(state, state.settledAt + 5000).stage, 'gameover', label);
+        const reconnected = sanitizeStateForPlayer(state, 'spectator');
+        assert.deepEqual(roundView(reconnected, state.settledAt), roundView(state, state.settledAt), label);
         assert.equal(state.players.reduce((sum, p) => sum + p.chips, 0), 2000 * n, label);
         for (const p of state.players) {
           assert.equal(p.chips, 2000 + p.delta, label);

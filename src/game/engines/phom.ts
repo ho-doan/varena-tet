@@ -2,6 +2,7 @@
  * Shared rules for Phỏm and Tá Lả.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, GameOptions, GameStates, Player, PlayerAction, TableState, Viewer } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
@@ -177,17 +178,18 @@ export function findBestPhomPartition(hand: Card[], eaten: Card[] = []) {
 
 type PhomState = GameStates['phom' | 'tala'];
 
+export function createPhomState<G extends 'phom' | 'tala'>(players: Player[], options: GameOptions, gameId: G): GameStates[G];
+export function createPhomState(players: Player[], options: GameOptions): GameStates['phom'];
 export function createPhomState(players: Player[], options: GameOptions, gameId: PhomState['gameId'] = 'phom'): PhomState {
   // The marker comes from an independent deck, so all four suits remain playable.
-  const fishDeck = gameId === 'phom' && options.phomFish ? createDeck() : null;
+  const fishDeck = GAME_RULES[gameId].settings.includes('phomFish') && options.phomFish ? createDeck() : null;
   const fishCard = fishDeck?.[Math.floor(Math.random() * fishDeck.length)];
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META[gameId].defaultBet;
   let offset = 0;
   const pStates: GameStates['phom']['players'] = players.map((p, idx) => {
-    const count = idx === 0 ? 10 : 9;
-    const hand = sortCardsStandard(deck.slice(offset, offset + count));
-    offset += count;
+    const hand = sortCardsStandard(initialHand(deck, gameId, idx));
+    offset += hand.length;
     return {
       id: p.id,
       name: p.name,
@@ -212,7 +214,7 @@ export function createPhomState(players: Player[], options: GameOptions, gameId:
     gameId,
     phomProgressive: options.phomProgressive === true,
     fishCard,
-    phase: 'playing',
+    phase: GAME_RULES[gameId].opening,
     turnStep: 'discard',
     betAmount,
     players: pStates,

@@ -2,6 +2,7 @@
  * Mậu Binh (Xập Xám) game engine.
  */
 
+import { GAME_RULES, initialHand } from '../rules.ts';
 import type { ActionResult, BinhPair, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
@@ -146,7 +147,7 @@ export function createBinhState(players: Player[], options: GameOptions): GameSt
   const deck = shuffleDeck(createDeck());
   const betAmount = options.betAmount || GAME_META.binh.defaultBet;
   const pStates: GameStates['binh']['players'] = players.map((p, idx) => {
-    const hand = sortCardsStandard(deck.slice(idx * 13, (idx + 1) * 13));
+    const hand = sortCardsStandard(initialHand(deck, 'binh', idx));
     return {
       id: p.id,
       name: p.name,
@@ -164,7 +165,7 @@ export function createBinhState(players: Player[], options: GameOptions): GameSt
 
   return {
     gameId: 'binh',
-    phase: 'arranging',
+    phase: GAME_RULES['binh'].opening,
     betAmount,
     players: pStates,
     currentTurn: 0,

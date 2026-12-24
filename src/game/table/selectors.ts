@@ -1,3 +1,4 @@
+import { awaitingAction, GAME_RULES, phaseRule } from '../rules.ts';
 import { sortCardsBySuit, sortCardsTienLen } from '../cards.ts';
 import type { Seat, TableState, Viewer } from '../gameTypes.ts';
 import { activeEaten, findBestPhomPartition } from '../engines/phom.ts';
@@ -13,8 +14,7 @@ import {
 
 export function computeIsMyTurn(gs: TableState | null, viewer: Seat | null) {
   if (!gs || !viewer || gs.fourPairsWindow || gs.phase === 'gameover') return false;
-  if (gs.gameId === 'binh' && gs.phase === 'arranging') return !viewer.submitted;
-  if (gs.gameId === 'cao' && gs.phase === 'reveal') return !viewer.done;
+  if (phaseRule(gs)?.mode === 'simultaneous') return awaitingAction(viewer);
   const viewerIdx = gs.players.findIndex((p) => p.id === viewer.id);
   return gs.currentTurn === viewerIdx;
 }
@@ -28,14 +28,14 @@ export function tablePrompt(game: TableState, viewer?: Seat) {
     const left = viewer.revealed?.filter(open => !open).length ?? viewer.hand.length;
     return left === 1 ? 'Lật lá cuối để so điểm' : `Chạm để lật ${left} lá hoặc chọn Lật hết`;
   }
-  const waiting = game.players.filter(p => flipping ? !p.done : !p.submitted);
+  const waiting = game.players.filter(awaitingAction);
   const total = game.players.length;
   return `${total - waiting.length}/${total} đã ${flipping ? 'lật' : 'xếp'}` +
     (waiting.length === 1 ? ` · Chờ ${waiting[0].name}` : '');
 }
 
 export function selectPhomActions(gs: TableState, viewer: Viewer, selectedCount: number) {
-  const isMyTurn = (gs.gameId === 'phom' || gs.gameId === 'tala') && computeIsMyTurn(gs, viewer);
+  const isMyTurn = GAME_RULES[gs.gameId].table.center === 'stock' && computeIsMyTurn(gs, viewer);
   const canDraw = isMyTurn && gs.turnStep === 'draw_or_eat';
   const canEat = canDraw && canEatForPhom(viewer.hand, gs.lastDiscard?.card ?? null, activeEaten(viewer));
   const canDiscard = isMyTurn && gs.turnStep === 'discard' && selectedCount === 1;
