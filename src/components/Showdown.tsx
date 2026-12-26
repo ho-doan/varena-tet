@@ -6,7 +6,7 @@ import { needsComparison, scoreDetail } from '../game/showdown';
 import { bestHoldem } from '../game/engines/poker';
 import { revealAtShowdown } from '../game/rules';
 import { evaluateCaoHand } from '../game/engines/cao';
-import { BINH_ROWS, checkBinhSpecial } from '../game/engines/binh';
+import { BINH_ROWS } from '../game/engines/binh';
 import { evaluateLiengHand } from '../game/engines/lieng';
 import { evaluatePokerHand, type PokerEval } from '../game/engines/shared';
 
@@ -90,12 +90,12 @@ function Hand({ seat, game }: { seat: Seat; game: TableState }) {
   const label = game.results?.find(r => r.playerId === seat.id)?.handLabel ?? '';
   if (game.gameId === 'binh' && seat.chiEval) {
     const { top, mid, isFoul } = seat.chiEval;
-    const special = checkBinhSpecial(cards);
+    const special = seat.special;
     const foul = mid.score < top.score ? 'Chi 2 yếu hơn chi 3' : 'Chi 1 yếu hơn chi 2';
     return <>
       {special ? <b>{special.name}</b> : isFoul && <b>Binh lủng · {foul}</b>}
       {BINH_ROWS.map(({ name, key, start, end }) => <div className="compare-line" key={key}>
-        <small>{name} · {handName(seat.chiEval![key])}</small>
+        <small>{name} · {key === 'top' && special?.topLabel ? special.topLabel : handName(seat.chiEval![key])}</small>
         <Cards cards={cards.slice(start, end)} />
       </div>)}
     </>;

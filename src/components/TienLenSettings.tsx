@@ -18,22 +18,32 @@ interface Props {
 }
 
 export function TienLenSettings({ rules, onSave, onClose }: Props) {
-  const [draft, setDraft] = useState(rules);
-  const current = onSave ? draft : rules;
+  const [draft, setDraft] = useState(() => normalizeTienLenRules(rules));
+  const current = onSave ? draft : normalizeTienLenRules(rules);
   return <section className="w-full min-w-0 text-left whitespace-normal text-(--ink-primary) scheme-dark" aria-label="Luật Tiến Lên">
     <fieldset disabled={!onSave} className="m-0 grid min-w-0 gap-x-6 border-0 p-0 min-[800px]:grid-cols-2 [&_small]:block [&_small]:text-xs [&_small]:text-(--ink-secondary)">
-      <label className="form-label col-span-full my-2">Cách tính tiền
-        <select className="form-select" value={current.payout}
-          onChange={e => setDraft({ ...draft, payout: e.target.value as TienLenRules['payout'] })}>
-          <option value="rank">Theo thứ hạng</option>
-          <option value="winner">Nhất ăn tất · mỗi người trả 1 cược</option>
-          <option value="cards">Tính lá · 1 lá = 1 điểm = 1 cược</option>
-        </select>
-      </label>
+      <fieldset className="col-span-full my-2 grid gap-2 border-0 p-0 min-[800px]:grid-cols-2">
+        <legend className="mb-2 font-semibold text-(--brass-bright)">Cách tính tiền</legend>
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+          <input className="mx-0 my-0.5 size-4.5 shrink-0 accent-(--brass)" type="checkbox" checked={current.payout !== 'rank'} aria-label="Nhất ăn tất"
+            onChange={e => setDraft({ ...draft, payout: e.target.checked ? 'winner' : 'rank' })} />
+          <span><strong>Nhất ăn tất</strong><small>Về nhất là kết thúc ván. Mỗi nhà thua trả 1 cược. Tắt để tính theo hạng.</small></span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+          <input className="mx-0 my-0.5 size-4.5 shrink-0 accent-(--brass)" type="checkbox" checked={current.payout === 'cards'} aria-label="Đếm lá"
+            onChange={e => setDraft({ ...draft, payout: e.target.checked ? 'cards' : 'winner' })} />
+          <span><strong>Đếm lá</strong><small>Bật Nhất ăn tất. Mỗi lá còn lại trả 1 cược. Ẩn số lá của đối thủ khi chơi.</small></span>
+        </label>
+      </fieldset>
       {options.map(([key, title, hint]) => (
         <label className="flex cursor-pointer items-start gap-2.5 border-0 border-b border-solid border-(--border-subtle) py-2 text-sm" key={key}>
           <input className="mx-0 my-0.5 size-4.5 shrink-0 accent-(--brass)" type="checkbox" checked={current[key]} aria-label={title}
-            onChange={e => setDraft({ ...draft, [key]: e.target.checked })} />
+            onChange={e => {
+              const next = { ...draft, [key]: e.target.checked };
+              if (key === 'declarePigs' && next.declarePigs) next.catchPigs = false;
+              if (key === 'catchPigs' && next.catchPigs) next.declarePigs = false;
+              setDraft(next);
+            }} />
           <span title={hint}><strong>{title}</strong>{current[key] && <small>{hint}</small>}</span>
         </label>
       ))}
@@ -50,7 +60,9 @@ export function TienLenSettings({ rules, onSave, onClose }: Props) {
     </fieldset>
     <div className="mt-2 flex flex-wrap justify-end gap-2">
       {onSave && <button type="button" className="btn-ghost btn-sm" onClick={() => setDraft(normalizeTienLenRules())}>Mặc định</button>}
-      {!onSave && <button type="button" className="btn-ghost btn-sm" onClick={onClose}>Xong</button>}
+      <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+        {onSave && Object.keys(draft).some(key => draft[key as keyof TienLenRules] !== rules[key as keyof TienLenRules]) ? 'Hủy' : 'Xong'}
+      </button>
       {onSave && <button type="button" className="btn-gold btn-sm" onClick={() => {
         onSave(draft);
         onClose();

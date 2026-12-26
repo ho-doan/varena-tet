@@ -524,8 +524,13 @@ test('Cào and Binh show outstanding players only when waiting, and never expose
 
 test('Mậu Binh gives equal leaders the same rank without changing payouts', () => {
   const game = createGameState('binh', players(3), { betAmount: 100 });
+  const deals = [
+    hand('2H 2D 3H 4D 5H 6D 7H 8D 9H 10D 11H 12D 13H'),
+    hand('2S 2C 3S 4C 5S 6C 7S 8C 9S 10C 11S 12C 13S'),
+    hand('3C 5D 13D 4S 4H 6H 9C 14C 7S 7D 10S 10H 12S'),
+  ];
   for (const p of game.players) {
-    p.special = p.seat < 2 ? { name: 'Đồng màu 13 lá', bonus: 6 } : null;
+    p.hand = deals[p.seat];
     assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
   }
   assert.deepEqual(game.results?.map(r => [r.rank, r.delta]), [[1, 600], [1, 600], [3, -1200]]);
@@ -559,8 +564,7 @@ test('Mậu Binh: one foul pays each opponent a full sweep including their winni
 
 test('Mậu Binh: a special hand still settles before a foul, without a second sweep', () => {
   const game = createGameState('binh', players(2));
-  game.players[0].special = { name: 'Sảnh rồng', bonus: 12 };
-  game.players[1].special = null;
+  game.players[0].hand = hand('2S 3S 4S 5S 6S 7S 8S 9S 10C 11S 12S 13S 14D');
   game.players[1].hand = hand('14H 14C 14S 2C 3D 5C 7H 9D 2D 4C 6H 8D 10S');
   for (const p of game.players) assert.ok(applyAction(game, p.id, { type: 'submit' }).ok);
   assert.equal(game.binhPairs?.[0].units, 12);

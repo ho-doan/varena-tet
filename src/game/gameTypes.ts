@@ -29,6 +29,12 @@ export interface Player {
   isBot: boolean;
 }
 
+export interface BinhSpecial {
+  name: string;
+  bonus: number;
+  topLabel?: string;
+}
+
 export interface Seat extends Player {
   /** Signed table total before this deal. Betting chips belong to this deal only. */
   openingScore?: number;
@@ -55,6 +61,7 @@ export interface Seat extends Player {
   melds?: Card[][];
   deadwood?: number;
   chiEval?: ReturnType<typeof validateBinhArrangement> | null;
+  special?: BinhSpecial | null;
   delta: number;
   submitted?: boolean;
   binhHint?: { position: number; total: number };
@@ -265,7 +272,7 @@ export interface GameStates {
   };
   binh: Match<'binh', {
     submitted: boolean;
-    special: { name: string; bonus: number } | null;
+    special: BinhSpecial | null;
     chiEval: ReturnType<typeof validateBinhArrangement> | null;
   }> & { chiComparisons: string[] };
   lieng: Match<'lieng', BettingSeat> & { pot: number; currentBet: number };

@@ -41,7 +41,7 @@ import {
 } from './engines/cao.ts';
 import { createToState, applyToAction } from './engines/to.ts';
 import { createPokerState, applyPokerAction } from './engines/poker.ts';
-import { visibleHand } from './rules.ts';
+import { publicSeatStatus, visibleHand } from './rules.ts';
 import { defineRound, type RoundLifecycle } from './lifecycle.ts';
 import { createCateState, applyCateAction } from './engines/cate.ts';
 import { createSamState, applySamAction } from './engines/sam.ts';
@@ -165,12 +165,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
 
   clone.players = state.players.map((p) => {
     const isSelf = p.id === viewerId;
-    // A private evaluation can also leak through status text while cards are face down.
-    let statusText = p.statusText;
-    if (!showAll && !isSelf) {
-      if (state.gameId === 'xidach') statusText = p.stood ? 'Đã dằn' : p.isDealer ? 'Nhà Cái' : 'Đang rút';
-      if (state.gameId === 'binh') statusText = p.submitted ? 'Đã báo binh' : 'Đang xếp bài';
-    }
+    const hand = visibleHand(state, p, isSelf);
     return {
       id: p.id,
       name: p.name,
@@ -179,14 +174,14 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       openingScore: p.openingScore,
       isBot: p.isBot,
       seat: p.seat,
-      hand: visibleHand(state, p, isSelf),
+      hand,
       ...(p.finishCards && { finishCards: p.finishCards }),
       ...(p.declaredPigs && { declaredPigs: true }),
       ...(showAll && p.pigCall && { pigCall: p.pigCall }),
       ...(showAll && p.khap?.length && { khap: p.khap }),
       ...(isSelf && p.queuedCardIds && { queuedCardIds: p.queuedCardIds.slice() }),
       ...(isSelf && p.watchFourPairs && { watchFourPairs: true }),
-      handCount: p.hand.length,
+      ...(hand.length === p.hand.length && { handCount: hand.length }),
       passed: p.passed ?? false,
       folded: p.folded ?? false,
       allIn: p.allIn ?? false,
@@ -194,7 +189,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       roundBet: p.roundBet ?? 0,
       ...(state.gameId === 'poker' && { acted: p.acted }),
       delta: p.delta ?? 0,
-      statusText,
+      statusText: isSelf ? p.statusText : publicSeatStatus(state, p),
       finishedRank: p.finishedRank ?? null,
       discards: p.discards ? p.discards.map((c) => ({ ...c })) : [],
       ...((state.gameId === 'tala' || state.gameId === 'phom') && { discardCount: p.discardCount }),
@@ -204,6 +199,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerId: string): Onli
       deadwood: p.deadwood ?? 0,
       submitted: p.submitted ?? false,
       ...(isSelf && p.binhHint && { binhHint: { ...p.binhHint } }),
+      ...(state.gameId === 'binh' && (showAll || isSelf) && p.special && { special: { ...p.special } }),
       chiEval: showAll ? p.chiEval : (isSelf && p.hand.length === 13 && state.gameId === 'binh' ? validateBinhArrangement(p.hand) : null),
       revealed: p.revealed ? p.revealed.slice() : null,
       done: p.done ?? false,

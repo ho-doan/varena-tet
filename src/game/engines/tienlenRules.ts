@@ -22,7 +22,7 @@ export function normalizeTienLenRules(value?: unknown): TienLenRules {
     payout: data.payout === 'winner' || data.payout === 'cards' ? data.payout : 'rank',
     threeSpades: data.threeSpades === true,
     declarePigs: data.declarePigs === true,
-    catchPigs: data.catchPigs === true,
+    catchPigs: data.catchPigs === true && data.declarePigs !== true,
     countKhap: data.countKhap === true,
     pigScoring: data.pigScoring === 'suit' ? 'suit' : 'color',
   };
@@ -54,7 +54,8 @@ export function pigKind(card: Card, rules: TienLenRules) {
 }
 
 export function evaluatePigGuess(guess: string[], rules: TienLenRules, hand: Card[]) {
-  if (!Array.isArray(guess) || !guess.length || guess.length > Math.min(4, hand.length)) return null;
+  const limit = rules.payout === 'cards' ? 4 : Math.min(4, hand.length);
+  if (!Array.isArray(guess) || !guess.length || guess.length > limit) return null;
   let units = 0;
   let matched = true;
   let total = 0;

@@ -6,12 +6,12 @@
 import { SUITS, RANKS, createDeck, type Card } from '../src/game/cards.ts';
 import { isPlayerAction, isViewer, type GameState, type GameStates } from '../src/game/gameTypes.ts';
 import { getCateResultCards, getOpponentDisplayCards, mapOpponentSeats, seatPoint } from '../src/game/table/seats.ts';
-import { selectHand, selectPhomActions, selectBet } from '../src/game/table/selectors.ts';
+import { selectHand, selectPhomActions, selectBet, selectXiDachActions } from '../src/game/table/selectors.ts';
 import { isGameId } from '../src/game/engines/meta.ts';
 import test from 'node:test';
 import { dealKhap, khapUnits, normalizeTienLenRules, type TienLenRules } from '../src/game/engines/tienlenRules.ts';
 import { tienLenHints, tienLenOpeningOrder } from '../src/game/engines/tienlen.ts';
-import { binhArrangements } from '../src/game/engines/binh.ts';
+import { binhArrangements, checkBinhSpecial } from '../src/game/engines/binh.ts';
 import assert from 'node:assert/strict';
 
 import {
@@ -131,6 +131,21 @@ function tienLenDeal(hands: string[], rules: Partial<TienLenRules> = {}) {
   if (rules.countKhap) for (const p of game.players) p.khap = dealKhap(p.hand);
   return game;
 }
+
+test('Tiến Lên: counting cards hides opponents’ sizes until settlement and charges each remaining card once', () => {
+  const g = tienLenDeal(['3C', '5H 7D', '9S 10C JH'], { payout: 'cards', catchPigs: true });
+  assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3C'] }).ok);
+  assert.equal(g.phase, 'catching');
+  for (const id of ['p0', 'p1', 'observer']) {
+    const view = sanitizeStateForPlayer(g, id);
+    assert.deepEqual(view.players[2].hand, []);
+    assert.equal(view.players[2].handCount, undefined);
+    if (id === 'p1') assert.deepEqual(view.players[1].hand, g.players[1].hand);
+  }
+  assert.ok(applyAction(g, 'p0', { type: 'skip_pigs' }).ok);
+  assert.deepEqual(g.players.map(p => p.delta), [500, -200, -300]);
+  assert.deepEqual(sanitizeStateForPlayer(g, 'observer').players[2].hand, g.players[2].hand);
+});
 
 test('Tiến Lên: optional last-pig ban covers a single, a set, a queue, hints, bots and timeouts', () => {
   assert.equal(normalizeTienLenRules().forbidLastPig, false);
@@ -470,7 +485,7 @@ test('Tiến Lên: tied khạp pay the highest triple, reveal the original cards
   assertZeroSum(game);
 });
 
-test('Tiến Lên: declare before catching, protect hidden cards and charge only called suits', () => {
+test('Tiến Lên: legacy combined rules use declaration only and keep unclaimed hands hidden', () => {
   const g = tienLenDeal(['3C', '2H', '2S 2D', '8D'], { payout: 'winner', declarePigs: true, catchPigs: true, pigScoring: 'suit' });
   assert.ok(applyAction(g, 'p0', { type: 'play', cardIds: ['3C'] }).ok);
   assert.equal(g.phase, 'declaring');
@@ -484,15 +499,9 @@ test('Tiến Lên: declare before catching, protect hidden cards and charge only
   assert.ok(applyAction(g, 'p2', { type: 'skip_pigs' }).ok);
   assert.equal(applyAction(g, 'p3', { type: 'declare_pigs' }).ok, false);
   assert.ok(applyAction(g, 'p3', { type: 'skip_pigs' }).ok);
-  assert.equal(g.phase, 'catching');
-  assert.equal(applyAction(g, 'p0', { type: 'catch_pigs', targetId: 'p1', guess: ['H'] }).ok, false);
-  for (const guess of [[], ['red'], ['H', 'H'], ['X']]) {
-    assert.equal(applyAction(g, 'p0', { type: 'catch_pigs', targetId: 'p2', guess }).ok, false);
-  }
-  assert.ok(applyAction(g, 'p0', { type: 'catch_pigs', targetId: 'p2', guess: ['D'] }).ok);
-  assert.equal(applyAction(g, 'p1', { type: 'catch_pigs', targetId: 'p2', guess: ['S'] }).ok, false);
   assert.equal(g.phase, 'gameover');
-  assert.deepEqual(g.players.map(p => p.delta), [1000, -500, -400, -100]);
+  assert.equal(g.tienLenRules.catchPigs, false);
+  assert.deepEqual(g.players.map(p => p.delta), [700, -500, -100, -100]);
   assertZeroSum(g);
 });
 
@@ -513,7 +522,7 @@ test('Tiến Lên: a declaration pays the actual penultimate player in rank mode
     assert.ok(playTurn(first, 'p0', { type: 'play', cardIds: ['3S'] }).ok);
     assert.ok(playTurn(first, 'p1', { type: 'skip_pigs' }).ok);
     assert.ok(playTurn(first, 'p2', { type: 'declare_pigs' }).ok);
-    assert.equal(first.players[0].delta, 200);
+    assert.equal(first.players[0].delta, 400);
     assertZeroSum(first);
   }
 });
@@ -523,9 +532,9 @@ test('Tiến Lên: third place calls a quantity against the last hidden hand and
     ['2H 2D', ['red'], 2], ['2H 2D', ['red', 'red'], 4], ['2H 9D', ['red', 'red'], -4],
     ['2S 2H', ['black', 'red'], 3], ['2H 9D', ['black'], -1], ['2H 2D', ['H', 'S'], -5],
   ] as const) {
-    const g = tienLenDeal(['3S', '4C', '5D', hand], { declarePigs: true, catchPigs: true, pigScoring: guess[0] === 'H' ? 'suit' : 'color' });
+    const g = tienLenDeal(['3S', '4C', '5D', hand], { catchPigs: true, pigScoring: guess[0] === 'H' ? 'suit' : 'color' });
     for (const [i, id] of ['3S', '4C', '5D'].entries()) assert.ok(playTurn(g, 'p' + i, { type: 'play', cardIds: [id] }).ok);
-    assert.ok(playTurn(g, 'p3', { type: 'skip_pigs' }).ok);
+    assert.equal(g.phase, 'catching');
     assert.equal(g.currentTurn, 2);
     const view = sanitizeStateForPlayer(g, 'p2');
     assert.deepEqual(view.players[3].hand, [{ hidden: true }, { hidden: true }]);
@@ -1220,16 +1229,45 @@ test('Mậu Binh: special hands compare properly & higher special beats lower sp
   const gs = createGameState('binh', makePlayers(2), { betAmount: 100 });
   // P0 = Sảnh rồng (13 distinct ranks), P1 = Lục phé bôn (6 pairs)
   gs.players[0].hand = cards('2S', '3C', '4D', '5H', '6S', '7C', '8D', '9H', '10S', 'JC', 'QD', 'KH', 'AS');
-  gs.players[0].special = { name: 'Sảnh rồng', bonus: 12 };
   gs.players[1].hand = cards('2S', '2C', '3S', '3C', '4S', '4C', '5S', '5C', '6S', '6C', '7S', '7C', '9D');
-  gs.players[1].special = { name: 'Lục phé bôn', bonus: 4 };
   applyAction(gs, 'p0', { type: 'submit' });
   applyAction(gs, 'p1', { type: 'submit' });
   assert.equal(gs.phase, 'gameover');
+  assert.equal(gs.players[1].special?.name, '6 đôi (Lục phé bôn)');
   assert.equal(gs.players[0].delta > gs.players[1].delta, true, 'Sảnh rồng must beat Lục phé bôn');
   assert.equal(gs.binhPairs?.[0].units, 8);
   assert.equal(gs.binhPairs?.[0].rows, undefined);
   assertZeroSum(gs, 'Mậu Binh special vs special');
+});
+
+test('Mậu Binh: auto and manual submissions recognize three flushes or straights only in the chosen split', () => {
+  for (const [name, deal] of [
+    ['3 thùng', '2C 5C 8C 3H 4H 6H 9H QH 2S 4S 7S 10S AS'],
+    ['3 sảnh', 'AS 2C 3D 4C 5H 6D 7S 8C 7H 8D 9S 10H JC'],
+  ]) {
+    const g = createGameState('binh', makePlayers(2), { betAmount: 100 });
+    const hand = cards(...deal.split(' '));
+    const player = g.players[0];
+    player.hand = hand.slice().reverse();
+    assert.ok(applyAction(g, player.id, { type: 'auto' }).ok);
+    assert.equal(checkBinhSpecial(player.hand)?.name, name);
+    assert.equal(sanitizeStateForPlayer(g, player.id).players[0].special?.name, name);
+    assert.equal(sanitizeStateForPlayer(g, 'p1').players[0].special, undefined);
+    assert.ok(applyAction(g, player.id, { type: 'swap', i: 0, j: 4 }).ok);
+    assert.equal(checkBinhSpecial(player.hand), null);
+    assert.equal(sanitizeStateForPlayer(g, player.id).players[0].special, undefined);
+    assert.ok(applyAction(g, player.id, { type: 'submit', cardIds: hand.map(c => c.id) }).ok);
+    g.players[1].hand = cards('3C', '5D', 'KH', '2D', '2H', '4D', '9C', 'AC', '7C', '7D', '10D', '10C', 'QS');
+    assert.ok(applyAction(g, 'p1', { type: 'submit' }).ok);
+    assert.equal(player.special?.name, name);
+    assert.deepEqual(g.players.map(p => p.delta), [300, -300]);
+    assert.equal(g.binhPairs?.[0].rows, undefined);
+  }
+});
+
+test('Mậu Binh: a four of a kind counts as two of the six pairs', () => {
+  const hand = cards('2S', '2C', '2D', '2H', '3S', '3C', '4S', '4C', '5D', '5H', '6S', '6C', '9D');
+  assert.equal(checkBinhSpecial(hand)?.bonus, 4);
 });
 
 test('Mậu Binh: only the winning row earns its multiplier, then add the sweep once', () => {
@@ -1487,6 +1525,28 @@ test('Xì Dách: Xì Bàng > Xì Dách > Ngũ Linh (smaller wins) > normal & Ace
   assert.ok(xd.rank > nlLow.rank);
   assert.ok(nlLow.rank > n21.rank);
   assert.equal(bust.type, 'bust');
+});
+
+test('Xì Dách: the dealer may stand at 15, the player must draw, and each hand settles separately', () => {
+  const g = createGameState('xidach', makePlayers(4), { betAmount: 100, dealerIndex: 0 });
+  const [dealer, low, natural, bust] = g.players;
+  dealer.hand = cards('8C', '7D');
+  low.hand = cards('8D', '7C');
+  natural.hand = cards('AS', 'AD');
+  bust.hand = cards('10C', '6S');
+  g.deck = cards('9C', '2H');
+  assert.equal(selectXiDachActions(low, true).canStand, false);
+  assert.equal(applyAction(g, low.id, { type: 'stand' }).ok, false);
+  assert.ok(applyAction(g, low.id, { type: 'hit' }).ok);
+  assert.ok(applyAction(g, low.id, { type: 'stand' }).ok);
+  assert.equal(selectXiDachActions(natural, true).canHit, false);
+  assert.equal(applyAction(g, natural.id, { type: 'hit' }).ok, false);
+  assert.ok(applyAction(g, natural.id, { type: 'stand' }).ok);
+  assert.ok(applyAction(g, bust.id, { type: 'hit' }).ok);
+  assert.equal(g.currentTurn, dealer.seat);
+  assert.equal(selectXiDachActions(dealer, true).canStand, true);
+  assert.ok(applyAction(g, dealer.id, { type: 'stand' }).ok);
+  assert.deepEqual(g.players.map(p => p.delta), [-200, 100, 200, -100]);
 });
 
 test('Xì Dách: blocks hitting when holding Xì Dách or Xì Bàng and settles zero-sum', () => {

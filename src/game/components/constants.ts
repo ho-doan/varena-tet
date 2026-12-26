@@ -36,7 +36,7 @@ export const RULES_TEXT = [
   {
     id: 'tienlen',
     title: 'Tiến Lên Miền Nam',
-    body: 'Mỗi người 13 lá. Ván đầu, người có lá thấp nhất đi trước và phải đánh 3♠ nếu có, trừ khi bật Tới 3 bích. Ván sau người thắng mở bài. Nếu họ rời bàn, ưu tiên ghế kế tiếp theo chiều kim đồng hồ. Sảnh từ 3 lá và đôi thông không chứa 2. Khi bật Cấm về heo, phải đánh hết heo trước bộ cuối.',
+    body: 'Mỗi người 13 lá. Ván đầu, người có lá thấp nhất đi trước và phải đánh 3♠ nếu có, trừ khi bật Tới 3 bích. Ván sau người thắng mở bài. Nếu họ rời bàn, ưu tiên ghế kế tiếp theo chiều kim đồng hồ. Sảnh từ 3 lá và đôi thông không chứa 2. Khi bật Cấm về heo, phải đánh hết heo trước bộ cuối. Nhất ăn tất dừng ván khi có người về nhất. Đếm lá bật Nhất ăn tất, tính 1 cược mỗi lá còn lại và ẩn số lá đối thủ.',
     extra: '3 đôi thông chặt 1 heo. Tứ quý chặt 1 heo, đôi heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và không cần đúng lượt. Bật Canh 4 đôi để có thêm 5 giây khi có thể chặt cuối vòng hoặc cuối ván. Chặt nước cuối không đổi hạng. Bạn có thể canh giả dù không có bộ này. Thúi heo trả cho người áp chót nếu chơi theo hạng, nếu dừng ở hạng nhất thì trả người nhất. Cóng trả 3 cược. Nếu có hai nhà cóng khi người chặn về nhất, người đánh bị chặn đền 5 cược. Nếu có người chặn được nhưng bỏ lượt ở giữa, người đó đền thay.',
   },
   {
@@ -67,7 +67,7 @@ export const RULES_TEXT = [
     id: 'binh',
     title: 'Mậu Binh (Xập Xám)',
     body: 'Chi 1 (5 lá) ≥ chi 2 (5 lá) ≥ chi 3 (3 lá). Chạm hai lá để đổi chỗ. Tự xếp ưu tiên bộ mạnh theo thứ tự trên và dành lá lẻ lớn cho mậu thầu chi 3. Binh lủng thua như sập 3 chi, kể cả thưởng của đối thủ. Hai bên cùng lủng thì hòa.',
-    extra: 'Thắng chi thường ×1. Chi 1 có tứ quý ×8, thùng phá sảnh ×10. Chi 2 có cù lũ ×4, tứ quý ×16, thùng phá sảnh ×20. Chi 3 có sám ×6. Thắng cả ba chi thêm 3 chi. Tới trắng tính riêng với sảnh rồng cuốn, sảnh rồng, đồng màu, 5 đôi 1 sám hoặc lục phé bôn.',
+    extra: 'Thắng chi thường ×1. Chi 1 có tứ quý ×8, thùng phá sảnh ×10. Chi 2 có cù lũ ×4, tứ quý ×16, thùng phá sảnh ×20. Chi 3 có sám ×6. Thắng cả ba chi thêm 3 chi. Tới trắng tính riêng. Sảnh rồng cuốn 24 chi, sảnh rồng 12 chi, đồng màu hoặc 5 đôi 1 sám 6 chi, 6 đôi 4 chi, 3 thùng hoặc 3 sảnh 3 chi.',
   },
   {
     id: 'lieng',
@@ -97,6 +97,6 @@ export const RULES_TEXT = [
     id: 'xidach',
     title: 'Xì Dách',
     body: 'Mỗi người nhận 2 lá đối đầu Nhà Cái. Đặc biệt: Xì Bàng (A+A) > Xì Dách (A + 10/J/Q/K) > Ngũ Linh (5 lá ≤21 điểm) > điểm thường (16–21).',
-    extra: 'Nhà Con cần ≥16 điểm mới được dằn bài; Nhà Cái cần ≥15 điểm. Rút quá 21 điểm là Quắc. Trong chế độ Bot, bạn có thể chọn Làm Cái.',
+    extra: 'Chủ bàn online làm cái. Khi đấu bot, bạn làm cái và có thể đổi vai. Nhà con cần ít nhất 16 điểm để dằn, nhà cái cần 15 điểm. Nhà cái rút sau cùng. Quá 21 điểm là quắc, cả hai cùng quắc thì hòa.',
   },
 ];

@@ -114,10 +114,19 @@ export function revealAtShowdown(game: TableState, p: Seat) {
     (!p.folded && game.players.some(other => other.id !== p.id && !other.folded)));
 }
 
+export function publicSeatStatus(game: TableState, p: Seat) {
+  if (game.phase !== 'gameover') {
+    if (game.gameId === 'xidach') return p.stood ? 'Đã dằn' : p.isDealer ? 'Nhà Cái' : 'Đang rút';
+    if (game.gameId === 'binh') return p.submitted ? 'Đã báo binh' : 'Đang xếp bài';
+  }
+  return p.statusText;
+}
+
 // Server snapshots and local display use exactly the same per-card visibility policy.
 export function visibleHand(game: TableState, p: Seat, self: boolean, showdown = true): TableCard[] {
   const { opponents } = GAME_RULES[game.gameId].table;
   const show = self || (showdown && revealAtShowdown(game, p)) || (game.gameId === 'tienlen' && p.declaredPigs);
+  if (!show && game.gameId === 'tienlen' && game.tienLenRules?.payout === 'cards') return [];
   return p.hand.map((card, i) => {
     const open = show || (opponents === 'firstHidden' && i > 0) || (opponents === 'flipped' && p.revealed?.[i]);
     return open && isCard(card) ? { ...card } : { hidden: true };

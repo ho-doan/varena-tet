@@ -27,6 +27,29 @@ async function request(client: WebSocket, command: object, type = 'room:state', 
   throw new Error('Missing response for ' + JSON.stringify(command));
 }
 
+test('Xì Dách: the seated host is dealer even when the room has gaps between seats', t => {
+  const arena = createArena(true);
+  t.after(() => arena.dispose());
+  const peer = (): Peer => ({ readyState: 1, close() {}, send() {} });
+  const host = peer(), guest = peer();
+  const owner = arena.connect(host);
+  arena.connect(guest);
+  arena.receive(host, { type: 'room:create', gameId: 'xidach' });
+  const room = arena.rooms.get(owner.roomCode!)!;
+  arena.receive(host, { type: 'room:seat', position: 2 });
+  arena.receive(guest, { type: 'room:join', code: room.code });
+  arena.receive(guest, { type: 'room:seat', position: 0 });
+  arena.receive(guest, { type: 'room:ready', ready: true, autoReady: false });
+  arena.receive(host, { type: 'room:add_bot', position: 4 });
+  arena.receive(host, { type: 'room:start' });
+  const game = room.gameState!;
+  assert.equal(game.gameId, 'xidach');
+  assert.equal(game.dealerIndex, 1);
+  assert.equal(game.players[1].id, owner.playerId);
+  assert.deepEqual(game.players.map(p => p.isDealer), [false, true, false]);
+  assert.equal(game.currentTurn, 2);
+});
+
 test('Tiến Lên room: a bluff is private, delays the queued lead and expires without AFK', t => {
   const arena = createArena(true);
   t.after(() => arena.dispose());

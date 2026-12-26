@@ -3,7 +3,7 @@ import { dealDelay } from '../../game/lifecycle';
 import type { CSSProperties, ReactNode } from 'react';
 import { formatScore, getAvatarUrl } from '../../game/components/utils';
 import { tableScore } from '../../game/gameTypes';
-import { BINH_ROWS, binhWinUnits, checkBinhSpecial, validateBinhArrangement } from '../../game/engines/binh';
+import { BINH_ROWS, binhWinUnits, validateBinhArrangement } from '../../game/engines/binh';
 import { canBeatSam, classifySam } from '../../game/engines/sam';
 import type { TableFrame } from '../../game/table/TableSession';
 import { selectHand } from '../../game/table/selectors';
@@ -34,7 +34,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
     : samSelection.length === viewer.hand.length && samSelection.every(c => c.r === 2) && (game.samCaller ?? viewer.seat) === viewer.seat
       ? 'Thúi heo cuối!' : samCombo.label;
   const binh = table.results === 'rows' && viewer.hand.length === cards ? validateBinhArrangement(viewer.hand) : null;
-  const special = binh && checkBinhSpecial(viewer.hand);
+  const special = binh && viewer.special;
   const poker = table.center === 'community';
   const phom = table.center === 'stock';
   const canSelect = controls.queueable || (game.phase === 'playing' && isMyTurn &&
@@ -79,7 +79,7 @@ export function ViewerHand({ frame, controls, children, onChat }: Props) {
               return <div key={row.key} className={`binh-chi-row min-w-0 ${!special && binh.isFoul ? 'is-foul' : ''}`}>
                 <div className="binh-chi-meta">
                   <strong>{row.name}</strong>
-                  <span data-binh-label={row.key}>{hand.label}</span>
+                  <span data-binh-label={row.key}>{row.key === 'top' ? special?.topLabel ?? hand.label : hand.label}</span>
                   {!special && !binh.isFoul && units > 1 && <b aria-label={`Thắng chi này được ${units} chi`}>×{units}</b>}
                 </div>
                 <div className="binh-chi-cards min-w-0">

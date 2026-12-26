@@ -24,10 +24,10 @@ export function getAvatarUrl(player: Player, fallbackIdx = 0) {
   return AVATAR_FILES[Math.abs(fallbackIdx) % AVATAR_FILES.length];
 }
 
-export function getSeatStamp(op: Seat) {
+export function getSeatStamp(op: Seat, status = op.statusText) {
   if (op.finishedRank) return { text: `HẠNG #${op.finishedRank}`, tone: 'win' };
   if (op.folded) return { text: 'ÚP BỎ', tone: 'danger' };
-  const s = String(op.statusText || '');
+  const s = String(status || '');
   if (/Bỏ lượt/i.test(s)) return { text: 'BỎ LƯỢT', tone: 'muted' };
   if (/Quắc|Binh lủng|Móm/i.test(s)) {
     return { text: s.match(/Quắc|Binh lủng|Móm/i)![0].toUpperCase(), tone: 'danger' };

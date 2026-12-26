@@ -38,7 +38,7 @@ export class TableSession {
   get betAmount() { return arenaStore.getState().betAmount; }
   get profile() { return arenaStore.getState().profile; }
 
-  xidachAsDealer = false;
+  xidachAsDealer = true;
   isOnlineGame = false;
   gameState: GameState | OnlineState | null = null;
   botTimer: ReturnType<typeof setTimeout> | null = null;

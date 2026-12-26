@@ -662,6 +662,10 @@ export function createArena(pull = false) {
 
     if (msg.type === 'room:start') {
       if (room.hostId !== meta.playerId) return;
+      if (room.gameId === 'xidach' && member.position === null) {
+        sendJson(ws, { type: 'error', error: 'Chủ bàn cần chọn ghế để làm cái.' });
+        return;
+      }
       // The host just sent the start command, even if their last turn timed out.
       const ready = occupied(room).filter(p => p === member || (p.ready && online(p)));
       if (ready.length < 2) {
@@ -684,7 +688,8 @@ export function createArena(pull = false) {
         tienLenOpeningOrder: room.tienLenOpeningOrder,
         tienLenRules: room.tienLenRules,
         betAmount: room.betAmount,
-        dealerIndex: room.gameId === 'poker' ? nextPokerDealer(room.gameState, ready) : ready.length - 1,
+        dealerIndex: room.gameId === 'poker' ? nextPokerDealer(room.gameState, ready)
+          : room.gameId === 'xidach' ? ready.indexOf(member) : ready.length - 1,
       });
       startTurn(room.gameState);
       publishTurn(room, 'deal');

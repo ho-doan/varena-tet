@@ -52,7 +52,7 @@ function CenterStage({ game, viewer, dispatch }: Props) {
           <PlayedCards cards={game.lastCombo.cards} />
         </div>}
         <strong className="text-(--brass-bright)">{mine ? (game.phase === 'declaring' ? 'Tự khai heo' :
-          target ? `Bắt heo · ${target.name} úp ${target.hand.length} lá` : 'Bắt heo') : game.log}</strong>
+          target ? `Bắt heo · ${target.name}${game.tienLenRules?.payout === 'cards' ? '' : ` úp ${target.hand.length} lá`}` : 'Bắt heo') : game.log}</strong>
         {mine && game.phase === 'catching' && <small className="landscape:max-lg:sr-only">
           {game.tienLenRules?.pigScoring === 'suit' ? 'Chọn chất' : 'Chạm màu để chọn số heo'} · Sai đền theo giá đã chọn
         </small>}

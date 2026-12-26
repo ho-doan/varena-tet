@@ -612,7 +612,7 @@ function pigRecipient(state: Match) {
 }
 
 function advanceReview(state: Match): ActionResult {
-  if (!state.pigQueue.length && state.phase !== 'catching' && state.tienLenRules.catchPigs) {
+  if (!state.pigQueue.length && state.phase === 'playing' && state.tienLenRules.catchPigs) {
     state.phase = 'catching';
     const caller = pigRecipient(state);
     state.pigQueue = caller && state.pigTargets.length ? [caller.seat] : [];
@@ -692,7 +692,7 @@ function finalizeTienLen(state: Match) {
     } else if (i) {
       const byCards = rules.payout === 'cards';
       transfer(state, p, winner, byCards ? p.hand.length * bet : bet,
-        byCards ? `${p.hand.length} điểm` : 'Nhất ăn tất');
+        byCards ? `Đếm lá · ${p.hand.length} lá ×1` : 'Nhất ăn tất');
     }
     if (state.wonWithThreeSpades) {
       if (i) transfer(state, p, winner, bet, 'Tới 3♠');

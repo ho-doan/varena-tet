@@ -1,4 +1,4 @@
-import { GAME_RULES, phaseRule } from '../../game/rules';
+import { GAME_RULES, phaseRule, publicSeatStatus } from '../../game/rules';
 import { isCard, type Seat, type TableState } from '../../game/gameTypes';
 import { getOpponentDisplayCards, seatPoint } from '../../game/table/seats';
 import { formatScore, getAvatarUrl, getSeatStamp } from '../../game/components/utils';
@@ -67,12 +67,13 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
   const effects = usePlayerEffects(player.id);
   const { table } = GAME_RULES[game.gameId];
   const showAll = game.phase === 'gameover';
+  const hideCount = game.gameId === 'tienlen' && game.tienLenRules?.payout === 'cards';
   const open = showAll || table.opponents !== 'count' || (!!player.finishCards && player.seat !== game.lastPlayerIndex) ||
-    !!player.declaredPigs || (game.phase === 'catching' && game.pigTargets?.includes(player.id));
+    !!player.declaredPigs || (!hideCount && game.phase === 'catching' && game.pigTargets?.includes(player.id));
   const isTurn = !showAll && !game.fourPairsWindow && phaseRule(game)?.mode !== 'simultaneous' && game.players[game.currentTurn]?.id === player.id;
   const count = player.handCount ?? player.hand.length;
-  const status = player.statusText || (isTurn ? 'Đang suy nghĩ…' : '');
-  const stamp = getSeatStamp(player);
+  const status = publicSeatStatus(game, player) || (isTurn ? 'Đang suy nghĩ…' : '');
+  const stamp = getSeatStamp(player, status);
   const ready = (game.gameId === 'binh' && player.submitted) || (game.gameId === 'cao' && player.done);
   const poker = table.seats === 'ring';
   const tablePosition = poker ? seatPoint(offset, game.players.length) : undefined;
@@ -94,7 +95,7 @@ export function PlayerSeat({ player, anchor, offset, game, connected, onPick }: 
             title="Đã xong">✓</span>}
           {player.isDealer && <span className="seat-dealer-badge">CÁI</span>}
           <span className="seat-react-hint" aria-hidden="true">🧧</span>
-          {!open && !poker && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
+          {!open && !hideCount && !poker && count > 0 && <span className="seat-count-badge"><span className="seat-count-num tabular-nums">{count}</span></span>}
         </div>
         <div className={`seat-info max-w-full wrap-anywhere [&>*]:max-w-full [&_*]:leading-tight!
           ${poker ? 'gap-0! max-md:items-center! [&_*]:text-[clamp(9px,1.25vw,13px)]!' : ''}`}>

@@ -1,4 +1,5 @@
-import { applyAction, autoArrangeBinh, canCoverPhomEaten, evaluateXiDachHand, validateBinhArrangement } from './engines.ts';
+import { applyAction, autoArrangeBinh, canCoverPhomEaten, validateBinhArrangement } from './engines.ts';
+import { xiDachActions } from './engines/xidach.ts';
 import { activeEaten } from './engines/phom.ts';
 import { blocksLastPig } from './engines/tienlenRules.ts';
 import { awaitingAction, phaseRule, GAME_RULES } from './rules.ts';
@@ -134,11 +135,10 @@ function fallback(game: GameState, seat: number): PlayerAction {
     }
     case 'lieng': case 'to': case 'poker': return { type: 'fold' };
     case 'xidach': {
-      const ev = evaluateXiDachHand(p.hand);
-      return { type: ev.type === 'normal' && ev.score < (p.isDealer ? 15 : 16) ? 'hit' : 'stand' };
+      return { type: xiDachActions(p).canStand ? 'stand' : 'hit' };
     }
     case 'binh': {
-      const hand = validateBinhArrangement(p.hand).isFoul ? autoArrangeBinh(p.hand) : p.hand;
+      const hand = !p.special && validateBinhArrangement(p.hand).isFoul ? autoArrangeBinh(p.hand) : p.hand;
       return { type: 'submit', cardIds: hand.map(c => c.id) };
     }
     case 'cao': return { type: 'reveal_all' };

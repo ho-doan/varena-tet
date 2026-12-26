@@ -4,6 +4,7 @@ import type { Seat, TableState, Viewer } from '../gameTypes.ts';
 import { activeEaten, findBestPhomPartition } from '../engines/phom.ts';
 import { bestHoldem, pokerOptions } from '../engines/poker.ts';
 import { fixedBetOptions } from '../engines/betting.ts';
+import { xiDachActions } from '../engines/xidach.ts';
 import {
   canEatForPhom,
   evaluateCaoHand,
@@ -54,11 +55,8 @@ export function selectBet(gs: TableState, viewer: Viewer, raiseAmount: number) {
 }
 
 export function selectXiDachActions(viewer: Viewer, isMyTurn: boolean) {
-  const ev = evaluateXiDachHand(viewer.hand);
-  const minStand = viewer.isDealer ? 15 : 16;
-  const canStand = isMyTurn && (ev.type !== 'normal' || ev.score >= minStand);
-  const canHit = isMyTurn && ev.type !== 'bust' && ev.type !== 'xibang' && ev.type !== 'xidach' && viewer.hand.length < 5;
-  return { ev, minStand, canStand, canHit };
+  const actions = xiDachActions(viewer);
+  return { ...actions, canStand: isMyTurn && actions.canStand, canHit: isMyTurn && actions.canHit };
 }
 
 export function selectHand(gs: TableState, viewer: Viewer, isMyTurn: boolean, grouped: boolean) {

@@ -6,7 +6,7 @@ Xem [đối chiếu luật 11 trò](RA_SOAT_LUAT_CHOI.md) để tra nguồn, cá
 
 | Trò | Người | Bài mỗi người | Cách phân thắng thua | Điểm đáng xem trước |
 |---|---:|---|---|---|
-| [Tiến Lên miền Nam](#tienlen) | 2–4 | 13 lá | Theo hạng, nhất ăn tất hoặc tính lá | [Cài đặt bàn](#cai-dat-tien-len), cóng ×3, đền ×5, khạp và heo |
+| [Tiến Lên miền Nam](#tienlen) | 2–4 | 13 lá | Theo hạng, nhất ăn tất hoặc đếm lá | [Cài đặt bàn](#cai-dat-tien-len), cóng ×3, đền ×5, khạp và heo |
 | [Sâm Lốc](#sam) | 2–5 | 10 lá | Hết bài, báo Sâm thành công, bắt Sâm hoặc tới trắng | Đếm lá, cóng, thúi heo và đền khi để nhà sau về 1 lá |
 | [Phỏm](#phom) | 2–4 | 10 lá cho người đầu, còn lại 9 | Ù hoặc ít điểm rác nhất | [Tính cá](#ca-phom) và [Ăn tăng dần](#an-tang-dan) |
 | [Tá Lả](#tala) | 2–4 | Như Phỏm | Ù hoặc ít điểm rác nhất sau khi gửi | Ăn chốt, chuyển bài, tái lượt và gửi khi hạ |
@@ -101,13 +101,13 @@ Bốn đôi thông đè bốn đôi thông nhỏ hơn không thu tiền. Mỗi l
 <a id="cai-dat-tien-len"></a>
 ### Cài đặt Tiến Lên
 
-Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn rồi bấm **Lưu luật**. Bàn tại máy lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trước khi chia bài, chủ bàn có thể sửa và khách đã ngồi có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
+Trong **Cài đặt bàn**, chọn **Tiến Lên**, chỉnh các tùy chọn rồi bấm **Lưu luật**. Bật **Đếm lá** sẽ bật luôn **Nhất ăn tất**. Tắt **Đếm lá** vẫn giữ **Nhất ăn tất**. Tắt **Nhất ăn tất** sẽ tắt cả hai và quay về tính theo hạng. Bàn tại máy lưu mặc định trong trình duyệt. Phòng online lấy cài đặt của người tạo. Trước khi chia bài, chủ bàn có thể sửa và khách đã ngồi có thể xem. Mỗi ván giữ nguyên luật từ khi chia.
 
 | Cách tính tiền | Kết thúc đánh bài | Tiền cơ bản |
 |---|---|---|
 | Theo thứ hạng (mặc định) | Còn tối đa một người chưa có hạng | Theo bảng bên dưới |
 | Nhất ăn tất | Ngay khi có người về nhất | Mỗi người thua trả đều 1B cho người nhất |
-| Tính lá | Ngay khi có người về nhất | Mỗi người trả riêng theo số lá còn trên tay, 1 lá = 1 điểm = 1B |
+| Nhất ăn tất + Đếm lá | Ngay khi có người về nhất | Mỗi người trả riêng theo số lá còn trên tay, 1 lá = 1B. Khi chơi, người trong bàn và người đứng xem đều không thấy số lá còn lại của đối thủ. |
 
 | Người | Nhất | Nhì | Ba | Tư |
 |---:|---:|---:|---:|---:|
@@ -155,10 +155,10 @@ Xét ngay khi người thứ nhất đánh hết bài. Ai còn nguyên 13 lá l�
 | C | 1 | Trả A 200 |
 | D | 0 | Trả A 300 |
 
-**Thúi heo** được giải quyết trước khi công khai bài. Tắt cả hai tùy chọn thì game tự trả tiền heo cho người áp chót trong số các nhà không cóng ở bàn theo hạng, hoặc người nhất ở bàn nhất ăn tất và tính lá. Nhà cóng được miễn.
+**Thúi heo** được giải quyết trước khi công khai bài. **Tự khai** và **Bắt thúi heo** loại trừ nhau. Bật cách này sẽ tắt cách kia. Tắt cả hai tùy chọn thì game tự trả tiền heo cho người áp chót trong số các nhà không cóng ở bàn theo hạng, hoặc người nhất ở bàn nhất ăn tất và tính lá. Nhà cóng được miễn.
 
-1. Khi bật tự khai, từng người còn bài có thể **Lật bài khai heo**. Bàn theo hạng trả tiền tất cả heo cho người áp chót trong số những người không bị cóng. Bàn nhất ăn tất và tính lá dừng ở hạng nhất nên trả cho người nhất. Người đã khai không bị bắt.
-2. Khi bật bắt, người bét giữ bài úp. Người về áp chót (hạng 3 ở bàn 4 người đủ hạng) được bắt một lần. Nếu ván dừng ngay khi có người nhất, người nhất chọn một nhà chưa khai. Bỏ qua hoặc hết 5 giây thì ván kết thúc.
+1. Khi bật tự khai, từng người còn bài có thể **Lật bài khai heo**. Bàn theo hạng trả tiền tất cả heo cho người áp chót trong số những người không bị cóng. Bàn nhất ăn tất và tính lá dừng ở hạng nhất nên trả cho người nhất. Bỏ qua thì không trả tiền heo.
+2. Khi bật bắt, người bét giữ bài úp. Người về áp chót (hạng 3 ở bàn 4 người đủ hạng) được bắt một lần. Nếu ván dừng ngay khi có người nhất, người nhất chọn một nhà còn bài và không cóng. Bỏ qua hoặc hết 5 giây thì ván kết thúc.
 3. Chạm màu để chọn số lượng hoặc chọn từng chất rồi nhấn **Bắt heo**. Có đủ tất cả heo đã đoán thì ăn đúng giá đã chọn, thiếu bất kỳ con nào thì đền toàn bộ giá đã đoán. Ví dụ theo màu, đoán 1 heo đỏ khi người bét còn 2 heo đỏ thì ăn 2B. Đoán 2 heo đỏ thì ăn 4B nếu đúng, đền 4B nếu chỉ có 1. Heo chưa khai và không bị bắt không bị phạt.
 
 **Thúi hàng** trả cho người nhất. Mỗi tứ quý khác 2 trả 2B. Chỉ tính chuỗi đôi thông dài nhất, 3 đôi trả 1B, từ 4 đôi trả 3B.
@@ -269,7 +269,7 @@ A thường cao nhất. A–2–3–4–5 là sảnh đỉnh 5, 10–J–Q–K�
 
 Trong **45 giây**, xếp 13 lá sao cho **chi 1 ≥ chi 2 ≥ chi 3**. Trên bàn, đọc từ trên xuống hoặc từ trái sang phải theo thứ tự **chi 3 (3 lá), chi 2 (5 lá), chi 1 (5 lá)**. Chi 3 chỉ xét mậu thầu, đôi hoặc sám (xám). Chạm hai lá để đổi chỗ hoặc dùng **Tự xếp**. Báo binh xong thì khóa bài, chờ tất cả cùng báo.
 
-**Tự xếp** xét các cách chia đủ 13 lá, bỏ cách xếp lủng và gộp các phương án chỉ khác chất hoặc lá phụ. Máy ưu tiên loại bộ mạnh nhất cho chi 1, rồi chi 2, rồi chi 3. Nếu loại bộ của cả ba chi đều giống nhau, máy so hạng chính theo cùng thứ tự. Khi chi 3 là mậu thầu, máy dành các lá lẻ lớn nhất có thể cho chi này, chẳng hạn A–K–Q.
+**Tự xếp** xét các cách chia đủ 13 lá, bỏ cách xếp lủng và gộp các phương án chỉ khác chất hoặc lá phụ. Máy ưu tiên cách xếp thành 3 thùng hoặc 3 sảnh, sau đó xét loại bộ mạnh nhất cho chi 1, rồi chi 2, rồi chi 3. Nếu loại bộ của cả ba chi đều giống nhau, máy so hạng chính theo cùng thứ tự. Khi chi 3 là mậu thầu, máy dành các lá lẻ lớn nhất có thể cho chi này, chẳng hạn A–K–Q.
 
 Nút **Tự xếp** hiển thị vị trí trong danh sách tối đa 8 phương án. Xem hết rồi bấm tiếp sẽ quay lại phương án đầu. Con số này chỉ mình bạn thấy.
 
@@ -285,7 +285,11 @@ Nút **Tự xếp** hiển thị vị trí trong danh sách tối đa 8 phương
 | Sảnh rồng | Đủ 13 hạng | 12 |
 | Đồng màu | 13 lá cùng đỏ hoặc cùng đen | 6 |
 | 5 đôi 1 sám | Một sám và 5 đôi khác hạng | 6 |
-| Lục phé bôn | 6 hạng có đôi và một lá lẻ | 4 |
+| 6 đôi (Lục phé bôn) | 6 đôi và một lá lẻ, tứ quý tính 2 đôi | 4 |
+| 3 thùng | Từng chi gồm các lá cùng chất | 3 |
+| 3 sảnh | Từng chi gồm các hạng liên tiếp, chi 3 có thể là A–2–3 hoặc Q–K–A | 3 |
+
+**3 thùng** và **3 sảnh** xét theo cách xếp khi báo binh. Mỗi chi phải đủ 3, 5 và 5 lá theo thứ tự hiển thị. Thùng phá sảnh tính được cho cả hai bộ. Chi 3 chỉ tính thùng hoặc sảnh khi xét hai bộ đặc biệt này.
 
 | Chi thắng | Thường | Sám | Cù lũ | Tứ quý | Thùng phá sảnh |
 |---|---:|---:|---:|---:|---:|
@@ -297,7 +301,7 @@ Mức thưởng thay cho 1 chi thường và chỉ tính cho bên thắng chi đ
 
 **Cần chốt** · [Mã Mậu Binh](src/game/engines/binh.ts)
 
-- [ ] Có thêm ba thùng, ba sảnh hoặc thưởng sập cả làng? Hiện tiền sập tính riêng từng cặp.
+- [ ] Có thêm thưởng sập cả làng? Hiện tiền sập tính riêng từng cặp.
 - [ ] Giữ cách lấy chênh lệch khi gặp hai bộ đặc biệt hay phân bậc riêng? Đồng màu gặp 5 đôi 1 sám hiện hòa.
 - [ ] Có cần thêm bước xác nhận khi người chơi chủ động báo một bài lủng?
 
@@ -376,7 +380,7 @@ Chạy trực tiếp `applyAction` trên ván ba người với B = 100, đặt 
 <a id="xidach"></a>
 ## 8. Xì Dách
 
-**Chọn cái.** Khi chơi cùng máy, người thứ hai làm cái. Khi chơi online, ghế cuối làm cái. Chơi với bot, mặc định bot cuối làm cái. Nút đổi vai bắt đầu ván mới. Mỗi người nhận 2 lá. Nhà con ngay sau cái đi trước, các nhà con còn lại lần lượt chơi xong rồi mới tới cái.
+**Chọn cái.** Khi chơi cùng máy, người thứ hai làm cái. Khi chơi online, chủ bàn chọn ghế và làm cái mỗi ván. Chơi với bot, mặc định bạn làm cái. Nút đổi vai bắt đầu ván mới. Mỗi người nhận 2 lá. Nhà con ngay sau cái đi trước, các nhà con còn lại lần lượt chơi xong rồi mới tới cái.
 
 - Lá 2–9 theo số, 10/J/Q/K tính 10. Mỗi A có thể tính 1, 10 hoặc 11. Khi có dưới 5 lá, chọn tổng lớn nhất không quá 21. Với 5 lá, chọn tổng nhỏ nhất không quá 21. Nếu mọi tổng đều vượt 21 thì quắc.
 - Bài thường phải đạt ít nhất 16 điểm với con và 15 với cái mới được dằn. Có Xì Bàng hoặc Xì Dách phải dằn, không được rút. Rút đến 5 lá hoặc quắc tự kết thúc lượt. Đủ 21 điểm thường với 3–4 lá vẫn có thể rút.
@@ -396,7 +400,7 @@ Hòa không chuyển chip. Nếu chỉ có hai người và cả hai cùng 18 đ
 
 - [ ] Có cho cái xét riêng từng con từ 15 điểm và tiếp tục rút hay chỉ xét đồng loạt như hiện tại?
 - [ ] Có tự dằn ở 21 điểm thường, cho cái thắng khi cùng quắc hoặc đổi hệ số thưởng từng bộ đặc biệt?
-- [ ] Online có luân phiên nhà cái sau mỗi ván hay giữ ghế cuối? Có yêu cầu cái đủ chip trả tất cả con?
+- [ ] Có yêu cầu cái đủ chip trả tất cả con?
 
 <a id="cate"></a>
 ## 9. Cát Tê (Sắc Tê)

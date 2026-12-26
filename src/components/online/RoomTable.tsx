@@ -144,7 +144,7 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       {atTable ? <div className="seat-caption @container min-w-0 w-full rounded-xl border border-[#e9ab6177] bg-[#420d12f5] px-[3%] py-0.5
         leading-tight wrap-anywhere [&_strong]:block [&_strong]:text-[clamp(9px,12cqi,14px)] [&_small]:block [&_small]:text-[clamp(9px,10cqi,11px)] [&_small]:text-(--ink-secondary)" title={p.name}>
         <strong>{p.id === r.hostId && <span aria-label="Chủ bàn">♛ </span>}{p.name}</strong>
-        {playing ? <small>{active ? 'Đến lượt' : playing.hand.length + ' lá'} · {formatScore(p.chips)}</small> : <small>{p.isBot ? 'Bot' : <span className="player-presence" data-online={connected(p)}>
+        {playing ? <small>{active ? 'Đến lượt' : live?.tienLenRules?.payout === 'cards' ? 'Đang chơi' : playing.hand.length + ' lá'} · {formatScore(p.chips)}</small> : <small>{p.isBot ? 'Bot' : <span className="player-presence" data-online={connected(p)}>
           <span className={crowded ? 'max-lg:sr-only' : 'landscape:max-lg:sr-only'}>{connected(p) ? (me === p ? 'Bạn' : 'Online') : 'AFK'}</span>
         </span>} · {formatScore(p.chips)} lộc</small>}
         {playing && <span className="public-cards">{[playing.statusText, exposed?.join(' '),
@@ -218,8 +218,9 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
       </>}
       {hasSeat && <button type="button" className="btn-ghost btn-sm" id="btn-stand-up" onClick={() => realtime.chooseSeat(null)}>Đứng lên</button>}
       {canManage ? (hasSeat || !startPair) && (
-        <button type="button" className="btn-gold" id="btn-start-online" onClick={start} disabled={reviewing > 0 || ready < 2}>
-          {reviewing ? `Còn ${reviewing} người xem kết quả` : 'Bắt đầu · ' + ready}
+        <button type="button" className="btn-gold" id="btn-start-online" onClick={start}
+          disabled={reviewing > 0 || ready < 2 || (r.gameId === 'xidach' && !hasSeat)}>
+          {reviewing ? `Còn ${reviewing} người xem kết quả` : r.gameId === 'xidach' && !hasSeat ? 'Chọn ghế để làm cái' : 'Bắt đầu · ' + ready}
         </button>
       ) : !live && (
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: 0 }}>Chờ chủ bàn…</p>
@@ -263,17 +264,16 @@ export function RoomTable({ room: r, realtime, game, startPair, frame, muted }: 
           onChange={event => realtime.changeGame(r.gameId, Number(event.currentTarget.value))}>
           {Array.from(new Set([50, 100, 250, 500, r.betAmount])).map(n => <option key={n} value={n}>{n}</option>)}
         </select></label>
-        {settings.includes('tienLenRules') && <details className="room-rules w-full min-w-0">
-          <summary className="cursor-pointer py-2 font-semibold text-(--brass-bright)">Luật Tiến Lên</summary>
+        {settings.includes('tienLenRules') && <div className="room-rules w-full min-w-0">
           <TienLenSettings key={r.hostId} rules={r.tienLenRules} onClose={() => setSettingsOpen(false)}
             onSave={canManage ? value => realtime.setTienLenRules(value) : undefined} />
-        </details>}
+        </div>}
         {settings.includes('samInstantWin') && <SamSettings enabled={r.samInstantWin}
           onChange={canManage ? value => realtime.setSamInstantWin(value) : undefined} />}
         {settings.includes('phomProgressive') && <PhomSettings fish={settings.includes('phomFish') ? r.phomFish : undefined} progressive={r.phomProgressive}
           onFish={canManage && settings.includes('phomFish') ? value => realtime.setPhomFish(value) : undefined}
           onProgressive={canManage ? value => realtime.setPhomProgressive(value) : undefined} />}
-        <button type="button" className="btn-gold btn-sm" onClick={() => setSettingsOpen(false)}>Xong</button>
+        {!settings.includes('tienLenRules') && <button type="button" className="btn-gold btn-sm" onClick={() => setSettingsOpen(false)}>Xong</button>}
       </div>
     </FestivalDialog>}
     {panel === 'people' && <FestivalDialog title="Người đứng xem" onClose={() => setPanel(null)}>

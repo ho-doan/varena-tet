@@ -209,6 +209,11 @@ async function runRoom(browser: Browser, url: string, id: GameId, count: number)
     let states = await update(clients, () => host.locator('#btn-start-online').click());
     assert.ok(await felt.evaluate(node => node === document.getElementById('felt-table')));
     await Promise.all(clients.map(c => c.page.locator(`#felt-table[data-game-id="${id}"][data-player-count="${count}"]`).waitFor()));
+    if (id === 'xidach') {
+      const game = states[0].gameState!;
+      assert.equal(game.players[game.dealerIndex!].id, states[0].room.players[0].id);
+      assert.equal(game.currentTurn, (game.dealerIndex! + 1) % count);
+    }
     if (id === 'binh') {
       const deadline = states[0].gameState!.turnEndsAt!;
       assert.ok(deadline - Date.now() > 40000);
@@ -673,6 +678,18 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
       assert.equal(visible, 13, `Cards reachable at ${width}×${height}`);
     }
   });
+  await t.test('Xì Dách starts the human as dealer against bots and allows switching roles', async t => {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await enterLobby(page, url);
+    await localRoom(page, 'xidach');
+    await launchBots(page, 2);
+    const dealer = page.locator('#btn-toggle-dealer');
+    await page.locator('#player-info-strip').getByText(/\(Cái\)/).waitFor();
+    await dealer.click();
+    await page.locator('.seat-dealer-badge').waitFor();
+    assert.equal(await page.locator('#player-info-strip').getByText(/\(Cái\)/).count(), 0);
+  });
   await t.test('Binh keeps 13 readable touch targets on rotation and 45 seconds per local player', async t => {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
     t.after(() => page.close());
@@ -720,7 +737,7 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     assert.ok(parseInt(await clock.innerText()) > 40);
   });
   await t.test('Tapping the exposed bottom of a card selects it under a raised neighbour', async t => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     t.after(() => page.close());
     await page.addInitScript(() => localStorage.setItem('songbai52_tienlen_v1', JSON.stringify({ allowInstantWin: false })));
     await enterLobby(page, url);
@@ -730,9 +747,9 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await page.locator('#btn-unlock-veil').tap();
     const cards = page.locator('.player-hand button');
     const second = cards.nth(1);
-    await second.tap({ position: { x: 10, y: 20 } });
-    await second.locator('.card-inner').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await second.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
     const box = (await second.boundingBox())!;
+    await second.tap({ position: { x: 10, y: 20 } });
     await page.touchscreen.tap(box.x + 6, box.y + box.height - 6);
     assert.equal(await cards.first().getAttribute('aria-pressed'), 'true');
     assert.equal(await second.getAttribute('aria-pressed'), 'true');
@@ -1131,9 +1148,13 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await enterLobby(page, url);
     await localRoom(page, 'tienlen');
     const settings = page.getByRole('region', { name: 'Luật Tiến Lên' });
-    assert.equal(await settings.count(), 0);
-    await page.locator('.room-rules summary').click();
-    await settings.getByRole('combobox', { name: 'Cách tính tiền' }).selectOption('cards');
+    await settings.getByLabel('Nhất ăn tất').check();
+    assert.equal(await settings.getByLabel('Đếm lá').isChecked(), false);
+    await settings.getByLabel('Đếm lá').check();
+    await settings.getByLabel('Nhất ăn tất').uncheck();
+    assert.equal(await settings.getByLabel('Đếm lá').isChecked(), false);
+    await settings.getByLabel('Đếm lá').check();
+    assert.ok(await settings.getByLabel('Nhất ăn tất').isChecked());
     await settings.getByLabel('Cho phép tới trắng').uncheck();
     await settings.getByLabel('Chặt đôi heo chồng').check();
     assert.equal(await settings.getByLabel('Cấm về heo').isChecked(), false);
@@ -1150,16 +1171,19 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
     await seatPlayers([host, guest]);
     await guest.page.locator('#btn-room-settings').click();
     assert.ok(await guest.page.locator('#room-change-game').isDisabled());
-    await guest.page.locator('.room-rules summary').click();
     const instant = guest.page.getByLabel('Cho phép tới trắng');
     assert.ok(await instant.isDisabled());
     assert.equal(await instant.isChecked(), false);
     assert.ok(await guest.page.getByLabel('Cấm về heo').isChecked());
-    assert.equal(await guest.page.getByRole('combobox', { name: 'Cách tính tiền' }).inputValue(), 'cards');
+    assert.ok(await guest.page.getByLabel('Nhất ăn tất').isChecked());
+    assert.ok(await guest.page.getByLabel('Đếm lá').isChecked());
     await page.locator('#btn-room-settings').click();
-    await page.locator('.room-rules summary').click();
     await settings.getByLabel('Tới 3 bích').check();
     await settings.getByLabel('Thúi heo (tự khai)').check();
+    await settings.getByLabel('Bắt thúi heo').check();
+    assert.equal(await settings.getByLabel('Thúi heo (tự khai)').isChecked(), false);
+    await settings.getByLabel('Thúi heo (tự khai)').check();
+    assert.equal(await settings.getByLabel('Bắt thúi heo').isChecked(), false);
     await settings.getByLabel('Bắt thúi heo').check();
     await update([host, guest], () => settings.getByRole('button', { name: 'Lưu luật' }).click());
     await guest.page.getByRole('button', { name: 'Đóng' }).click();
@@ -1169,9 +1193,13 @@ test('Playwright lobby and multiplayer tables', { skip: process.env.ARENA_E2E !=
       assert.equal(gameState?.tienLenRules?.doublePigChop, true);
       assert.equal(gameState?.tienLenRules?.forbidLastPig, true);
       assert.equal(gameState?.tienLenRules?.countKhap, true);
+      assert.equal(gameState?.tienLenRules?.payout, 'cards');
+      assert.equal(gameState?.tienLenRules?.declarePigs, false);
+      assert.equal(gameState?.tienLenRules?.catchPigs, true);
       assert.equal(gameState?.mustIncludeCardId, null);
     }
     const clients = [host, guest];
+    for (const client of clients) assert.equal(await client.page.locator('.seat-count-badge').count(), 0);
     let game = snapshots[0].gameState!;
     for (let step = 0; game.phase !== 'gameover'; step++) {
       assert.ok(step < 90);

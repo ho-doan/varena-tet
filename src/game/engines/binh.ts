@@ -3,7 +3,7 @@
  */
 
 import { GAME_RULES, initialHand } from '../rules.ts';
-import type { ActionResult, BinhPair, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
+import type { ActionResult, BinhPair, BinhSpecial, GameOptions, GameStates, Player, PlayerAction } from '../gameTypes.ts';
 import type { Card } from '../cards.ts';
 import {
   createDeck,
@@ -46,7 +46,22 @@ export function validateBinhArrangement(cards: Card[]) {
   return { top, mid, bot, isFoul };
 }
 
-export function checkBinhSpecial(cards: Card[]) {
+// Only the three-chi bonuses use a three-card run or flush in chi 3.
+function threeChiSpecial(top: Card[], mid: PokerEval, bot: PokerEval) {
+  if ([mid, bot].every(row => row.cat === 5 || row.cat === 8) && top.every(c => c.s === top[0].s)) {
+    return { name: '3 thùng', bonus: 3, topLabel: 'Thùng' };
+  }
+  if ([mid, bot].every(row => row.cat === 4 || row.cat === 8)) {
+    const [low, middle, high] = top.map(c => c.r).sort((a, b) => a - b);
+    if ((low + 1 === middle && middle + 1 === high) || (low === 2 && middle === 3 && high === 14)) {
+      return { name: '3 sảnh', bonus: 3, topLabel: 'Sảnh' };
+    }
+  }
+  return null;
+}
+
+export function checkBinhSpecial(cards: Card[], rows?: ReturnType<typeof validateBinhArrangement>): BinhSpecial | null {
+  if (cards.length !== 13) return null;
   const counts = cardCountsByRank(cards);
   const suits = cards.map((c) => c.s);
   const allSameSuit = suits.every((s) => s === suits[0]);
@@ -56,11 +71,11 @@ export function checkBinhSpecial(cards: Card[]) {
   if (counts.size === 13) return { name: 'Sảnh rồng', bonus: 12 };
   if (allRed || allBlack) return { name: 'Đồng màu 13 lá', bonus: 6 };
   const vals = Array.from(counts.values());
-  const pairs = vals.filter((v) => v >= 2).length;
-  const triples = vals.filter((v) => v === 3).length;
-  if (triples === 1 && pairs === 6) return { name: '5 đôi 1 sám', bonus: 6 };
-  if (pairs === 6) return { name: 'Lục phé bôn', bonus: 4 };
-  return null;
+  const pairs = vals.reduce((total, n) => total + Math.floor(n / 2), 0);
+  if (vals.includes(3) && vals.filter(n => n === 2).length === 5) return { name: '5 đôi 1 sám', bonus: 6 };
+  if (pairs === 6) return { name: '6 đôi (Lục phé bôn)', bonus: 4 };
+  const { mid, bot } = rows ?? validateBinhArrangement(cards);
+  return threeChiSpecial(cards.slice(0, 3), mid, bot);
 }
 
 // Suits and spare kickers don't make a different suggestion. Keep both ranks
@@ -107,6 +122,7 @@ export function binhArrangements(hand: Card[]) {
   }
 
   const choices = new Map<number, Choice>();
+  let special: Choice | undefined;
   const signatures = hands.map(rowSignature);
   const base = 9 * 15 * 15; // Nine categories, up to two ranks per row.
   for (const top of triples) {
@@ -120,11 +136,15 @@ export function binhArrangements(hand: Card[]) {
       if (hands[top].score > hands[mid].score) continue;
       const key = (signatures[top] * base + signatures[mid]) * base + signatures[bot];
       const candidate = { top, mid, bot };
+      if (hands[mid].cat >= 4 && threeChiSpecial(take(top), hands[mid], hands[bot]) &&
+          (!special || compareChoices(candidate, special) < 0)) {
+        special = candidate;
+      }
       const previous = choices.get(key);
       if (!previous || compareChoices(candidate, previous) < 0) choices.set(key, candidate);
     }
   }
-  const shortlist: Choice[] = [];
+  const shortlist: Choice[] = special ? [special] : [];
   for (const candidate of [...choices.values()].sort(compareChoices)) {
     // Don't propose weakening a row without improving at least one other row.
     if (shortlist.some(better => BINH_ROWS.every(({ key }) =>
@@ -193,6 +213,7 @@ export function applyBinhAction(state: GameStates['binh'], playerId: string, act
       if (!current.isFoul && BINH_ROWS.every(({ key }) => current[key].score === best[key].score)) index = 1;
     }
     player.hand = options[index].slice();
+    player.special = checkBinhSpecial(player.hand);
     player.binhHint = { position: index + 1, total: options.length };
     return { ok: true, sound: 'play' };
   }
@@ -204,6 +225,7 @@ export function applyBinhAction(state: GameStates['binh'], playerId: string, act
     const tmp = player.hand[i];
     player.hand[i] = player.hand[j];
     player.hand[j] = tmp;
+    player.special = checkBinhSpecial(player.hand);
     return { ok: true, sound: 'select' };
   }
 
@@ -222,6 +244,7 @@ export function applyBinhAction(state: GameStates['binh'], playerId: string, act
     player.binhHint = undefined;
     player.submitted = true;
     player.chiEval = validateBinhArrangement(player.hand);
+    player.special = checkBinhSpecial(player.hand, player.chiEval);
     player.statusText = player.special
       ? player.special.name
       : player.chiEval.isFoul

@@ -23,11 +23,11 @@ function PigCatch({ frame }: Pick<ActionProps, 'frame'>) {
   return <>
     {targets.length > 1 && <select aria-label="Người bị bắt" value={target.id} className="max-w-[20%] rounded bg-red-950 p-1 text-sm"
       onChange={e => { setTarget(e.target.value); setGuess([]); }}>
-      {targets.map(p => <option key={p.id} value={p.id}>{p.name} · {p.hand.length} lá</option>)}
+      {targets.map(p => <option key={p.id} value={p.id}>{p.name}{game.tienLenRules?.payout !== 'cards' && ` · ${p.hand.length} lá`}</option>)}
     </select>}
     {options.map(o => {
       const count = guess.filter(id => id === o.id).length;
-      const full = guess.length >= target.hand.length;
+      const full = guess.length >= (game.tienLenRules?.payout === 'cards' ? 4 : target.hand.length);
       return <button type="button" key={o.id} data-pig={o.id} aria-pressed={count > 0}
         className={count ? 'btn-emerald' : 'btn-ghost'} disabled={full && !count}
         onClick={() => setGuess(count === o.max || full ? guess.filter(id => id !== o.id) : [...guess, o.id])}>

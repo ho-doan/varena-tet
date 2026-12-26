@@ -46,7 +46,6 @@ body:has(#lobby-view) { min-height: 100dvh; }
 .spring-person:disabled { opacity: 1; cursor: default; }
 .spring-person:not(:disabled):hover { background: #ffbd6610; }
 .spring-avatar::after { content: ''; position: absolute; right: -2px; bottom: -2px; border: 2px solid #661920; width: 11px; height: 11px; background: #77eb96; border-radius: 50%; }
-.room-settings:has(.room-rules[open]) > button { display: none; }
 .room-watchers .member-details { flex: 1; }
 .table-shell:not([data-table-phase=playing]) .table-watermark { opacity: .1; }
 #table-action-bar:empty { display: none; }

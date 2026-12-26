@@ -48,6 +48,14 @@ export function evaluateXiDachHand(cards: Card[]) {
 
 type XiDachEval = ReturnType<typeof evaluateXiDachHand>;
 
+export function xiDachActions(player: { hand: Card[]; isDealer?: boolean; stood?: boolean }) {
+  const ev = evaluateXiDachHand(player.hand);
+  const minStand = player.isDealer ? 15 : 16;
+  const canHit = !player.stood && ev.type === 'normal' && player.hand.length < 5;
+  const canStand = !player.stood && (ev.type !== 'normal' || ev.score >= minStand);
+  return { ev, minStand, canHit, canStand };
+}
+
 function compareXiDach(conEval: XiDachEval, caiEval: XiDachEval) {
   if (conEval.type === 'bust' && caiEval.type === 'bust') return 0;
   if (conEval.type === 'bust') return -1;
@@ -102,14 +110,15 @@ export function applyXiDachAction(state: GameStates['xidach'], playerId: string,
   const idx = findPlayerIndex(state, playerId);
   if (idx !== state.currentTurn) return { ok: false, error: 'Chưa đến lượt của bạn.' };
   const player = state.players[idx];
-  const ev = evaluateXiDachHand(player.hand);
+  const { ev, minStand, canHit, canStand } = xiDachActions(player);
+  if (player.stood) return { ok: false, error: 'Bạn đã dằn bài.' };
 
   if (action.type === 'hit') {
-    if (ev.type === 'xibang' || ev.type === 'xidach') {
+    if (!canHit) {
+      if (ev.type === 'bust') return { ok: false, error: 'Bạn đã quắc rồi.' };
+      if (player.hand.length >= 5) return { ok: false, error: 'Đã đủ 5 lá bài.' };
       return { ok: false, error: `Bạn đang có ${ev.label}, hãy nhấn Dằn bài.` };
     }
-    if (player.hand.length >= 5) return { ok: false, error: 'Đã đủ 5 lá bài.' };
-    if (ev.type === 'bust') return { ok: false, error: 'Bạn đã quắc rồi.' };
     const card = state.deck.pop();
     if (!card) return { ok: false, error: 'Đã hết bài để rút.' };
     player.hand.push(card);
@@ -126,9 +135,8 @@ export function applyXiDachAction(state: GameStates['xidach'], playerId: string,
   }
 
   if (action.type === 'stand') {
-    const minScore = player.isDealer ? 15 : 16;
-    if (ev.type === 'normal' && ev.score < minScore) {
-      return { ok: false, error: `${player.isDealer ? 'Nhà Cái' : 'Nhà Con'} cần ít nhất ${minScore} điểm để dằn bài.` };
+    if (!canStand) {
+      return { ok: false, error: `${player.isDealer ? 'Nhà Cái' : 'Nhà Con'} cần ít nhất ${minStand} điểm để dằn bài.` };
     }
     player.stood = true;
     player.statusText = ev.type === 'normal' ? 'Dằn bài' : ev.label;

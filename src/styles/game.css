@@ -1764,6 +1764,17 @@ html:has(.table-shell[data-table-phase='playing']) {
 .player-hand .card.is-selected { pointer-events: none; }
 .player-hand .card.is-selected .card-inner { pointer-events: auto; }
 
+/* Move the touch target to its selected position immediately, so a quick
+   second tap can reach the neighbouring card exposed underneath. */
+@media (any-pointer: coarse) {
+  .felt-table[data-game-id='tienlen'] .player-hand .card-inner {
+    transition-property: box-shadow, filter;
+  }
+  .felt-table[data-game-id='tienlen'] .player-hand .card:not(.is-selected):active .card-inner {
+    transform: none;
+  }
+}
+
 .card.is-dimmed .card-inner {
   filter: brightness(0.84) saturate(0.7);
 }
